@@ -125,6 +125,44 @@ repository, and they can be switched off on the page. The font (Rubik) comes
 from Google Fonts. Game data and pictures are NEXON's; this is an unofficial
 fan tool.
 
-To make it the live page: move the files of `next/` over the root ones, change
-`data-atlas` in index.html to `data/atlas.json`, and drop the test that
-compares the two copies.
+### Preview 3: two languages, accessibility, and what search engines need
+
+- **Two languages.** The page is written in Hebrew, in the scripts and in
+  `next/pages/app.html`. `next/src/lang/en.js` holds the English of every text,
+  looked up by the Hebrew text; `t("…")` and ``t`…` `` in the scripts do the
+  looking up. A page has one language, set by its `<html lang>`: Hebrew at the
+  site's address, English under `en/`. The link in the header opens the same
+  page in the other language and remembers the choice. Nobody is moved by their
+  browser's language alone; a reader whose browser asks for the other language
+  gets a one-line hint.
+- **The pages are built, not written.** `node next/tools/build-pages.mjs` makes
+  `index.html`, `en/index.html`, the privacy, terms and accessibility pages in
+  both languages, `sitemap.xml`, the web manifests, `llms.txt` and `404.html`
+  out of `next/pages/app.html`, `next/pages/content.mjs` and the game data.
+  Change the sources, run the tool, commit both. The tests fail when a text has
+  no English, when a built page is out of date, and when what search engines
+  are told differs from what is on the page. The update routine runs the tool
+  too, because the pages quote the game data (the boss table, the counts).
+- **For search engines and answer engines:** a title and a description for each
+  page, canonical addresses, `hreflang` pairs, link-preview pictures, JSON-LD
+  (WebSite, WebApplication, FAQPage, BreadcrumbList), and a block of plain
+  words under the tool, in the HTML itself: what it is, how it works, the boss
+  table, questions and answers. While `preview` in `content.mjs` is not 0,
+  every page says `noindex`.
+- **Accessibility** (the aim is WCAG 2.1 AA, which the Israeli standard 5568
+  follows): a skip link, a solid focus line, marking an area with the keyboard
+  or with two clicks instead of a drag, a name for every control, and contrast
+  fixes in both themes.
+- The pictures in `next/` (icons, link previews, the screenshot of the tool at
+  work) are screenshots of `next/pages/art.html` and of the demo screen.
+- A project page cannot have a `robots.txt` of its own: search engines read
+  only the one at the root of `d9500.github.io`. Nothing is blocked, and the
+  sitemap is handed in by hand, in Google Search Console and Bing Webmaster
+  Tools, after the release.
+
+To make it the live page: move the files of `next/` over the root ones (its
+`tools/`, `pages/`, `src/`, `test/` and the pictures), set `preview: 0` in
+`pages/content.mjs`, and run `node tools/build-pages.mjs`: it then writes the
+released addresses and the path to the game data, and drops `noindex`. Then fix
+the path to `data/atlas.json` in the test file, point `npm test` at it, and
+drop the test that compares the two copies.

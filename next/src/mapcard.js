@@ -5,6 +5,7 @@
 import { emblem, townOf } from "./towns.js";
 import { picture } from "./art.js";
 import { icon } from "./icons.js";
+import { t } from "./i18n.js";
 
 /**
  * A size as text, "width×height". The page is written right to left, where a
@@ -87,12 +88,12 @@ const el = (tag, props = {}, ...children) => {
 export function mapHead(info) {
   if (!info) {
     return el("div", { className: "map-head unknown" }, emblem(null, 44),
-      el("div", {}, el("b", { textContent: "עוד לא זוהתה מפה" }), el("span", { textContent: "השם נקרא מהמסך המשותף" })));
+      el("div", {}, el("b", { textContent: t("עוד לא זוהתה מפה") }), el("span", { textContent: t("השם נקרא מהמסך המשותף") })));
   }
   const town = townOf(info.mark);
   const where = [info.street, town && town.name !== info.street ? town.name : ""].filter(Boolean).join(" · ");
   return el("div", { className: "map-head" }, emblem(info.mark, 44),
-    el("div", {}, el("b", { textContent: info.name, dir: "ltr" }), el("span", { textContent: where, dir: "ltr" })));
+    el("div", {}, el("b", { textContent: info.name, dir: "ltr", lang: "en" }), el("span", { textContent: where, dir: "ltr", lang: "en" })));
 }
 
 function chip(kind, iconName, text) {
@@ -105,21 +106,21 @@ export function bossBlock(info, percent) {
   if (!bosses.length) {
     if (!info.mobs.length) return null;
     return el("p", { className: "boss-none" }, icon("info", { size: 15 }),
-      el("span", { textContent: `אין בוס קבוע במפה הזאת לפי נתוני המשחק. כל מה שגדול מהרגיל ב-${percent}% ומעלה ייספר.` }));
+      el("span", { textContent: t`אין בוס קבוע במפה הזאת לפי נתוני המשחק. כל מה שגדול מהרגיל ב-${percent}% ומעלה ייספר.` }));
   }
   return el("div", { className: "bosses" }, ...bosses.map((boss) => {
     const c = regular.length ? compare(boss, info.ref, percent) : null;
     const verdict = !regular.length
-      ? chip("warn", "warn", "אין במפה מפלצות רגילות, לכן הבוס עצמו משמש קנה מידה: לפי הגודל בלבד הוא לא ייספר")
-      : !c ? chip("warn", "warn", "גודל הבוס לא ידוע")
-      : c.counted ? chip("ok", "check", `גדול מהרגילות ב-${c.least}% לפחות, מעל הסף של ${percent}%`)
-      : chip("warn", "warn", `גדול מהרגילות רק ב-${Math.max(0, c.least)}%, מתחת לסף של ${percent}%`);
+      ? chip("warn", "warn", t("אין במפה מפלצות רגילות, לכן הבוס עצמו משמש קנה מידה: לפי הגודל בלבד הוא לא ייספר"))
+      : !c ? chip("warn", "warn", t("גודל הבוס לא ידוע"))
+      : c.counted ? chip("ok", "check", t`גדול מהרגילות ב-${c.least}% לפחות, מעל הסף של ${percent}%`)
+      : chip("warn", "warn", t`גדול מהרגילות רק ב-${Math.max(0, c.least)}%, מתחת לסף של ${percent}%`);
     return el("div", { className: "boss-card" },
       picture(boss, { box: 76, moving: true }),
       el("div", { className: "boss-text" },
-        el("span", { className: "boss-tag" }, icon("crown", { size: 14 }), "הבוס של המפה"),
-        el("b", { textContent: boss.name, dir: "ltr" }),
-        el("span", { className: "boss-meta", textContent: [boss.level ? `רמה ${boss.level}` : "", boss.w ? `${dims(boss.w, boss.h)} פיקסלים` : ""].filter(Boolean).join(" · ") }),
+        el("span", { className: "boss-tag" }, icon("crown", { size: 14 }), t("הבוס של המפה")),
+        el("b", { textContent: boss.name, dir: "ltr", lang: "en" }),
+        el("span", { className: "boss-meta", textContent: [boss.level ? t`רמה ${boss.level}` : "", boss.w ? t`${dims(boss.w, boss.h)} פיקסלים` : ""].filter(Boolean).join(" · ") }),
         verdict));
   }));
 }
@@ -133,17 +134,17 @@ export function chart(info, percent, width = 330) {
     body.style.inlineSize = `${Math.max(6, w)}px`;
     body.style.blockSize = `${Math.max(6, h)}px`;
     return el("span", { className: "figure", title: `${mob.name}: ${mob.w}×${mob.h}` }, body,
-      el("span", { className: "figure-name", textContent: mob.name, dir: "ltr" }));
+      el("span", { className: "figure-name", textContent: mob.name, dir: "ltr", lang: "en" }));
   });
   const line = (cls, px, text) => {
     const node = el("span", { className: `line ${cls}` }, el("i", { textContent: text }));
     node.style.insetBlockEnd = `${px}px`;
     return node;
   };
-  const stage = el("div", { className: "lineup" }, ...figures, line("regular", row.regular, "גודל רגיל"), line("limit", row.limit, `נספר מכאן (\u2066+${percent}%\u2069)`));
+  const stage = el("div", { className: "lineup" }, ...figures, line("regular", row.regular, t("גודל רגיל")), line("limit", row.limit, t`נספר מכאן (\u2066+${percent}%\u2069)`));
   stage.style.minBlockSize = `${Math.round(Math.max(row.limit, ...row.items.map((i) => i.h))) + 64}px`; // room for the upper line's label above, and two lines of names below
   return el("figure", { className: "chart" }, stage,
-    el("figcaption", { textContent: "המפלצות של המפה ביחס הגודל האמיתי ביניהן. מה שעובר את הקו העליון, ברוחב ובגובה, נספר." }));
+    el("figcaption", { textContent: t("המפלצות של המפה ביחס הגודל האמיתי ביניהן. מה שעובר את הקו העליון, ברוחב ובגובה, נספר.") }));
 }
 
 /** One row a monster: picture, name, level and size, how many there are, and how close it is to the limit. */
@@ -151,25 +152,25 @@ export function roster(info, percent) {
   const alone = !cast(info.mobs).regular.length; // a map of bosses only: they are the yardstick themselves
   return info.mobs.map((m) => {
     const far = reach(m, info.ref, percent);
-    const meter = el("span", { className: `meter${far !== null && far >= 1 ? " over" : ""}`, title: far === null ? "" : `${Math.round(far * 100)}% מהגודל שממנו נספר` }, el("i"));
+    const meter = el("span", { className: `meter${far !== null && far >= 1 ? " over" : ""}`, title: far === null ? "" : t`${Math.round(far * 100)}% מהגודל שממנו נספר` }, el("i"));
     meter.firstChild.style.inlineSize = `${far === null ? 0 : Math.round(Math.min(1, far) * 100)}%`;
     return el("li", { className: m.boss ? "boss" : "" },
       picture(m, { box: 38 }),
       el("div", { className: "mob-text" },
-        el("b", { dir: "ltr" }, m.name, m.boss ? icon("crown", { size: 13, label: "בוס" }) : null),
-        el("span", { textContent: [m.level ? `רמה ${m.level}` : "", m.w ? dims(m.w, m.h) : "גודל לא ידוע", m.boss ? (alone ? "בוס, קנה המידה במפה הזאת" : "בוס, לא נחשב רגיל") : ""].filter(Boolean).join(" · ") }),
+        el("b", { dir: "ltr", lang: "en" }, m.name, m.boss ? icon("crown", { size: 13, label: t("בוס") }) : null),
+        el("span", { textContent: [m.level ? t`רמה ${m.level}` : "", m.w ? dims(m.w, m.h) : t("גודל לא ידוע"), m.boss ? (alone ? t("בוס, קנה המידה במפה הזאת") : t("בוס, לא נחשב רגיל")) : ""].filter(Boolean).join(" · ") }),
         meter),
-      el("span", { className: "mob-count", textContent: `×${m.count}`, title: `${m.count} במפה` }));
+      el("span", { className: "mob-count", textContent: `×${m.count}`, title: t`${m.count} במפה` }));
   });
 }
 
 /** The bosses of the game as cards to pick a map from: picture, name, level, and the map with its town emblem. */
 export function bossCards(list, pick) {
   return list.map(({ map, boss }) => el("li", {},
-    el("button", { type: "button", className: "boss-pick", title: `בחר את המפה ${map.name}`, onclick: () => pick(map) },
+    el("button", { type: "button", className: "boss-pick", title: t`בחר את המפה ${map.name}`, onclick: () => pick(map) },
       picture(boss, { box: 64 }),
       el("span", { className: "boss-pick-text" },
-        el("b", { textContent: boss.name, dir: "ltr" }),
-        el("small", { textContent: [boss.level ? `רמה ${boss.level}` : "", boss.w ? dims(boss.w, boss.h) : ""].filter(Boolean).join(" · ") }),
-        el("span", { className: "boss-pick-map" }, emblem(map.mark, 18), el("span", { textContent: map.name, dir: "ltr" }))))));
+        el("b", { textContent: boss.name, dir: "ltr", lang: "en" }),
+        el("small", { textContent: [boss.level ? t`רמה ${boss.level}` : "", boss.w ? dims(boss.w, boss.h) : ""].filter(Boolean).join(" · ") }),
+        el("span", { className: "boss-pick-map" }, emblem(map.mark, 18), el("span", { textContent: map.name, dir: "ltr", lang: "en" }))))));
 }

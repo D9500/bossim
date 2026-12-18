@@ -14,6 +14,7 @@ import { ART_CREDIT, showPictures } from "./art.js";
 import { bossBlock, bossCards, bossMaps, cast, chart, dims, limit, mapHead, roster } from "./mapcard.js";
 import { LEARN, drawGuide, drawStatus, stage, steps } from "./guide.js";
 import { Banner, addRow, applyTheme, dataDate, drawNews, followSystem, logRow, newsLine } from "./view.js";
+import { inEveryLanguage, locale, rtl, t } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -24,6 +25,8 @@ const el = (tag, props = {}, ...children) => {
 
 const STORE = "screen-vision.detectors";
 const MAX_TEMPLATE = 128; // pixels a side
+const PAGE_TITLE = document.title; // the title the page was built with, in its own language
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches; // no gliding scroll for whoever asked for less motion
 
 // Small things kept in this browser between visits.
 const kept = {
@@ -48,6 +51,9 @@ const vctx = view.getContext("2d");
 const cards = new Map(); // detector id -> the parts of its card that change
 let mode = null; // { step: "region" | "template" | "color", det }
 let drag = null; // { x0, y0, x1, y1 } as shares of the frame
+let corner = null; // the first corner, when an area is marked by two clicks instead of a drag
+let key = null; // { x, y, w, h }: the rectangle the keyboard is moving
+let opener = null; // what had the focus before marking began: it gets the focus back
 let demo = null;
 let mapInfo = null; // the current map, as the map data gives it
 let mapWarn = false; // the map's name could not be read off the screen
@@ -90,7 +96,7 @@ function act(step) {
   if (step === "share") shareScreen();
   else if (step === "mark") beginAdd("outlier");
   else if (step === "pick") {
-    $("mapName").scrollIntoView({ block: "center", behavior: "smooth" });
+    $("mapName").scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
     $("mapName").focus({ preventScroll: true });
   }
 }
@@ -112,7 +118,7 @@ function refresh() {
 
   const noLegend = !(f.sharing && f.outliers);
   if ($("legend").hidden !== noLegend) $("legend").hidden = noLegend;
-  const title = name === "alert" ? "(!) מפלצת גדולה הופיעה · קורא מסך" : "קורא מסך";
+  const title = name === "alert" ? `(!) ${t("מפלצת גדולה הופיעה!")} · ${PAGE_TITLE}` : PAGE_TITLE;
   if (document.title !== title) document.title = title;
 }
 
@@ -125,15 +131,15 @@ async function start(getStream) {
     $("stop").disabled = false;
     $("empty").hidden = true;
     hint("");
-    if (watcher.auto && !watcher.current) mapStatus("קורא את שם המפה מהמסך…");
+    if (watcher.auto && !watcher.current) mapStatus(t("קורא את שם המפה מהמסך…"));
   } catch (err) {
-    hint(err.name === "NotAllowedError" ? "השיתוף בוטל." : `לא ניתן להתחיל: ${err.message}`, err.name !== "NotAllowedError");
+    hint(err.name === "NotAllowedError" ? t("השיתוף בוטל.") : t`לא ניתן להתחיל: ${err.message}`, err.name !== "NotAllowedError");
   }
   refresh();
 }
 
 const shareScreen = () => {
-  if (!navigator.mediaDevices?.getDisplayMedia) return hint("הדפדפן הזה לא תומך בשיתוף מסך. פתח את הדף ב-Chrome במחשב.", true);
+  if (!navigator.mediaDevices?.getDisplayMedia) return hint(t("הדפדפן הזה לא תומך בשיתוף מסך. פתח את הדף ב-Chrome במחשב."), true);
   start(() => navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15 } }, audio: false }));
 };
 const runDemo = () => start(async () => (demo = startDemo()).stream);
@@ -150,9 +156,9 @@ function drawStopped() {
   vctx.font = `600 ${Math.max(18, Math.round(view.width / 34))}px Rubik, "Segoe UI", sans-serif`;
   vctx.textAlign = "center";
   vctx.textBaseline = "middle";
-  vctx.direction = "rtl";
+  vctx.direction = rtl ? "rtl" : "ltr";
   vctx.fillStyle = "#fff";
-  vctx.fillText("הקריאה נעצרה", view.width / 2, view.height / 2);
+  vctx.fillText(t("הקריאה נעצרה"), view.width / 2, view.height / 2);
 }
 
 engine.addEventListener("stop", () => {
@@ -162,7 +168,7 @@ engine.addEventListener("stop", () => {
   mapWarn = false;
   $("stop").disabled = true;
   setPicking();
-  hint("הקריאה נעצרה. המונים והיומן נשמרו עד שתאפס אותם.");
+  hint(t("הקריאה נעצרה. המונים והיומן נשמרו עד שתאפס אותם."));
   drawStopped();
 });
 
@@ -182,6 +188,9 @@ function load() {
       if (!TYPES[d.type]) continue;
       if (d.template) d.template.data = unpack(d.template.data);
       const det = { ...structuredClone(TYPES[d.type].defaults), ...d }; // settings added since it was saved
+      // A name the page gave it in another language follows the page; a name the user wrote is left alone.
+      const [, word, number] = /^(.*) (\d+)$/.exec(det.name ?? "") ?? [];
+      if (word && word !== TYPES[det.type].label && inEveryLanguage(TYPES[det.type].label).includes(word)) det.name = `${TYPES[det.type].label} ${number}`;
       engine.addDetector(det);
       addCard(det);
     }
@@ -202,16 +211,27 @@ const addButtons = Object.entries(TYPES).map(([type, info]) => {
 
 function setPicking() {
   view.classList.toggle("picking", Boolean(mode));
+  // While an area is being marked the picture takes the keyboard: it can be focused, and says so to a screen reader.
+  view.tabIndex = mode ? 0 : -1;
+  view.setAttribute("role", mode ? "application" : "img");
+  view.setAttribute("aria-label", mode ? t("סימון אזור על תמונת המסך המשותף") : t("תמונת המסך המשותף, עם מסגרות סביב מה שזוהה"));
+  if (!mode) {
+    corner = key = null;
+    if (document.activeElement === view && opener?.isConnected) opener.focus({ preventScroll: true }); // a button that is gone leaves the keyboard on the picture
+    opener = null;
+  }
   for (const b of addButtons) b.classList.toggle("on", mode?.det.type === b.dataset.type);
   refresh();
 }
 
 function beginAdd(type) {
-  if (!engine.running) return hint("קודם שתף מסך או הפעל את מסך ההדגמה.", true);
+  if (!engine.running) return hint(t("קודם שתף מסך או הפעל את מסך ההדגמה."), true);
   mode = { step: "region", det: newDetector(type) };
+  opener = document.activeElement;
   setPicking();
-  hint(`${TYPES[type].label}: סמן בגרירה על התמונה את האזור שבו לחפש. Esc מבטל.`);
-  view.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  hint(t`${TYPES[type].label}: סמן על התמונה את האזור שבו לחפש. אפשר בגרירה, בשתי לחיצות בפינות נגדיות, או במקלדת: החצים מזיזים מלבן, Shift עם החצים משנה את גודלו ו-Enter מאשר. Esc מבטל.`);
+  view.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+  view.focus({ preventScroll: true }); // the keyboard marks on the picture itself
 }
 
 function finishAdd() {
@@ -221,7 +241,7 @@ function finishAdd() {
   addCard(det);
   save();
   setPicking();
-  hint(`"${det.name}" נוסף.`);
+  hint(t`"${det.name}" נוסף.`);
 }
 
 /** Adds a ready detector. Used by the drawing flow's last step and by tests. */
@@ -247,46 +267,90 @@ const share = (e) => {
 };
 const dragRect = () => ({ x: Math.min(drag.x0, drag.x1), y: Math.min(drag.y0, drag.y1), w: Math.abs(drag.x1 - drag.x0), h: Math.abs(drag.y1 - drag.y0) });
 
-view.addEventListener("pointerdown", (e) => {
-  if (!mode) return;
-  const p = share(e);
-  drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
-  view.setPointerCapture(e.pointerId);
-});
-view.addEventListener("pointermove", (e) => {
-  if (!drag) return;
-  Object.assign(drag, { x1: share(e).x, y1: share(e).y });
-  draw();
-});
-view.addEventListener("pointerup", () => {
-  if (!drag || !mode) return;
-  const rect = dragRect();
-  const click = { x: drag.x1, y: drag.y1 };
-  drag = null;
+/** What a finished mark means, however it was made: dragged, clicked corner by corner, or moved with the keyboard. */
+function marked(rect, point) {
   const px = engine.pixels(rect);
-  const big = px.w >= 4 && px.h >= 4;
-
   if (mode.step === "color") {
-    const p = engine.pixels({ ...click, w: 0, h: 0 });
+    const p = engine.pixels({ ...point, w: 0, h: 0 });
     mode.det.color = [...engine.ctx.getImageData(p.x, p.y, 1, 1).data.slice(0, 3)];
     return finishAdd();
   }
-  if (!big) return hint("האזור קטן מדי. גרור מלבן גדול יותר.", true);
+  if (px.w < 4 || px.h < 4) return hint(t("האזור קטן מדי. סמן מלבן גדול יותר."), true);
   if (mode.step === "region") {
     mode.det.region = rect;
     if (mode.det.type === "template") {
       mode.step = "template";
-      return hint("עכשיו סמן בגרירה, צמוד ככל האפשר, פריט אחד לדוגמה. אותו המערכת תספור.");
+      return hint(t("עכשיו סמן, צמוד ככל האפשר, פריט אחד לדוגמה. אותו המערכת תספור."));
     }
     if (mode.det.type === "color") {
       mode.step = "color";
-      return hint("עכשיו לחץ על התמונה בנקודה שבה מופיע הצבע למדידה.");
+      return hint(t("עכשיו לחץ על התמונה בנקודה שבה מופיע הצבע למדידה. במקלדת: החצים מזיזים את הסמן ו-Enter בוחר."));
     }
     return finishAdd();
   }
-  if (px.w > MAX_TEMPLATE || px.h > MAX_TEMPLATE) return hint(`הדוגמה גדולה מדי (עד ${MAX_TEMPLATE} פיקסלים לצד). סמן פריט קטן יותר.`, true);
+  if (px.w > MAX_TEMPLATE || px.h > MAX_TEMPLATE) return hint(t`הדוגמה גדולה מדי (עד ${MAX_TEMPLATE} פיקסלים לצד). סמן פריט קטן יותר.`, true);
   mode.det.template = cutTemplate(rect);
   finishAdd();
+}
+
+view.addEventListener("pointerdown", (e) => {
+  if (!mode) return;
+  const p = share(e);
+  key = null;
+  drag = corner ? { x0: corner.x, y0: corner.y, x1: p.x, y1: p.y } : { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+  view.setPointerCapture(e.pointerId);
+});
+view.addEventListener("pointermove", (e) => {
+  if (!drag || key) return;
+  Object.assign(drag, { x1: share(e).x, y1: share(e).y });
+  draw();
+});
+view.addEventListener("pointerup", () => {
+  if (!drag || !mode || key) return;
+  const rect = dragRect();
+  const point = { x: drag.x1, y: drag.y1 };
+  const px = engine.pixels(rect);
+  // No drag is needed: a click sets one corner, and the next click sets the opposite one.
+  if (mode.step !== "color" && !corner && px.w < 4 && px.h < 4) {
+    corner = { x: drag.x0, y: drag.y0 };
+    return hint(t("פינה אחת נקבעה. לחץ עכשיו בפינה הנגדית."));
+  }
+  drag = corner = null;
+  marked(rect, point);
+});
+
+/** Where the keyboard's rectangle starts: mid-picture for an area, inside the area for a sample or a colour point. */
+function firstKey() {
+  if (mode.step === "region") return { x: 0.25, y: 0.3, w: 0.5, h: 0.4 };
+  const r = mode.det.region;
+  const w = mode.step === "color" ? 0 : Math.min(0.08, r.w / 2);
+  const h = mode.step === "color" ? 0 : Math.min(0.1, r.h / 2);
+  return { x: r.x + (r.w - w) / 2, y: r.y + (r.h - h) / 2, w, h };
+}
+const KEY_STEP = 0.02; // a fiftieth of the picture for each press
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+// The same marking with the keyboard: arrows move the rectangle, Shift with arrows sizes it, Enter accepts it.
+view.addEventListener("keydown", (e) => {
+  if (!mode) return;
+  const arrow = ARROWS[e.key];
+  if (!arrow && e.key !== "Enter" && e.key !== " ") return;
+  e.preventDefault();
+  const fresh = !key;
+  key ??= firstKey();
+  const between = (n, low, high) => Math.min(high, Math.max(low, n));
+  if (arrow && !fresh) {
+    const [dx, dy] = arrow.map((n) => n * KEY_STEP);
+    if (e.shiftKey && mode.step !== "color") Object.assign(key, { w: between(key.w + dx, KEY_STEP, 1 - key.x), h: between(key.h + dy, KEY_STEP, 1 - key.y) });
+    else Object.assign(key, { x: between(key.x + dx, 0, 1 - key.w), y: between(key.y + dy, 0, 1 - key.h) });
+  }
+  if (arrow || fresh) { // the first press only shows where the rectangle is
+    corner = null;
+    drag = { x0: key.x, y0: key.y, x1: key.x + key.w, y1: key.y + key.h };
+    return draw();
+  }
+  const rect = { ...key };
+  drag = key = null;
+  marked(rect, { x: rect.x, y: rect.y });
 });
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || !mode) return;
@@ -319,26 +383,26 @@ const chip = (tone, name, text) => el("span", { className: `chip ${tone}` }, ico
 
 function addCard(det) {
   const type = TYPES[det.type];
-  const name = el("input", { type: "text", value: det.name, maxLength: 40, ariaLabel: "שם הגלאי" });
+  const name = el("input", { type: "text", value: det.name, maxLength: 40, ariaLabel: t("שם הגלאי") });
   name.oninput = () => { det.name = name.value; save(); };
 
   // Deleting takes two clicks: the first one only asks.
-  const sure = el("span", { textContent: "למחוק?", hidden: true });
-  const remove = el("button", { type: "button", className: "small quiet", ariaLabel: "מחק את הגלאי", title: "מחק את הגלאי" }, icon("trash", { size: 16 }), sure);
+  const sure = el("span", { textContent: t("למחוק?"), hidden: true });
+  const remove = el("button", { type: "button", className: "small quiet", ariaLabel: t("מחק את הגלאי"), title: t("מחק את הגלאי") }, icon("trash", { size: 16 }), sure);
   let armed = null;
   const disarm = () => {
     clearTimeout(armed);
     armed = null;
     remove.classList.remove("danger");
     sure.hidden = true;
-    remove.ariaLabel = "מחק את הגלאי";
+    remove.ariaLabel = t("מחק את הגלאי");
   };
   remove.onclick = () => {
     if (!armed) {
       armed = setTimeout(disarm, 4000);
       remove.classList.add("danger");
       sure.hidden = false;
-      remove.ariaLabel = "לחץ שוב כדי למחוק את הגלאי";
+      remove.ariaLabel = t("לחץ שוב כדי למחוק את הגלאי");
       return;
     }
     disarm();
@@ -360,21 +424,21 @@ function addCard(det) {
     el("div", { className: "det-head" }, el("i", { className: "swatch-dot" }), name, remove),
     el("span", { className: "kind", textContent: `${type.label}: ${type.about}` }),
     el("div", { className: "numbers" },
-      el("div", {}, value, el("span", { textContent: "עכשיו על המסך" })),
-      el("div", { className: "counted" }, count, el("span", { textContent: type.countLabel ?? (type.counts ? "נוספו מאז ההתחלה" : "פעמים שעבר את הסף") }))),
+      el("div", {}, value, el("span", { textContent: t("עכשיו על המסך") })),
+      el("div", { className: "counted" }, count, el("span", { textContent: type.countLabel ?? (type.counts ? t("נוספו מאז ההתחלה") : t("פעמים שעבר את הסף")) }))),
   );
   card.style.setProperty("--c", hue(det));
   const parts = { value, count, note, info };
 
   if (det.type === "template") {
     if (det.template) {
-      const thumb = el("canvas", { width: det.template.w, height: det.template.h, title: "הדוגמה שסומנה" });
+      const thumb = el("canvas", { width: det.template.w, height: det.template.h, title: t("הדוגמה שסומנה") });
       const img = new ImageData(det.template.w, det.template.h);
       det.template.data.forEach((g, i) => img.data.set([g, g, g, 255], i * 4));
       thumb.getContext("2d").putImageData(img, 0, 0);
       card.append(thumb);
     }
-    card.append(slider(det, "threshold", "דיוק התאמה", 0.7, 0.99, 0.01, (v) => `${Math.round(v * 100)}%`));
+    card.append(slider(det, "threshold", t("דיוק התאמה"), 0.7, 0.99, 0.01, (v) => `${Math.round(v * 100)}%`));
   } else if (det.type === "outlier") {
     // While the regular size is being learned: a progress bar. After that: what was learned.
     parts.learnText = el("span");
@@ -383,24 +447,24 @@ function addCard(det) {
     parts.facts = el("div", { className: "facts" });
     parts.factsKey = "";
     const fine = el("div", { className: "fold-body" },
-      slider(det, "scale", "תיקון ידני להגדלת המשחק", 0.5, 3, 0.05, (v) => `×${v}`),
-      slider(det, "hold", "לא לספור שוב במשך", 2, 60, 1, (v) => `${v} שנ׳`));
-    for (const [key, text] of [["ignorePlayers", "להתעלם משחקנים (לפי תג השם שמתחתם)"], ["playerSound", "צליל כששחקן מגיע או עוזב"]]) {
+      slider(det, "scale", t("תיקון ידני להגדלת המשחק"), 0.5, 3, 0.05, (v) => `×${v}`),
+      slider(det, "hold", t("לא לספור שוב במשך"), 2, 60, 1, (v) => t`${v} שנ׳`));
+    for (const [key, text] of [["ignorePlayers", t("להתעלם משחקנים (לפי תג השם שמתחתם)")], ["playerSound", t("צליל כששחקן מגיע או עוזב")]]) {
       const box = el("input", { type: "checkbox", checked: det[key] !== false });
       box.onchange = () => { det[key] = box.checked; save(); };
       fine.append(el("label", { className: "check" }, box, text));
     }
     card.append(parts.learn, parts.facts,
-      slider(det, "percent", "גדול מהרגיל לפחות ב-", 5, 200, 5, (v) => `${v}%`, mapSoon),
-      el("details", { className: "fold" }, el("summary", { textContent: "כיוונון עדין" }), fine));
+      slider(det, "percent", t("גדול מהרגיל לפחות ב-"), 5, 200, 5, (v) => `${v}%`, mapSoon),
+      el("details", { className: "fold" }, el("summary", { textContent: t("כיוונון עדין") }), fine));
   } else {
     if (det.type === "color") {
-      card.append(el("span", { className: "swatch", title: "הצבע שנבחר", style: `background: rgb(${det.color.join(",")})` }));
-      card.append(slider(det, "tolerance", "טווח צבע", 5, 120, 1));
+      card.append(el("span", { className: "swatch", title: t("הצבע שנבחר"), style: `background: rgb(${det.color.join(",")})` }));
+      card.append(slider(det, "tolerance", t("טווח צבע"), 5, 120, 1));
     }
-    card.append(slider(det, "trigger", "סף לספירה", 1, 100, 1, (v) => `${v}%`));
+    card.append(slider(det, "trigger", t("סף לספירה"), 1, 100, 1, (v) => `${v}%`));
   }
-  card.append(el("label", { className: "check" }, soundBox, "נגן את השיר כשנספר"), info, note);
+  card.append(el("label", { className: "check" }, soundBox, t("נגן את השיר כשנספר")), info, note);
   cards.set(det.id, parts);
   $("detectors").append(card);
   renderMap(); // the map card compares against this detector's percent
@@ -413,7 +477,7 @@ function showOutlier(det, card, result) {
   const learning = !result.ref;
   if (card.learn.hidden === learning) card.learn.hidden = !learning;
   if (learning) {
-    const text = seen < LEARN ? `לומד את הגודל הרגיל: ${seen} מתוך ${LEARN} דברים שזזים. עד אז לא נספר דבר.` : result.info || "לומד את הרקע מחדש";
+    const text = seen < LEARN ? t`לומד את הגודל הרגיל: ${seen} מתוך ${LEARN} דברים שזזים. עד אז לא נספר דבר.` : result.info || t("לומד את הרקע מחדש");
     if (card.learnText.textContent !== text) {
       card.learnText.textContent = text;
       card.learnBar.firstChild.style.inlineSize = `${Math.min(100, Math.round((seen / LEARN) * 100))}%`;
@@ -421,11 +485,11 @@ function showOutlier(det, card, result) {
   }
   const px = (r) => dims(r.w, r.h);
   const list = learning ? [] : [
-    result.gameScale ? ["", "screen", `המשחק מוגדל פי ${result.gameScale.toFixed(1)}`] : null,
-    ["", "ruler", `גודל רגיל על המסך: ${px(result.ref)}`],
-    ["alert", "bell", `נספר מ-${px(limit(result.ref, det.percent))}`],
+    result.gameScale ? ["", "screen", t`המשחק מוגדל פי ${result.gameScale.toFixed(1)}`] : null,
+    ["", "ruler", t`גודל רגיל על המסך: ${px(result.ref)}`],
+    ["alert", "bell", t`נספר מ-${px(limit(result.ref, det.percent))}`],
   ].filter(Boolean);
-  if (result.players) list.push(["player", "user", `שחקנים על המסך: ${result.players}`]);
+  if (result.players) list.push(["player", "user", t`שחקנים על המסך: ${result.players}`]);
   const key = JSON.stringify(list);
   if (key === card.factsKey) return;
   card.factsKey = key;
@@ -483,8 +547,8 @@ function draw() {
     for (const b of result?.playerBoxes ?? []) vctx.strokeRect(r.x + b.x, r.y + b.y, b.w, b.h); // players: ignored
     vctx.setLineDash([]);
     if (sizes) {
-      for (const b of result?.boxes ?? []) tag("חריג", r.x + b.x, r.y + b.y, BOX.countedTag);
-      for (const b of result?.playerBoxes ?? []) tag("שחקן", r.x + b.x, r.y + b.y, BOX.playerTag);
+      for (const b of result?.boxes ?? []) tag(t("חריג"), r.x + b.x, r.y + b.y, BOX.countedTag);
+      for (const b of result?.playerBoxes ?? []) tag(t("שחקן"), r.x + b.x, r.y + b.y, BOX.playerTag);
     }
   }
   vctx.lineWidth = line;
@@ -499,6 +563,15 @@ function draw() {
     vctx.fillStyle = "rgba(139, 92, 246, .22)";
     vctx.fillRect(r.x, r.y, r.w, r.h);
     vctx.strokeRect(r.x, r.y, r.w, r.h);
+    if (key && mode?.step === "color") { // a point chosen with the keyboard: a cross shows where it is
+      vctx.setLineDash([]);
+      vctx.beginPath();
+      vctx.moveTo(r.x - line * 6, r.y);
+      vctx.lineTo(r.x + line * 6, r.y);
+      vctx.moveTo(r.x, r.y - line * 6);
+      vctx.lineTo(r.x, r.y + line * 6);
+      vctx.stroke();
+    }
   }
   vctx.setLineDash([]);
 }
@@ -511,15 +584,15 @@ engine.addEventListener("frame", (e) => {
     if (!card || !result) continue;
     card.value.textContent = result.value + TYPES[det.type].unit;
     card.count.textContent = engine.trackers.get(det.id)?.count ?? 0;
-    card.info.textContent = ltrSizes(result.info ?? "") + (result.players === undefined ? "" : ` · שחקנים על המסך: ${result.players}`);
+    card.info.textContent = ltrSizes(result.info ?? "") + (result.players === undefined ? "" : t` · שחקנים על המסך: ${result.players}`);
     if (det.type === "outlier") showOutlier(det, card, result);
     if (result.players !== undefined) watchPlayers(det, result.players);
     const stale = det.template?.frameWidth && det.template.frameWidth !== width;
     card.note.hidden = !stale;
-    if (stale) card.note.textContent = "גודל המסך המשותף השתנה מאז שסומנה הדוגמה. מחק את הגלאי וסמן מחדש.";
+    if (stale) card.note.textContent = t("גודל המסך המשותף השתנה מאז שסומנה הדוגמה. מחק את הגלאי וסמן מחדש.");
   }
   const rate = gap ? (1000 / gap).toFixed(1) : "–";
-  $("stats").textContent = `${dims(width, height)} · ${rate} בדיקות בשנייה · ${ms.toFixed(1)} אלפיות שנייה לבדיקה`;
+  $("stats").textContent = t`${dims(width, height)} · ${rate} בדיקות בשנייה · ${ms.toFixed(1)} אלפיות שנייה לבדיקה`;
   refresh();
   if (!document.hidden) draw();
 });
@@ -565,7 +638,7 @@ function watchPlayers(det, seen) {
   const change = playerTrackers.get(det.id).push(seen);
   if (!change) return;
   const came = change.to > change.from;
-  addRow($("log"), logRow(came ? "in" : "out", `${came ? "שחקן הגיע" : "שחקן עזב"} (${change.from} ← ${change.to})`));
+  addRow($("log"), logRow(came ? "in" : "out", `${came ? t("שחקן הגיע") : t("שחקן עזב")} (${change.from} ${rtl ? "←" : "→"} ${change.to})`));
   if (det.playerSound !== false) try { (came ? ping : puff)(); } catch { /* no audio here */ }
 }
 
@@ -574,7 +647,7 @@ function watchPlayers(det, seen) {
 const mapData = new MapData({
   fetchJson: async (url) => {
     const res = await fetch(url);
-    if (!res.ok) throw new Error(`${res.status} מהשרת של נתוני המפות`);
+    if (!res.ok) throw new Error(t`${res.status} מהשרת של נתוני המפות`);
     return res.json();
   },
   store: kept,
@@ -597,8 +670,8 @@ function mapTags() {
   if (!c || !mapInfo || atlas.version !== mapInfo.version) return [];
   const has = (list) => list.some((m) => m.id === mapInfo.id);
   return [
-    has(c.newMaps) ? chip("ok", "spark", "מפה חדשה בעדכון האחרון של המשחק") : null,
-    has(c.changedSpawns) ? chip("", "spark", "המפלצות כאן השתנו בעדכון האחרון של המשחק") : null,
+    has(c.newMaps) ? chip("ok", "spark", t("מפה חדשה בעדכון האחרון של המשחק")) : null,
+    has(c.changedSpawns) ? chip("", "spark", t("המפלצות כאן השתנו בעדכון האחרון של המשחק")) : null,
   ].filter(Boolean);
 }
 
@@ -644,17 +717,17 @@ watcher.addEventListener("map", (e) => {
   }
   creditVersion.textContent = creditDate(info.version);
   mapStatus(info.mobs.length
-    ? `${info.same > 1 ? `יש ${info.same} מפות בשם הזה. ` : ""}${!info.ref ? "לא נמצאו גדלים למפלצות."
-      : info.mobs.every((m) => m.boss) ? `יש כאן רק בוס, והוא קנה המידה: ${dims(info.ref.w, info.ref.h)} פיקסלים.`
-      : `הגדולה מבין הרגילות: ${dims(info.ref.w, info.ref.h)} פיקסלים.`}`
-    : "אין מפלצות במפה הזאת לפי הנתונים, לכן הגודל הרגיל נלמד מהמסך.");
+    ? `${info.same > 1 ? t`יש ${info.same} מפות בשם הזה. ` : ""}${!info.ref ? t("לא נמצאו גדלים למפלצות.")
+      : info.mobs.every((m) => m.boss) ? t`יש כאן רק בוס, והוא קנה המידה: ${dims(info.ref.w, info.ref.h)} פיקסלים.`
+      : t`הגדולה מבין הרגילות: ${dims(info.ref.w, info.ref.h)} פיקסלים.`}`
+    : t("אין מפלצות במפה הזאת לפי הנתונים, לכן הגודל הרגיל נלמד מהמסך."));
   renderMap();
-  addRow($("log"), logRow("map", `מפה: ${mapName}`, { mark: info.mark }));
+  addRow($("log"), logRow("map", t`מפה: ${mapName}`, { mark: info.mark }));
   refresh();
 });
 $("mapAuto").onchange = (e) => {
   watcher.auto = e.target.checked;
-  if (watcher.auto) { watcher.clear(); mapStatus("מחפש את שם המפה על המסך…"); }
+  if (watcher.auto) { watcher.clear(); mapStatus(t("מחפש את שם המפה על המסך…")); }
   mapWarn = false;
   refresh();
 };
@@ -667,13 +740,13 @@ $("mapPick").onsubmit = (e) => {
 };
 
 // Where the data comes from, how fresh it is, and what the game's last update changed.
-const creditDate = (version) => (dataDate(version) ? `, עדכון ${dataDate(version)}.` : "");
+const creditDate = (version) => (dataDate(version) ? t`, עדכון ${dataDate(version)}.` : "");
 const creditVersion = el("span");
-$("credit").append("נתוני מפות ומפלצות של Classic World: ", el("a", { href: CREDIT.url, textContent: CREDIT.name, target: "_blank", rel: "noopener" }), creditVersion);
-$("artCredit").append("תמונות המפלצות מוצגות ישירות מ-", el("a", { href: ART_CREDIT.url, textContent: ART_CREDIT.name, target: "_blank", rel: "noopener" }), ". למפלצת בלי תמונה שם מוצגת דמות מצוירת.");
+$("credit").append(t("נתוני מפות ומפלצות של Classic World: "), el("a", { href: CREDIT.url, textContent: CREDIT.name, target: "_blank", rel: "noopener" }), creditVersion);
+$("artCredit").append(t("תמונות המפלצות מוצגות ישירות מ-"), el("a", { href: ART_CREDIT.url, textContent: ART_CREDIT.name, target: "_blank", rel: "noopener" }), t(". למפלצת בלי תמונה שם מוצגת דמות מצוירת."));
 
-const newsDot = el("i", { className: "new-dot", hidden: true, title: "עוד לא נקרא" });
-const newsButton = el("button", { type: "button", className: "small quiet" }, icon("spark", { size: 15 }), el("span", { textContent: "מה חדש במשחק" }), newsDot);
+const newsDot = el("i", { className: "new-dot", hidden: true, title: t("עוד לא נקרא") });
+const newsButton = el("button", { type: "button", className: "small quiet" }, icon("spark", { size: 15 }), el("span", { textContent: t("מה חדש במשחק") }), newsDot);
 newsButton.onclick = () => {
   drawNews($("newsBody"), atlas);
   $("newsDialog").showModal();
@@ -692,7 +765,7 @@ mapData.snapshot().then((snap) => {
   const names = [...new Set(snap.maps.map((m) => m.name))].sort((a, b) => a.localeCompare(b));
   $("mapList").replaceChildren(...names.map((value) => el("option", { value })));
   const line = newsLine(snap);
-  dataText.textContent = `נתוני המשחק: עדכון ${dataDate(snap.version)}${line ? ` · ${line}` : ""}`;
+  dataText.textContent = t`נתוני המשחק: עדכון ${dataDate(snap.version)}${line ? ` · ${line}` : ""}`;
   newsDot.hidden = !snap.changes || viewSettings.news === snap.version;
   $("dataLine").hidden = false;
   renderMap();
@@ -705,7 +778,7 @@ mapData.snapshot().then((snap) => {
   }));
   $("bossOpen").hidden = !bosses.length;
 });
-$("townList").replaceChildren(...Object.entries(TOWNS).map(([mark, town]) => el("li", {}, emblem(mark, 26), el("span", { textContent: town.name, dir: "ltr" }))));
+$("townList").replaceChildren(...Object.entries(TOWNS).map(([mark, town]) => el("li", {}, emblem(mark, 26), el("span", { textContent: town.name, dir: "ltr", lang: "en" }))));
 
 // ---------- Telling friends (Discord) ----------
 
@@ -720,16 +793,16 @@ const notifier = new Notifier(
   },
   kept.get("notify") ?? {},
 );
-const WHY = { sent: "ההודעה נשלחה.", off: "השליחה כבויה.", "no-address": "הכתובת אינה כתובת webhook של Discord.", quiet: "לא נשלח: עוד לא עבר זמן השקט מההודעה הקודמת." };
+const WHY = { sent: t("ההודעה נשלחה."), off: t("השליחה כבויה."), "no-address": t("הכתובת אינה כתובת webhook של Discord."), quiet: t("לא נשלח: עוד לא עבר זמן השקט מההודעה הקודמת.") };
 
 function hookSummary() {
   const s = notifier.settings;
-  $("hookSummary").textContent = !s.url ? "לא הוגדר." : !validWebhook(s.url) ? "הכתובת אינה תקינה." : s.on ? `פעיל${s.shots ? ", עם צילומי המסך" : ""}.` : "מוגדר, כבוי.";
+  $("hookSummary").textContent = !s.url ? t("לא הוגדר.") : !validWebhook(s.url) ? t("הכתובת אינה תקינה.") : s.on ? t`פעיל${s.shots ? t(", עם צילומי המסך") : ""}.` : t("מוגדר, כבוי.");
 }
 
 function notifyStatus(result) {
   const failed = result.startsWith("failed");
-  $("notifyStatus").textContent = failed ? `השליחה נכשלה (${result.slice(8)}). בדוק שהכתובת עדיין קיימת.` : WHY[result];
+  $("notifyStatus").textContent = failed ? t`השליחה נכשלה (${result.slice(8)}). בדוק שהכתובת עדיין קיימת.` : WHY[result];
   $("notifyStatus").classList.toggle("warn", failed || result === "no-address");
 }
 
@@ -739,12 +812,12 @@ function announce(c) {
   const det = engine.detectors.find((d) => d.id === c.id);
   if (det?.notify === false || !notifier.settings.url) return;
   // The demo screen is for trying things out: friends are not told, unless that was asked for.
-  if (demo && !notifier.settings.demo) return banner.fact("hook", "chat", "מסך הדגמה: לא נשלחת הודעה ל-Discord");
+  if (demo && !notifier.settings.demo) return banner.fact("hook", "chat", t("מסך הדגמה: לא נשלחת הודעה ל-Discord"));
   notifier.send(event).then((result) => {
     notifyStatus(result);
-    if (result === "sent") banner.fact("hook", "chat", "נשלחה הודעה ל-Discord", "ok");
-    else if (result === "quiet") banner.fact("hook", "chat", "Discord: עוד בזמן השקט, לא נשלחה הודעה");
-    else if (result !== "off") banner.fact("hook", "warn", "ההודעה ל-Discord לא נשלחה", "warn");
+    if (result === "sent") banner.fact("hook", "chat", t("נשלחה הודעה ל-Discord"), "ok");
+    else if (result === "quiet") banner.fact("hook", "chat", t("Discord: עוד בזמן השקט, לא נשלחה הודעה"));
+    else if (result !== "off") banner.fact("hook", "warn", t("ההודעה ל-Discord לא נשלחה"), "warn");
   });
 }
 
@@ -766,14 +839,14 @@ function announce(c) {
     keep();
     if (s.url && !validWebhook(s.url)) return notifyStatus("no-address");
     $("notifyStatus").classList.remove("warn");
-    $("notifyStatus").textContent = s.url ? "הכתובת נשמרה בדפדפן הזה בלבד." : "";
+    $("notifyStatus").textContent = s.url ? t("הכתובת נשמרה בדפדפן הזה בלבד.") : "";
   };
   $("hookText").onchange = (e) => { s.text = e.target.value || NOTIFY.text; keep(); };
   $("hookOn").onchange = (e) => { s.on = e.target.checked; keep(); };
   $("hookHere").onchange = (e) => { s.here = e.target.checked; keep(); };
   $("hookQuiet").onchange = (e) => { s.quiet = Math.max(0, Number(e.target.value) || 0); keep(); };
   $("hookTest").onclick = () => notifier
-    .send({ name: "בדיקה", map: mapName, count: 0, time: new Date().toISOString() }, { force: true })
+    .send({ name: t("בדיקה"), map: mapName, count: 0, time: new Date().toISOString() }, { force: true })
     .then(notifyStatus);
 }
 
@@ -785,17 +858,17 @@ const shots = { dir: null, granted: false, saved: 0, last: "" };
 function shotSummary() {
   const s = plan.settings;
   const folderOk = s.where === "folder" && shots.dir && shots.granted;
-  const where = s.where === "log" ? "ביומן האירועים בלבד"
-    : s.where === "downloads" ? "לתיקיית ההורדות"
-    : folderOk ? `לתיקייה "${shots.dir.name}"`
-    : shots.dir ? `התיקייה "${shots.dir.name}" מחכה לאישור גישה` : "עוד לא נבחרה תיקייה";
-  $("shotSummary").textContent = s.on ? `כל ${s.every} שנ׳ למשך ${s.duration} שנ׳, ${where}.${shots.saved ? ` צולמו ${shots.saved}.` : ""}` : "כבוי.";
+  const where = s.where === "log" ? t("ביומן האירועים בלבד")
+    : s.where === "downloads" ? t("לתיקיית ההורדות")
+    : folderOk ? t`לתיקייה "${shots.dir.name}"`
+    : shots.dir ? t`התיקייה "${shots.dir.name}" מחכה לאישור גישה` : t("עוד לא נבחרה תיקייה");
+  $("shotSummary").textContent = s.on ? t`כל ${s.every} שנ׳ למשך ${s.duration} שנ׳, ${where}.${shots.saved ? t` צולמו ${shots.saved}.` : ""}` : t("כבוי.");
   $("shotSummary").classList.toggle("warn", s.on && s.where === "folder" && !folderOk);
-  $("shotWhere").textContent = s.where === "log" ? "הצילומים מופיעים ביומן האירועים ונמחקים כשהדף נסגר. לחיצה על צילום פותחת אותו בגודל מלא."
-    : s.where === "downloads" ? "כל צילום יורד כקובץ לתיקיית ההורדות. Chrome עשוי לבקש אישור להורדת כמה קבצים."
-    : folderOk ? `כל צילום נשמר כקובץ בתיקייה "${shots.dir.name}".`
-    : shots.dir ? `נבחרה התיקייה "${shots.dir.name}", אבל הדפדפן מבקש לאשר שוב את הגישה אליה. עד אז הצילומים נשמרים רק ביומן.`
-    : "עוד לא נבחרה תיקייה. עד שתבחר, הצילומים נשמרים רק ביומן.";
+  $("shotWhere").textContent = s.where === "log" ? t("הצילומים מופיעים ביומן האירועים ונמחקים כשהדף נסגר. לחיצה על צילום פותחת אותו בגודל מלא.")
+    : s.where === "downloads" ? t("כל צילום יורד כקובץ לתיקיית ההורדות. Chrome עשוי לבקש אישור להורדת כמה קבצים.")
+    : folderOk ? t`כל צילום נשמר כקובץ בתיקייה "${shots.dir.name}".`
+    : shots.dir ? t`נבחרה התיקייה "${shots.dir.name}", אבל הדפדפן מבקש לאשר שוב את הגישה אליה. עד אז הצילומים נשמרים רק ביומן.`
+    : t("עוד לא נבחרה תיקייה. עד שתבחר, הצילומים נשמרים רק ביומן.");
   for (const radio of document.querySelectorAll("[name=shotWhereOpt]")) radio.checked = radio.value === s.where;
   $("shotPick").hidden = !window.showDirectoryPicker || s.where !== "folder"; // folder picking: Chrome and Edge on a computer
   $("shotGrant").hidden = s.where !== "folder" || !shots.dir || shots.granted;
@@ -834,7 +907,7 @@ async function saveShot(blob, name) {
       const out = await file.createWritable();
       await out.write(blob);
       await out.close();
-      return "צילום נשמר בתיקייה";
+      return t("צילום נשמר בתיקייה");
     } catch (err) {
       shots.granted = false; // the folder was moved, or access was taken back
       console.error(err);
@@ -844,14 +917,14 @@ async function saveShot(blob, name) {
     const link = el("a", { href: URL.createObjectURL(blob), download: name });
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-    return "צילום ירד לתיקיית ההורדות";
+    return t("צילום ירד לתיקיית ההורדות");
   }
-  return where === "log" ? "צילום ביומן בלבד" : "צילום ביומן בלבד (אין גישה לתיקייה)";
+  return where === "log" ? t("צילום ביומן בלבד") : t("צילום ביומן בלבד (אין גישה לתיקייה)");
 }
 
 /** Saves the newest frame of the shared screen as a picture file. */
 async function takeShot(index) {
-  if (!engine.canvas.width) return ($("shotStatus").textContent = "אין עדיין תמונה לצלם. שתף מסך קודם.");
+  if (!engine.canvas.width) return ($("shotStatus").textContent = t("אין עדיין תמונה לצלם. שתף מסך קודם."));
   const format = plan.settings.format === "png" ? "png" : "jpeg";
   // Encoded on the spot: canvas.toBlob waits for the browser to be idle, which
   // takes seconds while the tab is behind the game, and the picture would be late.
@@ -861,9 +934,9 @@ async function takeShot(index) {
   const name = shotName(taken, mapName, index, format);
   shots.last = await saveShot(blob, name);
   logShot(blob, name, shots.last);
-  if (index > 0) banner.fact("shots", "camera", `צילומי מסך: ${index} עד עכשיו`);
+  if (index > 0) banner.fact("shots", "camera", t`צילומי מסך: ${index} עד עכשיו`);
   if (index > 0 && notifier.settings.url && !(demo && !notifier.settings.demo)) { // a picture of an alert series, not the test button; the demo screen tells no one
-    const caption = `📷 ${mapName || "מפה לא מזוהה"} · ${taken.toLocaleTimeString("he-IL")} · צילום ${index}`;
+    const caption = t`📷 ${mapName || t("מפה לא מזוהה")} · ${taken.toLocaleTimeString(locale)} · צילום ${index}`;
     notifier.sendShot({ blob, name }, caption).then((result) => { if (result !== "off") notifyStatus(result); });
   }
   shots.saved += 1;
@@ -897,7 +970,7 @@ engine.addEventListener("frame", () => { if (plan.due(Date.now())) takeShot(plan
       s.where = "folder";
       keep();
     } catch (err) {
-      if (err.name !== "AbortError") $("shotStatus").textContent = `לא ניתן לבחור תיקייה: ${err.message}`;
+      if (err.name !== "AbortError") $("shotStatus").textContent = t`לא ניתן לבחור תיקייה: ${err.message}`;
     }
   };
   $("shotGrant").onclick = () => useDir(shots.dir, true).catch(console.error);
@@ -943,7 +1016,7 @@ function raise(c) {
   const hasSong = c.sound && (yt ? yt.ready : Boolean(song.src));
   banner.show({ name: c.name, map: mapInfo?.name ?? "", mark: mapInfo?.mark, time: Date.now(), boss: mapInfo ? cast(mapInfo.mobs).bosses[0] ?? null : null, song: hasSong });
   const s = plan.settings;
-  if (s.on) banner.fact("shots", "camera", `מצלם כל ${s.every} שנ׳ למשך ${s.duration} שנ׳`);
+  if (s.on) banner.fact("shots", "camera", t`מצלם כל ${s.every} שנ׳ למשך ${s.duration} שנ׳`);
   refresh();
 }
 
@@ -951,9 +1024,9 @@ engine.addEventListener("change", (e) => {
   const c = e.detail;
   const unit = TYPES[c.type].unit;
   const big = c.type === "outlier";
-  const what = big ? (c.added ? `מפלצת גדולה הופיעה (על המסך: ${c.to})` : c.to ? `על המסך עכשיו: ${c.to}` : "החריג כבר לא על המסך")
-    : TYPES[c.type].counts ? `מ-${c.from} ל-${c.to}` : c.to ? `עלה מעל הסף (${c.value}${unit})` : `ירד מתחת לסף (${c.value}${unit})`;
-  addRow($("log"), logRow(c.added ? (big ? "alert" : "count") : "note", `${c.name}: ${what}${c.added ? ` · נספרו \u2066+${c.added}\u2069` : ""}`, { time: new Date(c.time).getTime() }));
+  const what = big ? (c.added ? t`מפלצת גדולה הופיעה (על המסך: ${c.to})` : c.to ? t`על המסך עכשיו: ${c.to}` : t("החריג כבר לא על המסך"))
+    : TYPES[c.type].counts ? t`מ-${c.from} ל-${c.to}` : c.to ? t`עלה מעל הסף (${c.value}${unit})` : t`ירד מתחת לסף (${c.value}${unit})`;
+  addRow($("log"), logRow(c.added ? (big ? "alert" : "count") : "note", `${c.name}: ${what}${c.added ? t` · נספרו \u2066+${c.added}\u2069` : ""}`, { time: new Date(c.time).getTime() }));
   if (c.added && big) raise(c);
   if (c.added && c.sound) { playSong(); songUntil = Date.now() + MIN_PLAY * 1000; }
   if (c.added) announce(c);
@@ -1002,20 +1075,20 @@ function youtubeApi() {
   ytApi ??= new Promise((resolve, reject) => {
     if (window.YT?.Player) return resolve(window.YT);
     window.onYouTubeIframeAPIReady = () => resolve(window.YT);
-    const script = el("script", { src: "https://www.youtube.com/iframe_api", onerror: () => { ytApi = null; reject(new Error("לא ניתן לטעון את הנגן של יוטיוב")); } });
+    const script = el("script", { src: "https://www.youtube.com/iframe_api", onerror: () => { ytApi = null; reject(new Error(t("לא ניתן לטעון את הנגן של יוטיוב"))); } });
     document.head.append(script);
   });
   return ytApi;
 }
 
-const YT_ERRORS = { 2: "הקישור אינו תקין.", 5: "הסרטון לא ניתן לניגון כאן.", 100: "הסרטון לא נמצא או שהוסר.", 101: "בעל הסרטון לא מאפשר לנגן אותו מחוץ ליוטיוב. בחר סרטון אחר או קובץ.", 150: "בעל הסרטון לא מאפשר לנגן אותו מחוץ ליוטיוב. בחר סרטון אחר או קובץ." };
+const YT_ERRORS = { 2: t("הקישור אינו תקין."), 5: t("הסרטון לא ניתן לניגון כאן."), 100: t("הסרטון לא נמצא או שהוסר."), 101: t("בעל הסרטון לא מאפשר לנגן אותו מחוץ ליוטיוב. בחר סרטון אחר או קובץ."), 150: t("בעל הסרטון לא מאפשר לנגן אותו מחוץ ליוטיוב. בחר סרטון אחר או קובץ.") };
 
 async function setYoutube(id) {
   dropYoutube();
   song.pause();
   song.removeAttribute("src");
   $("ytWrap").hidden = false;
-  $("songName").textContent = "טוען את הנגן של יוטיוב…";
+  $("songName").textContent = t("טוען את הנגן של יוטיוב…");
   const mine = (yt = { id, player: null, ready: false });
   try {
     const YT = await youtubeApi();
@@ -1024,8 +1097,8 @@ async function setYoutube(id) {
       videoId: id,
       playerVars: { playsinline: 1, rel: 0 },
       events: {
-        onReady: () => { mine.ready = true; songReady(`יוטיוב: ${mine.player.getVideoData?.().title || id}`); },
-        onError: (e) => { $("songName").textContent = YT_ERRORS[e.data] ?? `יוטיוב החזיר שגיאה ${e.data}.`; $("songName").classList.add("warn"); },
+        onReady: () => { mine.ready = true; songReady(t`יוטיוב: ${mine.player.getVideoData?.().title || id}`); },
+        onError: (e) => { $("songName").textContent = YT_ERRORS[e.data] ?? t`יוטיוב החזיר שגיאה ${e.data}.`; $("songName").classList.add("warn"); },
       },
     });
   } catch (err) {
@@ -1060,7 +1133,7 @@ function pauseSong() {
 
 /** Starts the song from the beginning, unless it is already playing. */
 export function playSong() {
-  if (yt ? !yt.ready : !song.src) return hint("נספר חריג, אבל עוד לא נבחר שיר להתראה.", true);
+  if (yt ? !yt.ready : !song.src) return hint(t("נספר חריג, אבל עוד לא נבחר שיר להתראה."), true);
   if (songPlaying()) return;
   if (yt) {
     yt.player.seekTo(0, true);
@@ -1068,7 +1141,7 @@ export function playSong() {
     return;
   }
   song.currentTime = 0;
-  song.play().catch(() => hint("הדפדפן חסם את השמע. לחץ פעם אחת על כפתור הנגינה כדי לאפשר אותו.", true));
+  song.play().catch(() => hint(t("הדפדפן חסם את השמע. לחץ פעם אחת על כפתור הנגינה כדי לאפשר אותו."), true));
 }
 
 $("songFile").onchange = async (e) => {
@@ -1083,7 +1156,7 @@ $("songLink").onsubmit = (e) => {
   e.preventDefault();
   const id = youtubeId($("songUrl").value);
   $("songName").classList.toggle("warn", !id);
-  if (!id) return ($("songName").textContent = "לא זוהה סרטון יוטיוב בקישור הזה.");
+  if (!id) return ($("songName").textContent = t("לא זוהה סרטון יוטיוב בקישור הזה."));
   kept.set("song", { type: "youtube", id });
   setYoutube(id);
 };
@@ -1114,6 +1187,16 @@ $("export").onclick = () => {
   link.click();
   URL.revokeObjectURL(link.href);
 };
+
+// ---------- Language ----------
+// The other language is another page. Opening it ends a running share, so that is asked first.
+for (const link of document.querySelectorAll("a[data-lang]")) {
+  link.addEventListener("click", (e) => {
+    if (!engine.running || confirm(t("מעבר לשפה אחרת פותח את הדף מחדש ועוצר את שיתוף המסך. ההגדרות נשמרות. להמשיך?"))) return;
+    e.preventDefault();
+    e.stopPropagation(); // and the choice is not remembered
+  });
+}
 
 load();
 renderMap();

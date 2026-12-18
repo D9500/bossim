@@ -5,6 +5,7 @@
 // the picture is read on this computer.
 import { matchMap } from "./mapinfo.js";
 import { colorBox } from "./vision.js";
+import { t } from "./i18n.js";
 
 const OCR_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js";
 export const AREA = { x: 0, y: 0, w: 0.42, h: 0.3 }; // where the minimap title is, as shares of the frame
@@ -86,7 +87,7 @@ export class MapWatcher extends EventTarget {
     if (!this.auto || this.busy || !this.engine.running || !this.engine.canvas.width) return;
     this.busy = true;
     try {
-      if (!this.current) this.status("קורא את שם המפה מהמסך…");
+      if (!this.current) this.status(t("קורא את שם המפה מהמסך…"));
       const maps = await this.data.maps();
       const lines = await this.read(maps);
       this.lastLines = lines;
@@ -94,7 +95,7 @@ export class MapWatcher extends EventTarget {
       if (!hit) {
         if (!this.current) {
           const seen = lines.join(" / ").slice(0, 60);
-          this.status(`${this.lastBox ? "תיבת שם המפה נמצאה, אבל השם לא זוהה" : "תיבת שם המפה לא נמצאה בפינה השמאלית העליונה"}${seen ? ` (נקרא: "${seen}")` : ""}. אפשר לבחור מפה ידנית.`, true);
+          this.status(t`${this.lastBox ? t("תיבת שם המפה נמצאה, אבל השם לא זוהה") : t("תיבת שם המפה לא נמצאה בפינה השמאלית העליונה")}${seen ? t` (נקרא: "${seen}")` : ""}. אפשר לבחור מפה ידנית.`, true);
         }
       } else if (hit.map.id !== this.current?.id) {
         // Two readings in a row must agree before the map is switched.
@@ -102,7 +103,7 @@ export class MapWatcher extends EventTarget {
         else this.candidate = hit.map.id;
       }
     } catch (err) {
-      this.status(`קריאת שם המפה נכשלה: ${err.message}`, true);
+      this.status(t`קריאת שם המפה נכשלה: ${err.message}`, true);
     } finally {
       this.busy = false;
     }
@@ -112,21 +113,21 @@ export class MapWatcher extends EventTarget {
   async set(map, same = 1) {
     this.candidate = null;
     this.current = map;
-    this.status(`טוען את המפלצות של ${map.name}…`);
+    this.status(t`טוען את המפלצות של ${map.name}…`);
     try {
       const info = await this.data.load(map.id);
       if (this.current?.id !== map.id) return;
       this.dispatchEvent(new CustomEvent("map", { detail: { ...info, same } }));
     } catch (err) {
       this.current = null;
-      this.status(`טעינת נתוני המפה נכשלה: ${err.message}`, true);
+      this.status(t`טעינת נתוני המפה נכשלה: ${err.message}`, true);
     }
   }
 
   /** Picks the map whose name is closest to what was typed. */
   async pick(text) {
     const hit = matchMap([text], await this.data.maps(), 0.6);
-    if (!hit) return this.status(`לא נמצאה מפה בשם "${text}".`, true);
+    if (!hit) return this.status(t`לא נמצאה מפה בשם "${text}".`, true);
     await this.set(hit.map, hit.same);
   }
 

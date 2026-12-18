@@ -1,6 +1,6 @@
 // Run: node next/test/logic.test.mjs
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { changeRatio, colorBox, hasNameTag, colorRatio, dilate, findBlobs, findMatches, shrink, toGray } from "../src/vision.js";
 import { TYPES, Tracker, gameScale, newDetector } from "../src/detectors.js";
 import { youtubeId } from "../src/song.js";
@@ -13,6 +13,11 @@ import { LEARN, STAGES, stage, steps } from "../src/guide.js";
 import { dataDate, newsLine } from "../src/view.js";
 import { artUrl } from "../src/art.js";
 import { ICON_NAMES } from "../src/icons.js";
+import { LANGUAGES, translator } from "../src/i18n.js";
+import english from "../src/lang/en.js";
+import { HOME, PAGES, SITE } from "../pages/content.mjs";
+import { build, pageTexts, stale } from "../tools/build-pages.mjs";
+import { HEBREW, pieces, texts, unwrapped } from "../tools/scan.mjs";
 
 let passed = 0;
 async function test(name, fn) { await fn(); passed += 1; console.log("ok  ", name); }
@@ -670,15 +675,168 @@ await test("the repository's data file answers for a real boss map", async () =>
   assert.ok(info.mobs.every((m) => m.w && m.h), "every monster on it has a size");
 });
 
-await test("the parts that read the screen are the same files as in the live version", async () => {
-  // The redesign changes how the page looks, not how it detects. When this
-  // folder replaces the live one, this test goes away.
+// ---------- Languages, and the pages made for people and for search engines ----------
+
+const blanks = (text) => (text.match(/\{\w+\}/g) ?? []).sort().join(" ");
+const scripts = (await readdir(new URL("../src/", import.meta.url))).filter((name) => name.endsWith(".js") && name !== "i18n.js");
+const scriptTexts = new Map(); // text -> where it is written
+for (const name of scripts) {
+  for (const { text, line } of texts(await readFile(new URL(`../src/${name}`, import.meta.url), "utf8"))) scriptTexts.set(text, `${name}:${line}`);
+}
+const appSource = await readFile(new URL("../pages/app.html", import.meta.url), "utf8");
+
+await test("the translator leaves Hebrew as written and puts values where the other language wants them", () => {
+  const hebrew = translator(null);
+  assert.equal(hebrew("עצור"), "עצור");
+  assert.equal(hebrew`שלב ${2} מתוך ${4}`, "שלב 2 מתוך 4");
+  const en = translator(english);
+  assert.equal(en("עצור"), "Stop");
+  assert.equal(en`שלב ${2} מתוך ${4}`, "Step 2 of 4");
+  assert.equal(en("טקסט שאין לו תרגום"), "טקסט שאין לו תרגום", "a text with no translation is shown as written, never an empty space");
+  const turned = translator({ "{0} מתוך {1}": "of {1}: {0}" });
+  assert.equal(turned`${3} מתוך ${9}`, "of 9: 3", "a sentence may put its values in another order");
+  assert.deepEqual(Object.keys(LANGUAGES), SITE.languages);
+  assert.equal(LANGUAGES.he.dir, "rtl");
+  assert.equal(LANGUAGES.en.dir, "ltr");
+});
+
+await test("every text the page shows has its English, with the same blanks, and nothing in the table is left over", () => {
+  assert.ok(scriptTexts.size > 200, "the scripts' texts are found");
+  for (const [text, where] of scriptTexts) {
+    assert.ok(text in english, `no English for ${JSON.stringify(text)} (${where})`);
+    assert.equal(blanks(english[text]), blanks(text), `the blanks of ${JSON.stringify(text)} (${where})`);
+  }
+  const fromPage = pageTexts(appSource);
+  assert.ok(fromPage.length > 60, "the page's texts are found");
+  for (const text of fromPage) assert.ok(text in english, `no English for ${JSON.stringify(text)} (pages/app.html)`);
+  const used = new Set([...scriptTexts.keys(), ...fromPage]);
+  for (const text of Object.keys(english)) {
+    assert.ok(used.has(text), `src/lang/en.js still has ${JSON.stringify(text)}, which nothing shows`);
+    assert.ok(!HEBREW.test(english[text]), `Hebrew in the English for ${JSON.stringify(text)}`);
+  }
+});
+
+const made = await build();
+const htmlPages = [...made].filter(([name]) => name.endsWith(".html") && name !== "404.html");
+const attribute = (tag, name) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+const tags = (html, name) => html.match(new RegExp(`<${name}\\b[^>]*>`, "g")) ?? [];
+const canonical = (html) => attribute(tags(html, "link").find((tag) => tag.includes('rel="canonical"')), "href");
+
+await test("the pages people open are up to date with their sources", async () => {
+  assert.deepEqual(await stale(made), [], "run: node tools/build-pages.mjs");
+  assert.equal(htmlPages.length, SITE.languages.length * (1 + Object.keys(PAGES).length));
+});
+
+await test("an English page has no Hebrew, apart from the way to the Hebrew page", () => {
+  for (const [name, html] of htmlPages.filter(([name]) => name.startsWith("en/"))) {
+    const rest = html
+      .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, "")
+      .replace(/<(\w+)\b[^>]*\slang="he"[^>]*>[\s\S]*?<\/\1>/g, "");
+    const found = /[^\n]{0,40}[\u0590-\u05FF][^\n]{0,40}/.exec(rest);
+    assert.equal(found, null, `${name}: ${found?.[0]}`);
+  }
+});
+
+await test("each page says what it is, where it lives and where its other language is", () => {
+  const seen = { title: new Set(), description: new Set(), address: new Set() };
+  for (const [name, html] of htmlPages) {
+    const lang = name.startsWith("en/") ? "en" : "he";
+    assert.ok(html.includes(`<html lang="${lang}" dir="${LANGUAGES[lang].dir}"`), `${name}: its language and direction`);
+    const title = /<title>([^<]+)<\/title>/.exec(html)[1];
+    const description = attribute(tags(html, "meta").find((tag) => tag.includes('name="description"')), "content");
+    assert.ok(title.length >= 15 && title.length <= 60, `${name}: a title of ${title.length} characters`);
+    assert.ok(description.length >= 70 && description.length <= 160, `${name}: a description of ${description.length} characters`);
+    for (const [kind, value] of [["title", title], ["description", description], ["address", canonical(html)]]) {
+      assert.ok(!seen[kind].has(value), `${name}: its ${kind} is also another page's`);
+      seen[kind].add(value);
+    }
+    assert.ok(canonical(html).startsWith(`${SITE.origin}${SITE.base}`), `${name}: a whole address`);
+    assert.equal(tags(html, "h1").length, 1, `${name}: one main heading`);
+    assert.ok(/<body>\s*<a class="skip" href="#main">/.test(html) && html.includes('<main id="main"'), `${name}: a way past the header`);
+    assert.equal(/<meta name="robots" content="([^"]*)"/.exec(html)[1].includes("noindex"), SITE.preview > 0, `${name}: only a preview is kept out of search engines`);
+    assert.equal(html.match(/<meta name="robots"/g).length, 1, `${name}: one robots tag, not the source file's own as well`);
+    for (const kind of ["og:title", "og:description", "og:image", "og:url", "og:locale"]) assert.ok(html.includes(`property="${kind}"`), `${name}: ${kind}`);
+
+    // The other language's page points back here: without that, search engines ignore both pointers.
+    const alternates = Object.fromEntries(tags(html, "link").filter((tag) => tag.includes('rel="alternate"')).map((tag) => [attribute(tag, "hreflang"), attribute(tag, "href")]));
+    assert.deepEqual(Object.keys(alternates).sort(), [...SITE.languages, "x-default"].sort(), `${name}: every language is pointed at`);
+    assert.equal(alternates[lang], canonical(html), `${name}: points at itself`);
+    assert.equal(alternates["x-default"], alternates[SITE.fallback]);
+    for (const other of SITE.languages.filter((one) => one !== lang)) {
+      const twin = made.get(lang === SITE.home ? `${other}/${name}` : name.replace(`${lang}/`, other === SITE.home ? "" : `${other}/`));
+      assert.equal(canonical(twin), alternates[other], `${name}: its ${other} page lives where it says`);
+    }
+  }
+});
+
+await test("what search engines are told matches what a reader sees", () => {
+  for (const [name, html] of htmlPages) {
+    const lang = name.startsWith("en/") ? "en" : "he";
+    const graph = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1])["@graph"];
+    const kinds = graph.map((one) => one["@type"]);
+    assert.ok(kinds.includes("WebSite") && kinds.includes("WebPage") && kinds.includes("Person"), name);
+    assert.equal(graph.find((one) => one["@type"] === "WebPage").url, canonical(html));
+    if (!name.endsWith("index.html")) {
+      assert.ok(kinds.includes("BreadcrumbList"), `${name}: its place in the site`);
+      continue;
+    }
+    const app = graph.find((one) => one["@type"] === "WebApplication");
+    assert.equal(app.offers.price, "0");
+    assert.equal(app.inLanguage, lang);
+    assert.ok(!("aggregateRating" in app) && !("review" in app), "no ratings are claimed: there are none");
+    const visible = html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+    const asked = graph.find((one) => one["@type"] === "FAQPage").mainEntity;
+    assert.equal(asked.length, HOME[lang].faq.length);
+    for (const { name: question, acceptedAnswer } of asked) {
+      assert.ok(visible.includes(question), `${name}: the question is on the page: ${question}`);
+      assert.ok(visible.includes(acceptedAnswer.text), `${name}: and so is its answer: ${question}`);
+      assert.ok(!/\{\w+\}/.test(acceptedAnswer.text), "every blank of the answer is filled");
+    }
+    assert.ok(visible.includes(HOME[lang].about.lead.slice(0, 60)), `${name}: opens its words by saying what the tool is`);
+    for (const boss of bossMaps(atlas)) assert.ok(html.includes(`>${boss.boss.name}</th>`), `${name}: ${boss.boss.name} is in the boss table`);
+  }
+  const listed = [...made.get("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.deepEqual(listed.sort(), htmlPages.map(([, html]) => canonical(html)).sort(), "the sitemap lists every page once");
+  for (const lang of SITE.languages) {
+    const manifest = JSON.parse(made.get(`${lang === SITE.home ? "" : `${lang}/`}site.webmanifest`));
+    assert.equal(manifest.lang, lang);
+    assert.ok(manifest.icons.some((icon) => icon.sizes === "512x512"));
+  }
+  assert.ok(made.get("llms.txt").startsWith(`# ${SITE.name}\n`));
+});
+
+await test("every control of the page has a name a screen reader can say", () => {
+  // The page's source, tag by tag: a field needs a label around it or a name of its own, a button needs words or a name.
+  let label = 0;
+  let button = null; // { tag, words } while inside one
+  const unnamed = [];
+  for (const piece of pieces(appSource)) {
+    if (piece.kind === "text") { if (button && piece.text.trim()) button.words = true; continue; }
+    if (piece.kind !== "tag") continue;
+    const tag = piece.text;
+    if (/^<label\b/.test(tag)) label += 1;
+    else if (/^<\/label>/.test(tag)) label -= 1;
+    else if (/^<(input|select)\b/.test(tag) && !label && !/\saria-label="[^"]+"/.test(tag)) unnamed.push(tag);
+    else if (/^<button\b/.test(tag)) button = { tag, words: /\saria-label="[^"]+"/.test(tag) };
+    else if (/^<\/button>/.test(tag)) { if (!button.words) unnamed.push(button.tag); button = null; }
+    else if (/^<img\b/.test(tag) && !/\salt="/.test(tag)) unnamed.push(tag);
+    else if (/^<canvas\b/.test(tag) && !/\saria-label="[^"]+"/.test(tag)) unnamed.push(tag);
+  }
+  assert.deepEqual(unnamed, []);
+  assert.ok(!/\stabindex="[1-9]/.test(appSource), "the keyboard follows the order of the page");
+  assert.ok(!/<input[^>]*type="file"[^>]*\shidden/.test(appSource), "choosing a file can be reached with the keyboard");
+});
+
+await test("the parts that read the screen are the same code as in the live version", async () => {
+  // The redesign and the second language change how the page looks and what it
+  // says, not how it detects: with the translator's wrapping taken off, these
+  // files are the live ones. When this folder replaces the live one, this test goes away.
   for (const name of ["demo", "detectors", "engine", "mapwatch", "notify", "shots", "song", "vision"]) {
     const [next, live] = await Promise.all([
       readFile(new URL(`../src/${name}.js`, import.meta.url), "utf8"),
       readFile(new URL(`../../src/${name}.js`, import.meta.url), "utf8"),
     ]);
-    assert.equal(next, live, `${name}.js`);
+    assert.equal(unwrapped(next), live, `${name}.js`);
   }
 });
 

@@ -1,4 +1,5 @@
 // Tells friends when something is counted: posts a message to a Discord
+import { t } from "./i18n.js";
 // channel through a webhook. The webhook address is typed into the page by
 // the user and is kept only in this browser. No DOM here; `post` is passed in.
 //
@@ -7,14 +8,14 @@
 
 const WEBHOOK = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
 
-export const DEFAULTS = { url: "", on: true, text: "🚨 {name}: מפלצת גדולה הופיעה ב-{map}!", here: false, quiet: 30, shots: true };
+export const DEFAULTS = { url: "", on: true, text: t("🚨 {name}: מפלצת גדולה הופיעה ב-{map}!"), here: false, quiet: 30, shots: true };
 
 /** Only real Discord webhook addresses are accepted, so nothing is sent elsewhere. */
 export const validWebhook = (url) => WEBHOOK.test((url ?? "").trim());
 
 /** Fills {name}, {map}, {count}, {time} in the message text. */
 export function fill(text, event) {
-  const values = { name: event.name, map: event.map || "מפה לא מזוהה", count: event.count, time: new Date(event.time).toLocaleTimeString("he-IL") };
+  const values = { name: event.name, map: event.map || t("מפה לא מזוהה"), count: event.count, time: new Date(event.time).toLocaleTimeString(t("he-IL")) };
   return text.replace(/\{(name|map|count|time)\}/g, (_, key) => String(values[key] ?? ""));
 }
 

@@ -4,6 +4,7 @@
 import { icon, owl } from "./icons.js";
 import { emblem } from "./towns.js";
 import { picture } from "./art.js";
+import { locale, t } from "./i18n.js";
 
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -28,7 +29,7 @@ export function followSystem(currentChoice) {
 // ---------- Event log ----------
 
 const ROW_ICON = { alert: "bell", count: "check", in: "enter", out: "leave", shot: "camera", map: "pin", note: "info" };
-const clock = (time) => new Date(time).toLocaleTimeString("he-IL");
+const clock = (time) => new Date(time).toLocaleTimeString(locale);
 
 /**
  * One row of the event log.
@@ -41,9 +42,9 @@ export function logRow(kind, text, { time = Date.now(), mark, thumb = null, file
     el("div", { className: "row-body" }, el("span", { className: "row-text", textContent: text }), el("time", { textContent: clock(time), dateTime: new Date(time).toISOString() }),
       file ? el("span", { className: "row-file", textContent: file, title: file, dir: "ltr" }) : null));
   if (thumb) {
-    const img = el("img", { src: thumb.url, alt: `צילום מסך ${thumb.name}`, loading: "lazy" });
+    const img = el("img", { src: thumb.url, alt: t`צילום מסך ${thumb.name}`, loading: "lazy" });
     if (thumb.w && thumb.h) Object.assign(img, { width: thumb.w, height: thumb.h }); // its place is kept before it loads, so the row does not jump
-    const link = el("a", { href: thumb.url, target: "_blank", title: "פתח בגודל מלא", className: "row-thumb" }, img);
+    const link = el("a", { href: thumb.url, target: "_blank", title: t("פתח בגודל מלא"), className: "row-thumb" }, img);
     row.append(link);
   }
   return row;
@@ -59,7 +60,7 @@ export function addRow(log, row, most = 200) {
 
 const ago = (ms) => {
   const s = Math.max(0, Math.round(ms / 1000));
-  return s < 5 ? "ממש עכשיו" : s < 60 ? `לפני ${s} שניות` : s < 120 ? "לפני דקה" : `לפני ${Math.floor(s / 60)} דקות`;
+  return s < 5 ? t("ממש עכשיו") : s < 60 ? t`לפני ${s} שניות` : s < 120 ? t("לפני דקה") : t`לפני ${Math.floor(s / 60)} דקות`;
 };
 
 export class Banner {
@@ -72,8 +73,8 @@ export class Banner {
     this.where = el("span", { className: "banner-where" });
     this.facts = el("div", { className: "banner-facts" });
     this.boss = el("div", { className: "banner-boss" });
-    this.mute = el("button", { type: "button", className: "small", onclick: () => { this.onMute(); this.mute.hidden = true; this.fact("song", "mute", "השיר הושתק"); } }, icon("mute", { size: 15 }), "השתק את השיר");
-    const close = el("button", { type: "button", className: "icon quiet", ariaLabel: "סגור את ההתראה", title: "סגור", onclick: () => this.hide() }, icon("close", { size: 16 }));
+    this.mute = el("button", { type: "button", className: "small", onclick: () => { this.onMute(); this.mute.hidden = true; this.fact("song", "mute", t("השיר הושתק")); } }, icon("mute", { size: 15 }), t("השתק את השיר"));
+    const close = el("button", { type: "button", className: "icon quiet", ariaLabel: t("סגור את ההתראה"), title: t("סגור"), onclick: () => this.hide() }, icon("close", { size: 16 }));
     root.replaceChildren(this.owl, el("div", { className: "banner-text" }, this.title, this.where, this.facts), this.boss, el("div", { className: "banner-actions" }, this.mute, close));
     setInterval(() => this.tick(), 1000);
   }
@@ -82,12 +83,12 @@ export class Banner {
   show(alert) {
     const again = Boolean(this.alert);
     this.alert = { ...alert, times: again ? this.alert.times + 1 : 1 };
-    this.title.textContent = this.alert.times > 1 ? `מפלצת גדולה הופיעה! (${this.alert.times} פעמים)` : "מפלצת גדולה הופיעה!";
+    this.title.textContent = this.alert.times > 1 ? t`מפלצת גדולה הופיעה! (${this.alert.times} פעמים)` : t("מפלצת גדולה הופיעה!");
     if (!again) this.facts.replaceChildren();
     this.mute.hidden = !alert.song;
-    if (alert.song) this.fact("song", "music", "השיר מתנגן");
+    if (alert.song) this.fact("song", "music", t("השיר מתנגן"));
     this.boss.replaceChildren(...(alert.boss ? [picture(alert.boss, { box: 64, moving: true }),
-      el("span", {}, el("small", { textContent: "הבוס של המפה" }), el("b", { textContent: alert.boss.name, dir: "ltr" }))] : []));
+      el("span", {}, el("small", { textContent: t("הבוס של המפה") }), el("b", { textContent: alert.boss.name, dir: "ltr", lang: "en" }))] : []));
     this.root.hidden = false;
     this.tick();
   }
@@ -105,7 +106,7 @@ export class Banner {
     if (!this.alert) return;
     const age = Date.now() - this.alert.time;
     if (age > 180000) return this.hide(); // after three minutes it is history: the log has it
-    this.where.replaceChildren(...(this.alert.map ? [emblem(this.alert.mark, 18), el("span", { textContent: this.alert.map, dir: "ltr" }), " · "] : []), ago(age));
+    this.where.replaceChildren(...(this.alert.map ? [emblem(this.alert.mark, 18), el("span", { textContent: this.alert.map, dir: "ltr", lang: "en" }), " · "] : []), ago(age));
   }
 
   get fresh() { return Boolean(this.alert) && Date.now() - this.alert.time < 60000; }
@@ -129,27 +130,27 @@ export function newsLine(atlas) {
   const c = atlas?.changes;
   if (!c) return "";
   const parts = [];
-  if (c.newMaps.length) parts.push(c.newMaps.length === 1 ? "מפה חדשה אחת" : `${c.newMaps.length} מפות חדשות`);
-  if (c.changedSpawns.length) parts.push(c.changedSpawns.length === 1 ? "שינוי מפלצות במפה אחת" : `שינוי מפלצות ב-${c.changedSpawns.length} מפות`);
-  if (c.newMobs.length) parts.push(c.newMobs.length === 1 ? "מפלצת חדשה אחת" : `${c.newMobs.length} מפלצות חדשות`);
+  if (c.newMaps.length) parts.push(c.newMaps.length === 1 ? t("מפה חדשה אחת") : t`${c.newMaps.length} מפות חדשות`);
+  if (c.changedSpawns.length) parts.push(c.changedSpawns.length === 1 ? t("שינוי מפלצות במפה אחת") : t`שינוי מפלצות ב-${c.changedSpawns.length} מפות`);
+  if (c.newMobs.length) parts.push(c.newMobs.length === 1 ? t("מפלצת חדשה אחת") : t`${c.newMobs.length} מפלצות חדשות`);
   return parts.join(", ");
 }
 
 export function drawNews(body, atlas) {
   const c = atlas?.changes;
-  const mapRow = (m, extra = "") => el("li", {}, emblem(m.mark, 22), el("span", {}, el("b", { textContent: m.name, dir: "ltr" }), el("small", { textContent: `${m.street}${extra}`, dir: "ltr" })));
+  const mapRow = (m, extra = "") => el("li", {}, emblem(m.mark, 22), el("span", {}, el("b", { textContent: m.name, dir: "ltr", lang: "en" }), el("small", { textContent: `${m.street}${extra}`, dir: "ltr" })));
   const section = (title, items) => (items.length ? [el("h3", { textContent: `${title} (${items.length})` }), el("ul", { className: "news-list" }, ...items)] : []);
   if (!c) {
-    return body.replaceChildren(el("p", { className: "note", textContent: atlas ? `נתוני המשחק הם מעדכון ${dataDate(atlas.version)}. אין עדיין עדכון קודם להשוות אליו.` : "נתוני המשחק לא נטענו." }));
+    return body.replaceChildren(el("p", { className: "note", textContent: atlas ? t`נתוני המשחק הם מעדכון ${dataDate(atlas.version)}. אין עדיין עדכון קודם להשוות אליו.` : t("נתוני המשחק לא נטענו.") }));
   }
   const nothing = !c.newMaps.length && !c.removedMaps.length && !c.renamedMaps.length && !c.changedSpawns.length && !c.newMobs.length;
   body.replaceChildren(...[
-    el("p", { className: "note", textContent: `עדכון המשחק מ-${dataDate(atlas.version)}, בהשוואה לעדכון מ-${dataDate(c.from)}. הרשימה נבנית לבד, מתוך קובצי המשחק, בכל פעם שהמשחק מתעדכן.` }),
-    ...section("מפות חדשות", c.newMaps.map((m) => mapRow(m))),
-    ...section("מפות ששמן השתנה", c.renamedMaps.map((m) => mapRow(m, ` · קודם: ${m.was}`))),
-    ...section("מפות שהמפלצות בהן השתנו", c.changedSpawns.map((m) => mapRow(m))),
-    ...section("מפות שהוסרו", c.removedMaps.map((m) => mapRow(m))),
-    ...section("מפלצות חדשות", c.newMobs.map((m) => el("li", {}, el("span", {}, el("b", { textContent: m.name, dir: "ltr" }))))),
-    nothing ? el("p", { className: "note", textContent: "בעדכון הזה לא השתנו מפות או מפלצות." }) : null,
+    el("p", { className: "note", textContent: t`עדכון המשחק מ-${dataDate(atlas.version)}, בהשוואה לעדכון מ-${dataDate(c.from)}. הרשימה נבנית לבד, מתוך קובצי המשחק, בכל פעם שהמשחק מתעדכן.` }),
+    ...section(t("מפות חדשות"), c.newMaps.map((m) => mapRow(m))),
+    ...section(t("מפות ששמן השתנה"), c.renamedMaps.map((m) => mapRow(m, t` · קודם: ${m.was}`))),
+    ...section(t("מפות שהמפלצות בהן השתנו"), c.changedSpawns.map((m) => mapRow(m))),
+    ...section(t("מפות שהוסרו"), c.removedMaps.map((m) => mapRow(m))),
+    ...section(t("מפלצות חדשות"), c.newMobs.map((m) => el("li", {}, el("span", {}, el("b", { textContent: m.name, dir: "ltr", lang: "en" }))))),
+    nothing ? el("p", { className: "note", textContent: t("בעדכון הזה לא השתנו מפות או מפלצות.") }) : null,
   ].filter(Boolean));
 }

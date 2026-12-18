@@ -1,0 +1,24 @@
+{
+  "name": "Screen Vision",
+  "short_name": "Screen Vision",
+  "description": "Free browser tool for MapleStory Classic World: share the game window, get a song, a Discord ping and screenshots when a boss appears. Nothing is uploaded.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#0d0f1e",
+  "theme_color": "#0d0f1e",
+  "icons": [
+    {
+      "src": "../icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

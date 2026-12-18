@@ -2,8 +2,9 @@ name: Update game data
 
 # The update routine. Every hour it looks for a newer dump of the game's client
 # files than the one data/atlas.json was built from. When the game was updated
-# (new maps, changed monsters), it rebuilds the atlas, commits it and publishes
-# the site. Nothing is committed when there is nothing new.
+# (new maps, changed monsters), it rebuilds the atlas and the pages that quote
+# it, commits them and publishes the site. Nothing is committed when there is
+# nothing new.
 
 on:
   schedule:
@@ -41,6 +42,16 @@ jobs:
         if: steps.data.outputs.changed == 'true'
         run: node test/atlas.test.mjs && node test/logic.test.mjs
 
+      # The pages quote the game data (the boss table, the number of maps), so they are made again.
+      # A failure here does not hold the data back: the page reads the atlas by itself.
+      - name: Rebuild the pages that quote the game data
+        if: steps.data.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          for site in . next; do
+            if [ -f "$site/tools/build-pages.mjs" ]; then node "$site/tools/build-pages.mjs"; fi
+          done
+
       - name: Commit
         id: commit
         if: steps.data.outputs.changed == 'true'
@@ -48,6 +59,7 @@ jobs:
           VERSION: ${{ steps.data.outputs.version }}
         run: |
           git add data/atlas.json
+          git add -u
           if git diff --cached --quiet; then
             echo "The atlas did not change."
             exit 0

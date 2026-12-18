@@ -2,13 +2,14 @@
 // A detector looks at one region of the frame and returns one number.
 // To teach the system something new, add a type here: nothing else changes.
 import { changeRatio, colorRatio, dilate, findBlobs, findMatches, hasNameTag, shrink, toGray } from "./vision.js";
+import { t } from "./i18n.js";
 
 const LEARN = 40; // moving things to see before "usual size" is known, and before anything is counted
 
 export const TYPES = {
   template: {
-    label: "ספירת תבנית",
-    about: "סופר כמה פעמים דוגמה שסימנת מופיעה באזור",
+    label: t("ספירת תבנית"),
+    about: t("סופר כמה פעמים דוגמה שסימנת מופיעה באזור"),
     unit: "",
     defaults: { threshold: 0.9 },
     /** value = number of appearances; boxes = where (relative to the region). */
@@ -20,8 +21,8 @@ export const TYPES = {
     key: (det, value) => value,
   },
   color: {
-    label: "אחוז צבע",
-    about: "מודד איזה חלק מהאזור בצבע שבחרת (למשל מד חיים)",
+    label: t("אחוז צבע"),
+    about: t("מודד איזה חלק מהאזור בצבע שבחרת (למשל מד חיים)"),
     unit: "%",
     defaults: { color: [255, 0, 0], tolerance: 40, trigger: 50 },
     run(det, img) {
@@ -30,8 +31,8 @@ export const TYPES = {
     key: (det, value) => (value >= det.trigger ? 1 : 0),
   },
   change: {
-    label: "שינוי",
-    about: "מודד כמה מהאזור השתנה מאז הבדיקה הקודמת",
+    label: t("שינוי"),
+    about: t("מודד כמה מהאזור השתנה מאז הבדיקה הקודמת"),
     unit: "%",
     defaults: { trigger: 10 },
     run(det, img, memory) {
@@ -87,11 +88,11 @@ export function gameScale(votes) {
  * number is reported as `players`.
  */
 TYPES.outlier = {
-  label: "חריג גודל",
-  about: "סופר כל דבר זז שגדול מהמפלצות הרגילות במפה באחוז שנקבע",
+  label: t("חריג גודל"),
+  about: t("סופר כל דבר זז שגדול מהמפלצות הרגילות במפה באחוז שנקבע"),
   unit: "",
   counts: true,
-  countLabel: "חריגים שנספרו",
+  countLabel: t("חריגים שנספרו"),
   stableFrames: 3,
   defaults: { percent: 20, scale: 1, hold: 8, sound: true, ignorePlayers: true, playerSound: true },
   run(det, img, memory, now = Date.now(), world = null) {
@@ -102,7 +103,7 @@ TYPES.outlier = {
     const held = () => (now - (memory.lastSeen ?? -Infinity) < det.hold * 1000 ? memory.held : 0);
     if (!memory.bg || memory.bg.length !== n) {
       Object.assign(memory, { bg: Float32Array.from(g.data), sizes: [], votes: [], lastSeen: undefined, held: 0 });
-      return { value: 0, boxes: [], info: "לומד את הרקע" };
+      return { value: 0, boxes: [], info: t("לומד את הרקע") };
     }
     const bg = memory.bg;
     const mask = new Uint8Array(n);
@@ -135,7 +136,7 @@ TYPES.outlier = {
     // instant: the camera moved or the map changed. Start over quickly.
     if (moving > n * 0.4 || big.length >= 3) {
       for (let i = 0; i < n; i++) bg[i] += (g.data[i] - bg[i]) * 0.5;
-      return { value: held(), boxes: [], info: "המסך זז, לומד את הרקע מחדש" };
+      return { value: held(), boxes: [], info: t("המסך זז, לומד את הרקע מחדש") };
     }
     // The background follows slow changes; things in front of it barely affect it.
     for (let i = 0; i < n; i++) bg[i] += (g.data[i] - bg[i]) * (mask[i] ? 0.003 : 0.05);
@@ -155,8 +156,8 @@ TYPES.outlier = {
     }
     const scale = (b) => ({ x: b.x * f, y: b.y * f, w: b.w * f, h: b.h * f });
     const px = (r) => `${Math.round(r.w)}×${Math.round(r.h)}`;
-    const source = !ref ? "" : known && (!learned || (known.w >= learned.w && known.h >= learned.h)) ? `לפי המפלצות של המפה (${world.refName})`
-      : known ? "לפי המפה ולפי מה שנראה על המסך" : "לפי מה שנראה על המסך";
+    const source = !ref ? "" : known && (!learned || (known.w >= learned.w && known.h >= learned.h)) ? t`לפי המפלצות של המפה (${world.refName})`
+      : known ? t("לפי המפה ולפי מה שנראה על המסך") : t("לפי מה שנראה על המסך");
     return {
       value: held(), // stays for `hold` seconds, so one that stops moving is not counted twice
       boxes: big.map(scale),
@@ -165,8 +166,8 @@ TYPES.outlier = {
       playerBoxes: tagged.map(scale),
       ref,
       gameScale: auto,
-      info: ref ? (auto ? `המשחק מוגדל פי ${auto.toFixed(1)} על המסך. ` : "") + `גודל רגיל: ${px(ref)} פיקסלים, ${source}. חריג מ-${px({ w: ref.w * grow, h: ref.h * grow })}`
-        : `לומד מה הגודל הרגיל (${memory.sizes.length}/${LEARN}). עד אז לא נספר דבר`,
+      info: ref ? (auto ? t`המשחק מוגדל פי ${auto.toFixed(1)} על המסך. ` : "") + t`גודל רגיל: ${px(ref)} פיקסלים, ${source}. חריג מ-${px({ w: ref.w * grow, h: ref.h * grow })}`
+        : t`לומד מה הגודל הרגיל (${memory.sizes.length}/${LEARN}). עד אז לא נספר דבר`,
     };
   },
   key: (det, value) => value,

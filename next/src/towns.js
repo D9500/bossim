@@ -1,4 +1,5 @@
 // The towns of the game world as the map files name them (a map's "mapMark"),
+import { t } from "./i18n.js";
 // each with the emblem and the colour it gets on this page. The emblems are
 // simple drawings made for the page, one per town, in the spirit of the small
 // mark the game shows next to a map's name. No page elements in the table
@@ -77,7 +78,7 @@ export function emblem(mark, size = 24) {
   svg.setAttribute("height", size);
   svg.setAttribute("class", "emblem");
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", town.name ? `סמל ${town.name}` : "סמל מפה");
+  svg.setAttribute("aria-label", town.name ? t`סמל ${town.name}` : t("סמל מפה"));
   // Fixed drawings and colours from the table above; `mark` only picks a row.
   svg.innerHTML = `<rect width="32" height="32" rx="9" fill="${town.color}"/><path d="M0 9a9 9 0 0 1 9-9h14a9 9 0 0 1 9 9v5H0z" fill="#fff" fill-opacity=".13"/><g transform="translate(4 4)" fill="#fff">${town.glyph}</g>`;
   return svg;
