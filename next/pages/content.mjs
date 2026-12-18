@@ -16,8 +16,8 @@ export const SITE = {
   issues: "https://github.com/D9500/screen-vision/issues",
   author: { name: "D9500", url: "https://github.com/D9500" },
   release: 11,
-  preview: 3, // 0 for the released version
-  updated: "2026-12-18", // the day these words last changed
+  preview: 4, // 0 for the released version
+  updated: "2026-12-19", // the day these words last changed
   languages: ["he", "en"],
   home: "he", // the language served at the site's own address; the others live in a folder of their own
   fallback: "en", // the page for readers of any other language
@@ -118,7 +118,7 @@ export const HOME = {
       ["האם תמונת המסך שלי נשלחת לאנשהו?", "לא. התמונה מנותחת בתוך הדפדפן, במחשב שלך, ואינה נשלחת לשום שרת. רק אם הגדרת בעצמך כתובת webhook של Discord, נשלחים לערוץ שבחרת נוסח ההתראה, שם המפה וצילומי המסך של ההתראה."],
       ["האם הכלי נוגע במשחק, והאם הוא בוט?", "לא. הכלי רק מסתכל על התמונה שאתה משתף, כמו צופה בשידור. הוא לא קורא את זיכרון המשחק, לא משנה קבצים ולא שולח הקשות או לחיצות. עם זאת זה כלי מעריצים לא רשמי, והשימוש בו באחריותך ובכפוף לתנאי השימוש של המשחק."],
       ["באילו דפדפנים ומכשירים זה עובד?", "הכלי נבנה ונבדק ב-Chrome וב-Edge במחשב. דפדפנים אחרים במחשב שיודעים לשתף מסך עשויים לעבוד, אבל לא נבדקו, ושמירת צילומים לתיקייה דורשת Chrome או Edge. בטלפון זה לא עובד, כי דפדפן בטלפון לא יכול לשתף את המסך של משחק אחר."],
-      ["איך הכלי יודע מה נחשב מפלצת גדולה?", "לכל מפה יש בנתוני המשחק רשימת מפלצות עם הגדלים שלהן. הגדולה מבין המפלצות הרגילות היא קנה המידה, מותאם לגודל שבו המשחק מוצג על המסך שלך, ובנוסף הכלי לומד מ-{learn} הדברים הראשונים שזזים. כל מה שגדול מקנה המידה ב-{percent}% לפחות, ברוחב ובגובה, נספר. שחקנים אחרים לא נספרים: הם מזוהים לפי תג השם שמתחתם."],
+      ["איך הכלי יודע מה נחשב מפלצת גדולה?", "לכל מפה יש בנתוני המשחק רשימת מפלצות עם הגדלים שלהן. הגדולה מבין המפלצות הרגילות היא קנה המידה, מותאם לגודל שבו המשחק מוצג על המסך שלך, ובנוסף הכלי לומד מ-{learn} הדברים הראשונים שזזים. כל מה שגדול מקנה המידה ב-{percent}% לפחות, ברוחב ובגובה, נספר. בוס של המפה שגדול בבירור מהמפלצות הרגילות נספר גם לפי הגודל שרשום לו בנתוני המשחק, ובכרטיס המפה אפשר לבטל את הסימון שלו כדי שייחשב מפלצת רגילה. שחקנים אחרים לא נספרים: הם מזוהים לפי תג השם שמתחתם."],
       ["מה קורה כשמופיע בוס?", "מתנגן השיר שבחרת (קישור ליוטיוב או קובץ שמע), מופיעה התראה בראש הדף, נשלחת הודעה ל-Discord אם הגדרת, ונשמרים צילומי מסך: אחד מיד, ואחר כך אחד כל {every} שניות במשך {duration} שניות, לפי ברירת המחדל. הכול נרשם ביומן האירועים."],
       ["האם זה עולה כסף או דורש הרשמה?", "לא. הכלי חינמי, בלי הרשמה, בלי התקנה, בלי פרסומות ובלי מעקב. ההגדרות נשמרות בדפדפן שלך בלבד."],
       ["מאיפה נתוני המפות והמפלצות, וכמה הם מעודכנים?", "מקובצי המשחק עצמם, דרך מאגר ציבורי בשם maplestory-wz-dumps. בדיקה אוטומטית רצה פעם בשעה, וכשהמשחק מתעדכן הנתונים נבנים מחדש. הנתונים שייכים ל-NEXON."],
@@ -161,7 +161,7 @@ export const HOME = {
       ["Is my screen picture sent anywhere?", "No. The picture is analysed inside the browser, on your computer, and is not sent to any server. Only if you yourself set a Discord webhook address are the alert text, the map's name and the alert's screenshots sent to the channel you chose."],
       ["Does the tool touch the game, and is it a bot?", "No. The tool only looks at the picture you share, like a viewer of a stream. It does not read the game's memory, change its files or send key presses or clicks. It is still an unofficial fan tool, and using it is your responsibility, under the game's terms of service."],
       ["Which browsers and devices does it work on?", "The tool is built for and tested on Chrome and Edge on a computer. Other desktop browsers that can share a screen may work but are untested, and saving screenshots to a folder needs Chrome or Edge. It does not work on a phone, because a phone's browser cannot share the screen of another game."],
-      ["How does the tool decide what counts as a big monster?", "The game data lists every map's monsters with their sizes. The biggest regular monster is the yardstick, adjusted to how large the game is drawn on your screen, and the tool also learns from the first {learn} things that move. Anything at least {percent}% bigger than the yardstick, in width and in height, is counted. Other players are not counted: they are recognised by the name tag under them."],
+      ["How does the tool decide what counts as a big monster?", "The game data lists every map's monsters with their sizes. The biggest regular monster is the yardstick, adjusted to how large the game is drawn on your screen, and the tool also learns from the first {learn} things that move. Anything at least {percent}% bigger than the yardstick, in width and in height, is counted. A map's boss that is clearly bigger than the regular monsters is also counted by the size the game data lists for it, and on the map card you can untick it so that it is treated as a regular monster. Other players are not counted: they are recognised by the name tag under them."],
       ["What happens when a boss appears?", "The song you chose plays (a YouTube link or an audio file), an alert shows at the top of the page, a message goes to Discord if you set that up, and screenshots are saved: one at once, then one every {every} seconds for {duration} seconds by default. Everything is written to the event log."],
       ["Does it cost money or need an account?", "No. The tool is free, with no account, no installation, no ads and no tracking. Your settings are kept in your own browser only."],
       ["Where does the map and monster data come from, and how current is it?", "From the game's own files, through a public repository called maplestory-wz-dumps. An automatic check runs once an hour, and when the game is updated the data is rebuilt. The data belongs to NEXON."],

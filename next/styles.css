@@ -244,6 +244,8 @@ a.brand > span { display: grid; } a.brand b { font-size: 20px; font-weight: 800;
 summary .count { color: var(--faint); font-weight: 400; }
 .fold-body { display: grid; gap: 8px; }
 .data-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.waiting { visibility: hidden; } /* its room is kept until what it needs arrives, so nothing below it jumps */
+.data-line.waiting { min-height: 62px; }
 .data-line > span { flex: 1; min-width: 16ch; }
 
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 12px; line-height: 1.5; background: var(--card-2); color: var(--muted); border: 1px solid var(--line-2); }
@@ -260,6 +262,7 @@ summary .count { color: var(--faint); font-weight: 400; }
 .boss-tag { display: inline-flex; align-items: center; gap: 5px; color: var(--alert); font-size: 12px; font-weight: 600; }
 .boss-meta { color: var(--muted); font-size: 12px; }
 .boss-card .chip { border-radius: 10px; align-items: flex-start; } .boss-card .chip .ico { margin-top: 2px; }
+.boss-card label.check { font-size: 13px; margin-top: 2px; }
 .boss-none { display: flex; gap: 8px; align-items: flex-start; color: var(--muted); font-size: 13px; }
 #bossOpen { justify-self: start; }
 .boss-none .ico { margin-top: 3px; }
@@ -301,6 +304,7 @@ summary .count { color: var(--faint); font-weight: 400; }
 .meter i { display: block; height: 100%; border-radius: inherit; background: color-mix(in srgb, var(--brand) 75%, transparent); }
 .meter.over i { background: var(--alert); }
 .mob-count { color: var(--faint); font-size: 13px; font-variant-numeric: tabular-nums; }
+.roster li.boss .mob-count { color: var(--muted); } /* the boss's row is tinted: the fainter grey is too weak on it */
 
 /* Detector cards */
 #detectors { display: grid; gap: 14px; }

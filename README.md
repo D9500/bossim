@@ -137,7 +137,7 @@ repository, and they can be switched off on the page. The font (Rubik) comes
 from Google Fonts. Game data and pictures are NEXON's; this is an unofficial
 fan tool.
 
-### Preview 3: two languages, accessibility, and what search engines need
+### Previews 3 and 4: two languages, accessibility, and what search engines need
 
 - **Two languages.** The page is written in Hebrew, in the scripts and in
   `next/pages/app.html`. `next/src/lang/en.js` holds the English of every text,
@@ -165,6 +165,15 @@ fan tool.
   follows): a skip link, a solid focus line, marking an area with the keyboard
   or with two clicks instead of a drag, a name for every control, and contrast
   fixes in both themes.
+- **Nothing jumps while the page loads.** The built page comes with what its
+  script would draw first: the four steps of the guide, the map card before a
+  map is known, and the icons of its buttons. A test keeps the two the same.
+  The two controls that wait for the game data keep their room meanwhile.
+- **The map's boss, as in release 10.1.** The rule that counts a map's boss by
+  its own size is the live code. Its tick box ("לספור כחריג גודל", "Count as a
+  size outlier") sits on the boss card. Unticked, the boss is one more regular
+  monster: the card says so, the two lines of the line-up move up to its size,
+  and the alert banner no longer shows its picture.
 - The pictures in `next/` (icons, link previews, the screenshot of the tool at
   work) are screenshots of `next/pages/art.html` and of the demo screen.
 - A project page cannot have a `robots.txt` of its own: search engines read

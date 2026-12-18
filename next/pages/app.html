@@ -42,7 +42,13 @@
   <main id="main" tabindex="-1">
   <div class="app">
     <section class="stage" aria-label="המסך המשותף">
-      <ol id="guide" class="guide" aria-label="שלבי ההפעלה"></ol>
+      <!-- The guide as it stands before anything is shared, so the page does not jump when the script draws it. guide.js draws the same and takes over. -->
+      <ol id="guide" class="guide" aria-label="שלבי ההפעלה">
+        <li class="step now" data-step="share" aria-current="step"><span class="step-badge" data-icon="screen" data-icon-size="16"></span><div class="step-text"><b>שתף את חלון המשחק</b><span>התמונה נקראת במחשב הזה בלבד, דבר לא נשלח.</span></div><button type="button" class="primary small" data-icon="screen" data-icon-size="15">שתף מסך</button></li>
+        <li class="step todo" data-step="map" aria-current="false"><span class="step-badge" data-icon="pin" data-icon-size="16"></span><div class="step-text"><b>זיהוי המפה</b><span>שם המפה נקרא מהמסך.</span></div></li>
+        <li class="step todo" data-step="mark" aria-current="false"><span class="step-badge" data-icon="ruler" data-icon-size="16"></span><div class="step-text"><b>סימון אזור הציד</b><span>מלבן סביב המקום שבו המפלצות מופיעות.</span></div></li>
+        <li class="step todo" data-step="learn" aria-current="false"><span class="step-badge" data-icon="eye" data-icon-size="16"></span><div class="step-text"><b>לימוד ושמירה</b><span>קודם נלמד הגודל הרגיל, ואז מתחילה השמירה.</span></div></li>
+      </ol>
       <p id="hint" class="hint" role="status"></p>
       <div class="canvas-wrap">
         <canvas id="view" width="960" height="540" role="img" aria-label="תמונת המסך המשותף, עם מסגרות סביב מה שזוהה"></canvas>
@@ -96,7 +102,7 @@
           <h2 id="mapTitle" data-icon="pin">המפה הנוכחית</h2>
           <label class="switch" title="לקרוא את שם המפה מהמסך המשותף"><input id="mapAuto" type="checkbox" checked><span>זיהוי אוטומטי</span></label>
         </div>
-        <div id="mapHead"></div>
+        <div id="mapHead"><div class="map-head unknown"><svg class="emblem" width="44" height="44" viewBox="0 0 32 32" aria-hidden="true"></svg><div><b>עוד לא זוהתה מפה</b><span>השם נקרא מהמסך המשותף</span></div></div></div>
         <div id="mapTags" class="facts"></div>
         <p id="mapStatus" class="note" role="status">שם המפה ייקרא מהמסך אחרי שתשתף אותו.</p>
         <div id="mapBoss"></div>
@@ -110,13 +116,14 @@
           <datalist id="mapList"></datalist>
           <button class="small">בחר</button>
         </form>
-        <button id="bossOpen" type="button" class="small" hidden data-icon="crown" data-icon-size="15">מפות הבוסים</button>
-        <div id="dataLine" class="data-line" hidden></div>
+        <!-- These two wait for the game data. Their room is kept meanwhile, so the cards below do not move when it arrives. -->
+        <button id="bossOpen" type="button" class="small waiting" data-icon="crown" data-icon-size="15">מפות הבוסים</button>
+        <div id="dataLine" class="data-line waiting"></div>
       </section>
 
       <section class="card" aria-labelledby="detTitle">
         <div class="card-head"><h2 id="detTitle" data-icon="eye">גלאים</h2></div>
-        <div id="add" class="add"></div>
+        <div id="add" class="add"><button type="button" class="primary" data-icon="plus" data-icon-size="16">חריג גודל</button></div>
         <details class="fold more">
           <summary>גלאים נוספים</summary>
           <div id="addMore" class="add"></div>

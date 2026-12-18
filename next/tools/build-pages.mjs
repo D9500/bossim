@@ -15,6 +15,7 @@ import { HOME, NOT_FOUND, PAGES, SITE, WORDS, longDate } from "../pages/content.
 import { TYPES } from "../src/detectors.js";
 import { LEARN } from "../src/guide.js";
 import { LANGUAGES } from "../src/i18n.js";
+import { ICON_NAMES, iconMarkup } from "../src/icons.js";
 import english from "../src/lang/en.js";
 import { bossMaps } from "../src/mapcard.js";
 import { SHOT_DEFAULTS } from "../src/shots.js";
@@ -81,6 +82,16 @@ export function translatePage(html, table, missing) {
       const found = word(value);
       return found === undefined ? all : ` ${name}="${esc(found)}"`;
     });
+  }).join("");
+}
+
+/** Draws the icon of every element marked data-icon="name" into the page itself, as the script would on starting. */
+function withIcons(html) {
+  return pieces(html).map((piece) => {
+    const name = piece.kind === "tag" ? /\sdata-icon="([\w-]+)"/.exec(piece.text)?.[1] : null;
+    if (!name) return piece.text;
+    if (!ICON_NAMES.includes(name)) throw new Error(`pages/app.html asks for the icon "${name}", which src/icons.js does not have`);
+    return piece.text + iconMarkup(name, Number(/\sdata-icon-size="(\d+)"/.exec(piece.text)?.[1]) || 18);
   }).join("");
 }
 
@@ -269,6 +280,7 @@ function homePage(lang, source, facts, atlas, modules) {
   let html = source.replace(/^(<!doctype html>\n)<!--[\s\S]*?-->\n/i, `$1${MADE}\n`);
   if (lang !== SITE.home) html = translatePage(html, TABLES[lang], missing);
   if (missing.size) throw new Error(`src/lang/${lang}.js has no translation for these texts of pages/app.html:\n${[...missing].map((one) => `  ${JSON.stringify(one)}`).join("\n")}`);
+  html = withIcons(html);
   const more = [
     {
       "@type": "WebApplication", "@id": `${url}#app`, name: SITE.name, alternateName: SITE.names[SITE.home], url, description: text.description,

@@ -41,21 +41,32 @@ const ICONS = {
   monster: `<path d="M4.5 20.2V11a7.5 7.5 0 0 1 15 0v9.2l-2.5-2-2.5 2-2.5-2-2.5 2-2.5-2z" ${FILL}/><circle cx="9.3" cy="11" r="1.5" fill="var(--pic-eye, #fff)" stroke="none"/><circle cx="14.7" cy="11" r="1.5" fill="var(--pic-eye, #fff)" stroke="none"/>`,
 };
 
+const LOOK = { fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", class: "ico" };
+
 /** An icon as a page element. `label` makes it speak; without one it is decoration. */
 export function icon(name, { size = 18, label = "" } = {}) {
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("width", size);
   svg.setAttribute("height", size);
-  for (const [key, value] of Object.entries({ fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", class: "ico" })) svg.setAttribute(key, value);
+  for (const [key, value] of Object.entries(LOOK)) svg.setAttribute(key, value);
   if (label) { svg.setAttribute("role", "img"); svg.setAttribute("aria-label", label); } else svg.setAttribute("aria-hidden", "true");
   svg.innerHTML = ICONS[name] ?? ICONS.info; // fixed drawings from this file only
   return svg;
 }
 
+/**
+ * The same decoration icon as text. tools/build-pages.mjs writes it into the
+ * elements marked data-icon, so the page does not move when the script starts.
+ */
+export function iconMarkup(name, size = 18) {
+  const look = Object.entries(LOOK).map(([key, value]) => `${key}="${value}"`).join(" ");
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" ${look} aria-hidden="true">${ICONS[name] ?? ICONS.info}</svg>`;
+}
+
 export const ICON_NAMES = Object.keys(ICONS);
 
-/** Puts an icon into every element marked data-icon="name" (the buttons written in the page itself). */
+/** Puts an icon into every element marked data-icon="name" that has none yet (the built pages come with theirs). */
 export function fillIcons(root = document) {
   for (const node of root.querySelectorAll("[data-icon]")) {
     if (node.querySelector(":scope > svg.ico")) continue;

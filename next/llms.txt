@@ -22,7 +22,7 @@ Screen Vision is a free tool that runs in the browser, for players of MapleStory
 - Game data: 410 maps and 108 monsters, current as of 17 December 2026.
 - Source code: Open to read on GitHub.
 - Author: D9500 (https://github.com/D9500)
-- Updated: 2026-12-18
+- Updated: 2026-12-19
 
 ## Questions and answers
 
@@ -40,7 +40,7 @@ The tool is built for and tested on Chrome and Edge on a computer. Other desktop
 
 ### How does the tool decide what counts as a big monster?
 
-The game data lists every map's monsters with their sizes. The biggest regular monster is the yardstick, adjusted to how large the game is drawn on your screen, and the tool also learns from the first 40 things that move. Anything at least 20% bigger than the yardstick, in width and in height, is counted. Other players are not counted: they are recognised by the name tag under them.
+The game data lists every map's monsters with their sizes. The biggest regular monster is the yardstick, adjusted to how large the game is drawn on your screen, and the tool also learns from the first 40 things that move. Anything at least 20% bigger than the yardstick, in width and in height, is counted. A map's boss that is clearly bigger than the regular monsters is also counted by the size the game data lists for it, and on the map card you can untick it so that it is treated as a regular monster. Other players are not counted: they are recognised by the name tag under them.
 
 ### What happens when a boss appears?
 

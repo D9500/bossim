@@ -6,13 +6,13 @@ import { TYPES, Tracker, gameScale, newDetector } from "../src/detectors.js";
 import { youtubeId } from "../src/song.js";
 import { ShotPlan, shotName } from "../src/shots.js";
 import { Notifier, discordBody, fill, validWebhook } from "../src/notify.js";
-import { MapData, indexMaps, matchMap, reference, similarity, spriteSize } from "../src/mapinfo.js";
+import { MapData, indexMaps, matchMap, reference, similarity, spriteSize, worldOf } from "../src/mapinfo.js";
 import { ELSEWHERE, TOWNS, townOf } from "../src/towns.js";
 import { bossMaps, cast, compare, dims, limit, lineup, reach } from "../src/mapcard.js";
 import { LEARN, STAGES, stage, steps } from "../src/guide.js";
 import { dataDate, newsLine } from "../src/view.js";
 import { artUrl } from "../src/art.js";
-import { ICON_NAMES } from "../src/icons.js";
+import { ICON_NAMES, iconMarkup } from "../src/icons.js";
 import { LANGUAGES, translator } from "../src/i18n.js";
 import english from "../src/lang/en.js";
 import { HOME, PAGES, SITE } from "../pages/content.mjs";
@@ -212,6 +212,71 @@ await test("the map's monster sizes set the bar when they are bigger than what i
   assert.equal(hit.count, 1, "30% bigger than it");
   assert.match(hit.out.info, /Pig/);
   assert.equal(sizeRun({ ...det, scale: 2 }, world, { w: 52, h: 52 }).count, 0, "game shown at double size: the bar doubles too");
+});
+
+// The map this was found on, 19.12.2026: The Grave of Mushmom, as the game data has it.
+const GRAVE = { id: "010005078", mobs: [
+  { id: "0700002", name: "Zombie Mushmom", boss: true, level: 55, w: 119, h: 99, count: 1 },
+  { id: "0000021", name: "Zombie Mushroom", boss: false, level: 24, w: 63, h: 58, count: 13 },
+  { id: "0000034", name: "Jr. Boogie 2", boss: false, level: 35, w: 45, h: 34, count: 2 } ] };
+
+await test("a map's boss is counted on sight unless the user unticks it; then it is a regular monster", () => {
+  assert.deepEqual(worldOf(GRAVE), {
+    ref: { w: 63, h: 58 }, refName: "Zombie Mushroom", mapId: "010005078",
+    mobs: [{ w: 63, h: 58 }, { w: 45, h: 34 }],
+    bosses: [{ id: "0700002", name: "Zombie Mushmom", w: 119, h: 99 }] });
+  const unticked = worldOf(GRAVE, new Set(["0700002"]));
+  assert.deepEqual([unticked.ref, unticked.bosses, unticked.mobs.length], [{ w: 119, h: 99 }, [], 3], "the boss is the bar now, and nothing is counted by name");
+  const alone = worldOf({ id: "x", mobs: [GRAVE.mobs[0]] });
+  assert.deepEqual([alone.ref, alone.bosses, alone.mobs], [{ w: 119, h: 99 }, [], []], "with no regular monster to compare with, the boss is the bar");
+  assert.equal(worldOf({ id: "y", mobs: [{ id: "1", name: "?", boss: false, w: 0, h: 0, count: 1 }] }), null, "no sizes, nothing to tell");
+});
+
+await test("a boss is counted by its own size, though pairs of regular monsters have raised what is usual on screen", () => {
+  /**
+   * 640x480, the game at its own size. Regular monsters (63x58) walk on three
+   * rows; two of them walk side by side, as they keep doing in the game, and
+   * that pair is a quarter of everything seen. The boss (119x99) walks alone.
+   */
+  const run = (world, { boss = [60, 110], hop = null } = {}, frames = 110) => {
+    const det = { ...newDetector("outlier") }, mem = {}, tracker = new Tracker(TYPES.outlier.stableFrames);
+    let now = 0, out, counted = null, barBefore = null;
+    for (let i = 0; i < frames; i++) {
+      const img = image(640, 480, [30, 40, 60]);
+      const mob = (x, y, w = 63, h = 58) => i >= 2 && rect(img, Math.round(x), y, w, h, [200, 120, 255]); // the first looks are of the empty map
+      mob(20 + (i * 6) % 240, 40);
+      const pair = 300 + (i * 4) % 120;
+      mob(pair, 140); mob(pair + 63, 140);
+      mob(520 - (i * 5) % 200, 220);
+      mob(40 + (i * 3) % 100, 304, 45, 34);
+      if (hop && i >= hop[0] && i < hop[1]) mob(pair + 30, 100); // one more hops over the pair: tall and wide for a moment
+      if (i >= boss[0] && i < boss[1]) rect(img, 40 + (i - boss[0]) * 5, 360, 119, 99, [120, 150, 175]);
+      out = TYPES.outlier.run(det, img, mem, (now += 200), world && { ...world, frameScale: 1 });
+      const change = tracker.push(TYPES.outlier.key(det, out.value));
+      if (i === boss[0] - 1) barBefore = { w: out.ref.w * 1.2, h: out.ref.h * 1.2, scale: out.gameScale, info: out.info };
+      if (change?.added && counted === null) counted = i;
+    }
+    return { count: tracker.count, counted, barBefore, out };
+  };
+
+  const told = run(worldOf(GRAVE));
+  assert.ok(Math.abs(told.barBefore.scale - 1) < 0.08, `the game's size on screen was worked out: ${told.barBefore.scale}`);
+  assert.ok(told.barBefore.w > 119, `the pairs raised the bar for width to ${Math.round(told.barBefore.w)}, above the boss's 119`);
+  assert.match(told.barBefore.info, /הבוס Zombie Mushmom נספר מגודל 10\d×8\d/);
+  assert.equal(told.count, 1, "the boss is counted once");
+  assert.ok(told.counted >= 60 + 7 && told.counted <= 60 + 14, `within three seconds of showing up, not at first sight: frame ${told.counted}`);
+
+  const { bosses, ...asItWas } = worldOf(GRAVE);
+  assert.equal(run(asItWas).count, 0, "the rule for things bigger than usual does not count it alone: that was the fault");
+  assert.equal(run(worldOf(GRAVE, new Set(["0700002"]))).count, 0, "unticked by the user, the boss is a regular monster");
+  assert.equal(run(worldOf(GRAVE), { boss: [200, 200], hop: [60, 66] }).count, 0, "a monster hopping over a pair is as big as the boss for a second, and is not counted");
+  assert.equal(run(worldOf(GRAVE), { boss: [60, 80] }, 220).count, 1, "gone and not back: one count");
+  assert.equal(run(worldOf(GRAVE), { boss: [60, 80] }, 220).out.value, 0, "and the reading goes back to nothing");
+
+  // A boss barely bigger than the regular monsters cannot be told from them by size.
+  const small = run({ ...worldOf(GRAVE), bosses: [{ id: "x", name: "Small Boss", w: 76, h: 70 }] }, { boss: [200, 200] });
+  assert.equal(small.count, 0, "regular monsters are not taken for a boss that is hardly bigger than they are");
+  assert.match(small.out.info, /הבוס Small Boss קרוב בגודלו למפלצות הרגילות/);
 });
 
 await test("text read from the screen finds the right map", () => {
@@ -564,6 +629,8 @@ await test("the guide knows where things stand and what comes next", async () =>
 
 await test("the game update's changes are told in one line, with the date of the data", () => {
   assert.equal(dataDate("1.1.0.0-20261217"), "17.12.2026");
+  assert.equal(dataDate("1.1.0.0-20261217", "en-GB"), "17 December 2026", "in English the month is written out");
+  assert.equal(dataDate("1.1.0.0-20260605", "en-GB"), "5 June 2026");
   assert.equal(dataDate("something else"), "");
   assert.equal(dataDate(undefined), "");
   const map = (n) => Array.from({ length: n }, (_, i) => ({ id: String(i), name: `M${i}`, street: "S" }));
@@ -803,6 +870,32 @@ await test("what search engines are told matches what a reader sees", () => {
     assert.ok(manifest.icons.some((icon) => icon.sizes === "512x512"));
   }
   assert.ok(made.get("llms.txt").startsWith(`# ${SITE.name}\n`));
+});
+
+await test("what the page shows before its script starts is what the script then draws, so nothing jumps", async () => {
+  // The guide: written in pages/app.html as it stands before anything is shared.
+  const idle = steps({ sharing: false, demo: false, picking: false, map: null, outliers: 0, others: 0, seen: 0, need: LEARN });
+  const guide = /<ol id="guide"[^>]*>([\s\S]*?)<\/ol>/.exec(appSource)[1];
+  const written = [...guide.matchAll(/<li class="step (\w+)" data-step="(\w+)"[^>]*>[\s\S]*?<b>([^<]*)<\/b><span>([^<]*)<\/span>/g)].map(([, state, key, title, help]) => ({ key, state, title, help }));
+  assert.deepEqual(written, idle.map(({ key, state, title, help }) => ({ key, state, title, help })));
+  assert.equal(guide.match(/<button\b/g).length, idle.filter((step) => step.action).length, "a button for each step that has one");
+
+  // The map card before a map is known, and the main button of the detectors.
+  const mapcard = await readFile(new URL("../src/mapcard.js", import.meta.url), "utf8");
+  const head = /<div id="mapHead">[\s\S]*?<b>([^<]*)<\/b><span>([^<]*)<\/span>/.exec(appSource);
+  for (const text of [head[1], head[2]]) assert.ok(mapcard.includes(`t(${JSON.stringify(text)})`), `mapcard.js draws ${JSON.stringify(text)} too`);
+  assert.ok(appSource.includes(`>${TYPES.outlier.label}</button></div>`), "the main button of the detectors");
+
+  // Icons are drawn into the built pages, each once, and the same as the script's.
+  for (const name of ["index.html", "en/index.html"]) {
+    const html = made.get(name);
+    const marked = tags(html, "button").concat(tags(html, "h2"), tags(html, "span")).filter((tag) => tag.includes("data-icon="));
+    assert.ok(marked.length > 25, `${name}: the marked elements are found`);
+    for (const tag of marked) {
+      const icon = iconMarkup(attribute(tag, "data-icon"), Number(attribute(tag, "data-icon-size")) || 18);
+      assert.ok(html.includes(tag + icon), `${name}: ${tag.slice(0, 60)} comes with its icon`);
+    }
+  }
 });
 
 await test("every control of the page has a name a screen reader can say", () => {

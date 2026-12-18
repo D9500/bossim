@@ -106,6 +106,10 @@ export const SCRIPT = {
     "There is only a boss here, and it is the yardstick: {0} pixels.",
   "הגדולה מבין הרגילות: {0} פיקסלים.":
     "The biggest regular monster: {0} pixels.",
+  "ייספר כחריג גודל כשיופיע על המסך: {0}.":
+    "Counted as a size outlier when it shows up on screen: {0}.",
+  "נחשב מפלצת רגילה, לפי בחירתך: {0}.":
+    "A regular monster, by your choice: {0}.",
   "אין מפלצות במפה הזאת לפי הנתונים, לכן הגודל הרגיל נלמד מהמסך.":
     "The data lists no monsters on this map, so the regular size is learned from the screen.",
   "מפה: {0}":
@@ -270,8 +274,14 @@ export const SCRIPT = {
     "by what is seen on screen",
   "המשחק מוגדל פי {0} על המסך. ":
     "The game is drawn {0}× bigger on screen. ",
-  "גודל רגיל: {0} פיקסלים, {1}. חריג מ-{2}":
-    "Regular size: {0} pixels, {1}. Outlier from {2}",
+  "גודל רגיל: {0} פיקסלים, {1}. חריג מ-{2}{3}":
+    "Regular size: {0} pixels, {1}. Outlier from {2}{3}",
+  ". הבוס {0} נספר מגודל {1}":
+    ". The boss {0} counts from {1}",
+  ". הבוס {0} קרוב בגודלו למפלצות הרגילות, ולכן נספר רק כשהוא גדול מהרגיל באחוז שנקבע":
+    ". The boss {0} is close in size to the regular monsters, so it counts only when it is bigger than regular by the set percent",
+  ". הבוס של המפה ייספר לפי גודלו כשיתברר בכמה המשחק מוגדל על המסך":
+    ". The map's boss will count by its own size once it is known how much bigger the game is drawn on screen",
   "לומד מה הגודל הרגיל ({0}/{1}). עד אז לא נספר דבר":
     "Learning the regular size ({0}/{1}). Nothing is counted until then",
   "המסך לא משותף":
@@ -382,8 +392,12 @@ export const SCRIPT = {
     "size unknown",
   "בוס, קנה המידה במפה הזאת":
     "boss, the yardstick on this map",
-  "בוס, לא נחשב רגיל":
-    "boss, not counted as regular",
+  "בוס, נחשב רגיל לפי בחירתך":
+    "boss, regular by your choice",
+  "נחשב מפלצת רגילה לפי בחירתך: הופעתו לא תפעיל התראה":
+    "A regular monster by your choice: it will not set off an alert when it shows up",
+  "לספור כחריג גודל":
+    "Count as a size outlier",
   "{0} במפה":
     "{0} on the map",
   "בחר את המפה {0}":

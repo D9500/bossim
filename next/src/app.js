@@ -3,7 +3,7 @@ import { Engine } from "./engine.js";
 import { TYPES, Tracker, newDetector } from "./detectors.js";
 import { toGray } from "./vision.js";
 import { startDemo } from "./demo.js";
-import { CREDIT, MapData } from "./mapinfo.js";
+import { CREDIT, MapData, worldOf } from "./mapinfo.js";
 import { MapWatcher } from "./mapwatch.js";
 import { ShotPlan, shotName } from "./shots.js";
 import { youtubeId } from "./song.js";
@@ -56,6 +56,10 @@ let key = null; // { x, y, w, h }: the rectangle the keyboard is moving
 let opener = null; // what had the focus before marking began: it gets the focus back
 let demo = null;
 let mapInfo = null; // the current map, as the map data gives it
+let mapShown = null; // the same, with the size "regular" means after the user's say on its bosses
+// A boss counts as a size outlier as soon as it shows up, unless the user
+// unticked it on the map card: then it is one more regular monster of its map.
+const bossOff = new Set(kept.get("bossOff") ?? []); // monster ids
 let mapWarn = false; // the map's name could not be read off the screen
 let guided = false; // the four steps were completed once since sharing began
 
@@ -201,6 +205,7 @@ function load() {
 
 // The size outlier is what this page is for, so it is the one main button;
 // the general-purpose detectors sit one level down.
+$("add").replaceChildren(); // the page's own copy of the main button only kept its place
 const addButtons = Object.entries(TYPES).map(([type, info]) => {
   const main = type === "outlier";
   const button = el("button", { type: "button", title: info.about, className: main ? "primary" : "small", onclick: () => beginAdd(type) }, icon("plus", { size: 16 }), info.label);
@@ -683,10 +688,10 @@ function renderMap() {
   $("mapHead").replaceChildren(mapHead(mapInfo));
   $("mapHead").closest(".card").style.setProperty("--town", townOf(mapInfo?.mark)?.color ?? "transparent"); // the card takes a touch of the town's colour
   $("mapTags").replaceChildren(...mapTags());
-  $("mapBoss").replaceChildren(...only(mapInfo && bossBlock(mapInfo, percent)));
+  $("mapBoss").replaceChildren(...only(mapInfo && bossBlock(mapShown, percent, { off: bossOff, toggle: toggleBoss })));
   chartRoom = $("mapChart").clientWidth;
-  $("mapChart").replaceChildren(...only(mapInfo && chart(mapInfo, percent, chartRoom ? Math.max(140, chartRoom - 36) : undefined))); // drawn to fit the card, whatever its width
-  $("mobs").replaceChildren(...(mapInfo ? roster(mapInfo, percent) : []));
+  $("mapChart").replaceChildren(...only(mapInfo && chart(mapShown, percent, chartRoom ? Math.max(140, chartRoom - 36) : undefined))); // drawn to fit the card, whatever its width
+  $("mobs").replaceChildren(...(mapInfo ? roster(mapShown, percent, bossOff) : []));
   $("mobsFold").hidden = !mapInfo?.mobs.length;
   $("mobCount").textContent = mapInfo ? `(${mapInfo.mobs.length})` : "";
 }
@@ -700,13 +705,35 @@ watcher.addEventListener("status", (e) => {
   mapStatus(e.detail.text, e.detail.warn);
   refresh();
 });
+/** Tells the detectors what is known about the current map, and says it in words. */
+function applyMap() {
+  const info = mapInfo;
+  const world = (engine.world = worldOf(info, bossOff));
+  mapShown = world ? { ...info, ref: { ...world.ref, name: world.refName } } : info;
+  const counted = (world?.bosses ?? []).map((m) => m.name).join(", ");
+  const asRegular = info.mobs.some((m) => !m.boss) ? info.mobs.filter((m) => m.boss && bossOff.has(m.id)).map((m) => m.name).join(", ") : ""; // on a map of bosses only there is no such choice
+  mapStatus(info.mobs.length
+    ? `${info.same > 1 ? t`יש ${info.same} מפות בשם הזה. ` : ""}${!world ? t("לא נמצאו גדלים למפלצות.")
+      : info.mobs.every((m) => m.boss) ? t`יש כאן רק בוס, והוא קנה המידה: ${dims(world.ref.w, world.ref.h)} פיקסלים.`
+      : t`הגדולה מבין הרגילות: ${dims(world.ref.w, world.ref.h)} פיקסלים.`}${counted ? " " + t`ייספר כחריג גודל כשיופיע על המסך: ${counted}.` : ""}${asRegular ? " " + t`נחשב מפלצת רגילה, לפי בחירתך: ${asRegular}.` : ""}`
+    : t("אין מפלצות במפה הזאת לפי הנתונים, לכן הגודל הרגיל נלמד מהמסך."));
+}
+
+/** The tick box on the boss card. */
+function toggleBoss(boss, counted) {
+  if (counted) bossOff.delete(boss.id); else bossOff.add(boss.id);
+  kept.set("bossOff", [...bossOff]);
+  applyMap();
+  renderMap();
+  $("mapBoss").querySelector(`input[data-boss="${boss.id}"]`)?.focus(); // the card was drawn again: the keyboard stays on the box
+}
+
 watcher.addEventListener("map", (e) => {
   const info = e.detail;
   mapInfo = info;
   mapWarn = false;
   mapName = [info.street, info.name].filter(Boolean).join(" · ");
-  const regular = info.mobs.filter((m) => m.w && m.h && !m.boss).map((m) => ({ w: m.w, h: m.h }));
-  engine.world = info.ref ? { ref: { w: info.ref.w, h: info.ref.h }, refName: info.ref.name, mapId: info.id, mobs: regular } : null;
+  applyMap();
   // A new map: the sizes learned from the screen belong to the old one. The
   // background is left alone: a real map change repaints the screen, and the
   // detector relearns it by itself; wiping it here would bake whatever is on
@@ -716,11 +743,6 @@ watcher.addEventListener("map", (e) => {
     if (det.type === "outlier" && memory?.sizes) memory.sizes = [];
   }
   creditVersion.textContent = creditDate(info.version);
-  mapStatus(info.mobs.length
-    ? `${info.same > 1 ? t`יש ${info.same} מפות בשם הזה. ` : ""}${!info.ref ? t("לא נמצאו גדלים למפלצות.")
-      : info.mobs.every((m) => m.boss) ? t`יש כאן רק בוס, והוא קנה המידה: ${dims(info.ref.w, info.ref.h)} פיקסלים.`
-      : t`הגדולה מבין הרגילות: ${dims(info.ref.w, info.ref.h)} פיקסלים.`}`
-    : t("אין מפלצות במפה הזאת לפי הנתונים, לכן הגודל הרגיל נלמד מהמסך."));
   renderMap();
   addRow($("log"), logRow("map", t`מפה: ${mapName}`, { mark: info.mark }));
   refresh();
@@ -759,7 +781,10 @@ $("dataLine").append(dataText, newsButton);
 
 mapData.snapshot().then((snap) => {
   atlas = snap;
-  if (!snap) return;
+  if (!snap) { // no game data: the room kept for its two controls is given back
+    $("dataLine").hidden = $("bossOpen").hidden = true;
+    return;
+  }
   creditVersion.textContent ||= creditDate(snap.version);
   // The names offered while typing a map by hand come from the snapshot.
   const names = [...new Set(snap.maps.map((m) => m.name))].sort((a, b) => a.localeCompare(b));
@@ -767,7 +792,7 @@ mapData.snapshot().then((snap) => {
   const line = newsLine(snap);
   dataText.textContent = t`נתוני המשחק: עדכון ${dataDate(snap.version)}${line ? ` · ${line}` : ""}`;
   newsDot.hidden = !snap.changes || viewSettings.news === snap.version;
-  $("dataLine").hidden = false;
+  $("dataLine").classList.remove("waiting");
   renderMap();
   // The game's bosses, to pick a boss map with one click. Read from the data, so new ones appear by themselves.
   const bosses = bossMaps(snap);
@@ -777,6 +802,7 @@ mapData.snapshot().then((snap) => {
     watcher.set({ id: map.id, name: map.name, street: map.street }, snap.maps.filter((m) => m.name === map.name).length);
   }));
   $("bossOpen").hidden = !bosses.length;
+  $("bossOpen").classList.remove("waiting");
 });
 $("townList").replaceChildren(...Object.entries(TOWNS).map(([mark, town]) => el("li", {}, emblem(mark, 26), el("span", { textContent: town.name, dir: "ltr", lang: "en" }))));
 
@@ -1014,7 +1040,7 @@ $("guideToggle").onclick = () => {
 /** A size outlier was counted: the banner goes up, with what is being done about it. */
 function raise(c) {
   const hasSong = c.sound && (yt ? yt.ready : Boolean(song.src));
-  banner.show({ name: c.name, map: mapInfo?.name ?? "", mark: mapInfo?.mark, time: Date.now(), boss: mapInfo ? cast(mapInfo.mobs).bosses[0] ?? null : null, song: hasSong });
+  banner.show({ name: c.name, map: mapInfo?.name ?? "", mark: mapInfo?.mark, time: Date.now(), boss: mapInfo ? cast(mapInfo.mobs).bosses.find((b) => !bossOff.has(b.id)) ?? null : null, song: hasSong }); // a boss the user counts as regular is not what was seen
   const s = plan.settings;
   if (s.on) banner.fact("shots", "camera", t`מצלם כל ${s.every} שנ׳ למשך ${s.duration} שנ׳`);
   refresh();

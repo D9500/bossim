@@ -89,6 +89,27 @@ export function reference(mobs) {
   return { w: Math.max(...pool.map((m) => m.w)), h: tallest.h, name: tallest.name };
 }
 
+/**
+ * What the detectors are told about a map: the size that "regular" means
+ * there, its regular monsters (how much the game is enlarged on screen is
+ * worked out from them), and the bosses to count as soon as one shows up.
+ * A boss is counted unless its id is in `off` (the user unticked it on the
+ * map card): then it is one more regular monster, and it raises the bar.
+ * On a map with no regular monster to compare with, the boss is the bar.
+ */
+export function worldOf(info, off = new Set()) {
+  const mobs = info.mobs.map((m) => ({ ...m, boss: Boolean(m.boss) && !off.has(m.id) }));
+  const ref = reference(mobs);
+  if (!ref) return null;
+  const sized = mobs.filter((m) => m.w && m.h);
+  const regular = sized.filter((m) => !m.boss);
+  return {
+    ref: { w: ref.w, h: ref.h }, refName: ref.name, mapId: info.id,
+    mobs: regular.map(({ w, h }) => ({ w, h })),
+    bosses: regular.length ? sized.filter((m) => m.boss).map(({ id, name, w, h }) => ({ id, name, w, h })) : [],
+  };
+}
+
 /** Every picture node ("canvas") under a node of a dumped file. */
 function canvases(node, out = []) {
   if (!node || typeof node !== "object") return out;

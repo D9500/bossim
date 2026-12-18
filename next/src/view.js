@@ -122,8 +122,14 @@ export class Banner {
 // ---------- What changed in the game's last update ----------
 
 const day = (version) => `${version.slice(-2)}.${version.slice(-4, -2)}.${version.slice(-8, -4)}`;
-/** "17.12.2026" out of a dump's name ("1.1.0.0-20261217"). */
-export const dataDate = (version) => (/\d{8}$/.test(version ?? "") ? day(version) : "");
+const longDay = (version, to) => new Date(Date.UTC(+version.slice(-8, -4), version.slice(-4, -2) - 1, +version.slice(-2)))
+  .toLocaleDateString(to, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+/**
+ * The day of a dump, out of its name ("1.1.0.0-20261217"): "17.12.2026" in Hebrew.
+ * In other languages the month is written out ("17 December 2026"), since
+ * numbers alone are read month first by some readers.
+ */
+export const dataDate = (version, to = locale) => (/\d{8}$/.test(version ?? "") ? (to.startsWith("he") ? day(version) : longDay(version, to)) : "");
 
 /** A short line for the footer, and the full list for the dialog. `atlas` may be null. */
 export function newsLine(atlas) {

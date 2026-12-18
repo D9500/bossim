@@ -100,8 +100,13 @@ function chip(kind, iconName, text) {
   return el("span", { className: `chip ${kind}` }, icon(iconName, { size: 14 }), el("span", { textContent: text }));
 }
 
-/** The map's boss with its picture, and whether the size detector would count it. */
-export function bossBlock(info, percent) {
+/**
+ * The map's boss with its picture, whether the size detector would count it,
+ * and the user's say on that: a tick box, ticked unless the boss's id is in
+ * `off`. `toggle(boss, counted)` is called when the box changes.
+ * `info.ref` is the size "regular" means after that choice (see worldOf).
+ */
+export function bossBlock(info, percent, { off = new Set(), toggle = null } = {}) {
   const { regular, bosses } = cast(info.mobs);
   if (!bosses.length) {
     if (!info.mobs.length) return null;
@@ -109,19 +114,27 @@ export function bossBlock(info, percent) {
       el("span", { textContent: t`אין בוס קבוע במפה הזאת לפי נתוני המשחק. כל מה שגדול מהרגיל ב-${percent}% ומעלה ייספר.` }));
   }
   return el("div", { className: "bosses" }, ...bosses.map((boss) => {
+    const asRegular = off.has(boss.id);
     const c = regular.length ? compare(boss, info.ref, percent) : null;
     const verdict = !regular.length
       ? chip("warn", "warn", t("אין במפה מפלצות רגילות, לכן הבוס עצמו משמש קנה מידה: לפי הגודל בלבד הוא לא ייספר"))
       : !c ? chip("warn", "warn", t("גודל הבוס לא ידוע"))
+      : asRegular ? chip("warn", "warn", t("נחשב מפלצת רגילה לפי בחירתך: הופעתו לא תפעיל התראה"))
       : c.counted ? chip("ok", "check", t`גדול מהרגילות ב-${c.least}% לפחות, מעל הסף של ${percent}%`)
       : chip("warn", "warn", t`גדול מהרגילות רק ב-${Math.max(0, c.least)}%, מתחת לסף של ${percent}%`);
+    const box = regular.length && c && toggle ? el("input", { type: "checkbox", checked: !asRegular, onchange: (e) => toggle(boss, e.target.checked) }) : null;
+    if (box) {
+      box.dataset.boss = boss.id;
+      box.setAttribute("aria-describedby", `boss-name-${boss.id}`); // which boss the box is about, when a map has two
+    }
     return el("div", { className: "boss-card" },
       picture(boss, { box: 76, moving: true }),
       el("div", { className: "boss-text" },
         el("span", { className: "boss-tag" }, icon("crown", { size: 14 }), t("הבוס של המפה")),
-        el("b", { textContent: boss.name, dir: "ltr", lang: "en" }),
+        el("b", { id: `boss-name-${boss.id}`, textContent: boss.name, dir: "ltr", lang: "en" }),
         el("span", { className: "boss-meta", textContent: [boss.level ? t`רמה ${boss.level}` : "", boss.w ? t`${dims(boss.w, boss.h)} פיקסלים` : ""].filter(Boolean).join(" · ") }),
-        verdict));
+        verdict,
+        box && el("label", { className: "check boss-count" }, box, el("span", { textContent: t("לספור כחריג גודל") }))));
   }));
 }
 
@@ -147,8 +160,8 @@ export function chart(info, percent, width = 330) {
     el("figcaption", { textContent: t("המפלצות של המפה ביחס הגודל האמיתי ביניהן. מה שעובר את הקו העליון, ברוחב ובגובה, נספר.") }));
 }
 
-/** One row a monster: picture, name, level and size, how many there are, and how close it is to the limit. */
-export function roster(info, percent) {
+/** One row a monster: picture, name, level and size, how many there are, and how close it is to the limit. `off`: bosses the user counts as regular. */
+export function roster(info, percent, off = new Set()) {
   const alone = !cast(info.mobs).regular.length; // a map of bosses only: they are the yardstick themselves
   return info.mobs.map((m) => {
     const far = reach(m, info.ref, percent);
@@ -158,7 +171,7 @@ export function roster(info, percent) {
       picture(m, { box: 38 }),
       el("div", { className: "mob-text" },
         el("b", { dir: "ltr", lang: "en" }, m.name, m.boss ? icon("crown", { size: 13, label: t("בוס") }) : null),
-        el("span", { textContent: [m.level ? t`רמה ${m.level}` : "", m.w ? dims(m.w, m.h) : t("גודל לא ידוע"), m.boss ? (alone ? t("בוס, קנה המידה במפה הזאת") : t("בוס, לא נחשב רגיל")) : ""].filter(Boolean).join(" · ") }),
+        el("span", { textContent: [m.level ? t`רמה ${m.level}` : "", m.w ? dims(m.w, m.h) : t("גודל לא ידוע"), m.boss ? (alone ? t("בוס, קנה המידה במפה הזאת") : off.has(m.id) ? t("בוס, נחשב רגיל לפי בחירתך") : t("בוס")) : ""].filter(Boolean).join(" · ") }),
         meter),
       el("span", { className: "mob-count", textContent: `×${m.count}`, title: t`${m.count} במפה` }));
   });
