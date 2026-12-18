@@ -4,6 +4,8 @@
 import { changeRatio, colorRatio, dilate, findBlobs, findMatches, hasNameTag, shrink, toGray } from "./vision.js";
 
 const LEARN = 40; // moving things to see before "usual size" is known, and before anything is counted
+const FIT = 0.85; // a thing at least this share of a known boss's size, in width and in height, is taken for that boss
+const FIT_FRAMES = 8; // …once it has stayed that big for this many checks in a row (1.6 seconds at 5 checks a second)
 
 export const TYPES = {
   template: {
@@ -85,6 +87,8 @@ export function gameScale(votes) {
  * Players (anything with a name tag under it, the user's own character too)
  * are left out of all of this: they are neither giants nor "regular". Their
  * number is reported as `players`.
+ * A boss the map is known to have (`world.bosses`) is counted by its own size
+ * as well, whatever was seen on screen before it: see FIT in the code.
  */
 TYPES.outlier = {
   label: "חריג גודל",
@@ -101,7 +105,7 @@ TYPES.outlier = {
     const n = g.data.length;
     const held = () => (now - (memory.lastSeen ?? -Infinity) < det.hold * 1000 ? memory.held : 0);
     if (!memory.bg || memory.bg.length !== n) {
-      Object.assign(memory, { bg: Float32Array.from(g.data), sizes: [], votes: [], lastSeen: undefined, held: 0 });
+      Object.assign(memory, { bg: Float32Array.from(g.data), sizes: [], votes: [], lastSeen: undefined, held: 0, fit: null });
       return { value: 0, boxes: [], info: "לומד את הרקע" };
     }
     const bg = memory.bg;
@@ -131,9 +135,31 @@ TYPES.outlier = {
     const ref = learned ? { w: Math.max(known?.w ?? 0, learned.w), h: Math.max(known?.h ?? 0, learned.h) } : null;
     const grow = 1 + det.percent / 100;
     const big = ref ? things.filter((b) => b.rw >= ref.w * grow && b.rh >= ref.h * grow) : [];
+    // A boss this map is known to have: its size is known, so what was seen
+    // on screen must not hide it. Regular monsters walk side by side all the
+    // time, and those pairs raise the "seen" width above a boss that is less
+    // than twice as wide; the rule above then never counts the boss on its
+    // own. So a thing that fits a boss in width and in height counts too.
+    // A pair is as wide, but not as tall. A monster hopping over another, or
+    // numbers floating above a pair, are that tall only for a moment: the
+    // thing has to stay that big for FIT_FRAMES checks in a row. And the
+    // enlargement must be known from the screen: with a wrong one, every
+    // regular monster would fit.
+    // This never counts anything smaller than the map's own bar (its largest
+    // regular monster and the set percent): a boss too close to that in size
+    // is left to the rule above.
+    const told = auto && ref && world.ref ? world.bosses ?? [] : [];
+    const bosses = told.filter((m) => m.w * FIT >= world.ref.w * grow && m.h * FIT >= world.ref.h * grow);
+    const fitting = things.filter((b) => bosses.some((m) => b.rw >= m.w * k * FIT && b.rh >= m.h * k * FIT));
+    const last = memory.fit;
+    const same = last && fitting.find((b) => b.x < last.x + last.w && last.x < b.x + b.w && b.y < last.y + last.h && last.y < b.y + b.h);
+    const fit = same ?? fitting[0];
+    memory.fit = fit ? { x: fit.x, y: fit.y, w: fit.w, h: fit.h, run: same ? last.run + 1 : 1 } : null;
+    if (fit && memory.fit.run >= FIT_FRAMES && !big.includes(fit)) big.push(fit);
     // Much of the picture changed, or several "giants" appeared in the same
     // instant: the camera moved or the map changed. Start over quickly.
     if (moving > n * 0.4 || big.length >= 3) {
+      memory.fit = null;
       for (let i = 0; i < n; i++) bg[i] += (g.data[i] - bg[i]) * 0.5;
       return { value: held(), boxes: [], info: "המסך זז, לומד את הרקע מחדש" };
     }
@@ -157,6 +183,10 @@ TYPES.outlier = {
     const px = (r) => `${Math.round(r.w)}×${Math.round(r.h)}`;
     const source = !ref ? "" : known && (!learned || (known.w >= learned.w && known.h >= learned.h)) ? `לפי המפלצות של המפה (${world.refName})`
       : known ? "לפי המפה ולפי מה שנראה על המסך" : "לפי מה שנראה על המסך";
+    const bossNote = told.map((m) => (bosses.includes(m)
+      ? `. הבוס ${m.name ?? ""} נספר מגודל ${px({ w: m.w * k * FIT, h: m.h * k * FIT })}`
+      : `. הבוס ${m.name ?? ""} קרוב בגודלו למפלצות הרגילות, ולכן נספר רק כשהוא גדול מהרגיל באחוז שנקבע`)).join("")
+      || (ref && world?.bosses?.length && !auto ? ". הבוס של המפה ייספר לפי גודלו כשיתברר בכמה המשחק מוגדל על המסך" : "");
     return {
       value: held(), // stays for `hold` seconds, so one that stops moving is not counted twice
       boxes: big.map(scale),
@@ -165,7 +195,7 @@ TYPES.outlier = {
       playerBoxes: tagged.map(scale),
       ref,
       gameScale: auto,
-      info: ref ? (auto ? `המשחק מוגדל פי ${auto.toFixed(1)} על המסך. ` : "") + `גודל רגיל: ${px(ref)} פיקסלים, ${source}. חריג מ-${px({ w: ref.w * grow, h: ref.h * grow })}`
+      info: ref ? (auto ? `המשחק מוגדל פי ${auto.toFixed(1)} על המסך. ` : "") + `גודל רגיל: ${px(ref)} פיקסלים, ${source}. חריג מ-${px({ w: ref.w * grow, h: ref.h * grow })}${bossNote}`
         : `לומד מה הגודל הרגיל (${memory.sizes.length}/${LEARN}). עד אז לא נספר דבר`,
     };
   },

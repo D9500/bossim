@@ -45,6 +45,18 @@
   and height. N is 20 by default; it is a slider on the detector card.
 - If what is usually seen on screen is bigger than the map data (the player's
   own character, for example), the bigger of the two is the bar.
+- **A boss the map is known to have is counted by its own size as well**
+  (release 10.1). Regular monsters walk side by side all the time; those pairs
+  raise the "seen" width, and on a crowded map the rule above then stops
+  counting a boss that is less than twice as wide as they are (found on The
+  Grave of Mushmom: Zombie Mushmom 119×99 among Zombie Mushrooms 63×58). So a
+  thing that reaches 85% of a boss's size on screen, in width and in height,
+  for 8 checks in a row (1.6 seconds) is counted too. This needs the game's
+  enlargement on screen to be known first (worked out from the regular
+  monsters). The detector's status line says from which size the boss counts.
+- Each boss in the monster list has a tick box, "לספור כחריג גודל", ticked by
+  default. Unticked, that boss is one more regular monster of its map: it
+  raises the bar and no longer alerts. The choice is kept in the browser.
 - The map can also be typed by hand; automatic reading then stays off until
   it is switched back on.
 

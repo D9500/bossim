@@ -3,7 +3,7 @@ import { Engine } from "./engine.js";
 import { TYPES, Tracker, newDetector } from "./detectors.js";
 import { toGray } from "./vision.js";
 import { startDemo } from "./demo.js";
-import { CREDIT, MapData } from "./mapinfo.js";
+import { CREDIT, MapData, worldOf } from "./mapinfo.js";
 import { MapWatcher } from "./mapwatch.js";
 import { ShotPlan, shotName } from "./shots.js";
 import { youtubeId } from "./song.js";
@@ -393,11 +393,29 @@ function mapStatus(text, warn = false) {
   $("mapStatus").classList.toggle("warn", warn);
 }
 watcher.addEventListener("status", (e) => mapStatus(e.detail.text, e.detail.warn));
+
+// A boss counts as a size outlier as soon as it shows up, unless the user
+// unticked it in the monster list: then it is one more regular monster.
+const bossOff = new Set(kept.get("bossOff") ?? []); // monster ids
+let mapInfo = null; // what the "map" event brought last
+
+/** Tells the detectors what is known about the current map, and says it in words. */
+function applyMap() {
+  const info = mapInfo;
+  const world = (engine.world = worldOf(info, bossOff));
+  const where = [info.street, info.name].filter(Boolean).join(" · ");
+  const counted = (world?.bosses ?? []).map((m) => `${m.name} (${m.w}×${m.h})`).join(", ");
+  const asRegular = info.mobs.filter((m) => m.boss && bossOff.has(m.id)).map((m) => m.name).join(", ");
+  mapStatus(info.mobs.length
+    ? `${where}${info.same > 1 ? ` (יש ${info.same} מפות בשם הזה)` : ""}. ${world ? `הגדולה מבין הרגילות: ${world.ref.w}×${world.ref.h} פיקסלים.` : "לא נמצאו גדלים למפלצות."}`
+      + (counted ? ` ייספר כחריג גודל כשיופיע על המסך: ${counted}.` : "") + (asRegular ? ` נחשב מפלצת רגילה, לפי בחירתך: ${asRegular}.` : "")
+    : `${where}: אין מפלצות במפה הזאת לפי הנתונים, לכן הגודל הרגיל נלמד מהמסך.`);
+}
+
 watcher.addEventListener("map", (e) => {
-  const info = e.detail;
+  const info = (mapInfo = e.detail);
   mapName = [info.street, info.name].filter(Boolean).join(" · ");
-  const regular = info.mobs.filter((m) => m.w && m.h && !m.boss).map((m) => ({ w: m.w, h: m.h }));
-  engine.world = info.ref ? { ref: { w: info.ref.w, h: info.ref.h }, refName: info.ref.name, mapId: info.id, mobs: regular } : null;
+  applyMap();
   // A new map: the sizes learned from the screen belong to the old one. The
   // background is left alone: a real map change repaints the screen, and the
   // detector relearns it by itself; wiping it here would bake whatever is on
@@ -407,13 +425,26 @@ watcher.addEventListener("map", (e) => {
     if (det.type === "outlier" && memory?.sizes) memory.sizes = [];
   }
   creditVersion.textContent = `, עדכון ${info.version.slice(-2)}.${info.version.slice(-4, -2)}.${info.version.slice(-8, -4)}.`;
-  const where = [info.street, info.name].filter(Boolean).join(" · ");
-  mapStatus(info.mobs.length
-    ? `${where}${info.same > 1 ? ` (יש ${info.same} מפות בשם הזה)` : ""}. ${info.ref ? `הגדולה מבין הרגילות: ${info.ref.w}×${info.ref.h} פיקסלים.` : "לא נמצאו גדלים למפלצות."}`
-    : `${where}: אין מפלצות במפה הזאת לפי הנתונים, לכן הגודל הרגיל נלמד מהמסך.`);
-  $("mobs").replaceChildren(...info.mobs.map((m) => el("li", {},
-    el("b", { textContent: m.name }),
-    ` ${m.w ? `${m.w}×${m.h}` : "גודל לא ידוע"}${m.level ? ` · רמה ${m.level}` : ""} · ${m.count} במפה${m.boss ? " · בוס, לא נחשב רגיל" : ""}`)));
+  const hasRegular = info.mobs.some((m) => m.w && m.h && !m.boss);
+  $("mobs").replaceChildren(...info.mobs.map((m) => {
+    const row = el("li", {},
+      el("b", { textContent: m.name }),
+      ` ${m.w ? `${m.w}×${m.h}` : "גודל לא ידוע"}${m.level ? ` · רמה ${m.level}` : ""} · ${m.count} במפה${m.boss ? " · בוס" : ""}`);
+    if (!m.boss || !m.w) return row;
+    if (!hasRegular) {
+      row.append(", קנה המידה כאן: אין במפה מפלצות רגילות להשוות אליהן");
+      return row;
+    }
+    // The user's say on this boss: ticked (the default), it is counted when it shows up.
+    const box = el("input", { type: "checkbox", checked: !bossOff.has(m.id) });
+    box.onchange = () => {
+      if (box.checked) bossOff.delete(m.id); else bossOff.add(m.id);
+      kept.set("bossOff", [...bossOff]);
+      applyMap();
+    };
+    row.append(el("label", { className: "boss-count", title: "מסומן: הבוס נספר כחריג גודל כשהוא מופיע על המסך. לא מסומן: הוא נחשב מפלצת רגילה של המפה ואינו מפעיל התראה." }, box, "לספור כחריג גודל"));
+    return row;
+  }));
 });
 $("mapAuto").onchange = (e) => {
   watcher.auto = e.target.checked;
