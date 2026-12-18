@@ -239,7 +239,7 @@ function addCard(det) {
     card.append(slider(det, "threshold", "דיוק התאמה", 0.7, 0.99, 0.01, (v) => `${Math.round(v * 100)}%`));
   } else if (det.type === "outlier") {
     card.append(slider(det, "percent", "גדול מהרגיל לפחות ב-", 5, 200, 5, (v) => `${v}%`));
-    card.append(slider(det, "scale", "הגדלת המשחק על המסך", 0.5, 3, 0.05, (v) => `×${v}`));
+    card.append(slider(det, "scale", "תיקון ידני להגדלת המשחק", 0.5, 3, 0.05, (v) => `×${v}`));
     card.append(slider(det, "hold", "לא לספור שוב במשך", 2, 60, 1, (v) => `${v} שנ׳`));
   } else {
     if (det.type === "color") {
@@ -340,7 +340,8 @@ watcher.addEventListener("status", (e) => mapStatus(e.detail.text, e.detail.warn
 watcher.addEventListener("map", (e) => {
   const info = e.detail;
   mapName = [info.street, info.name].filter(Boolean).join(" · ");
-  engine.world = info.ref ? { ref: { w: info.ref.w, h: info.ref.h }, refName: info.ref.name, mapId: info.id } : null;
+  const regular = info.mobs.filter((m) => m.w && m.h && !m.boss).map((m) => ({ w: m.w, h: m.h }));
+  engine.world = info.ref ? { ref: { w: info.ref.w, h: info.ref.h }, refName: info.ref.name, mapId: info.id, mobs: regular } : null;
   // A new map: the sizes learned from the screen belong to the old one. The
   // background is left alone: a real map change repaints the screen, and the
   // detector relearns it by itself; wiping it here would bake whatever is on
@@ -563,7 +564,7 @@ engine.addEventListener("change", (e) => {
   const row = el("li", { textContent: `${new Date(c.time).toLocaleTimeString("he-IL")} · ${c.name}: ${what}${c.added ? ` · נספרו +${c.added}` : ""}` });
   $("log").prepend(row);
   while ($("log").children.length > 200) $("log").lastChild.remove();
-  if (c.added && c.sound) playSong();
+  if (c.added && c.sound) { playSong(); songUntil = Date.now() + MIN_PLAY * 1000; }
   if (c.added) announce(c);
   if (c.added) plan.trigger(Date.now());
 });
@@ -641,6 +642,25 @@ async function setYoutube(id) {
   }
 }
 
+// An alert plays the song for at least this long: if the browser or the player
+// pauses it earlier (a tab in the background, a short clip that ended), it is
+// started again until the time is up. The pause button ends this at once.
+const MIN_PLAY = 60;
+let songUntil = 0;
+function keepSong() {
+  if (Date.now() >= songUntil || songPlaying()) return;
+  if (yt) {
+    if (!yt.ready) return;
+    if (yt.player.getPlayerState() === 0) yt.player.seekTo(0, true); // ended: from the top
+    yt.player.playVideo();
+  } else if (song.src) {
+    if (song.ended) song.currentTime = 0;
+    song.play().catch(() => {});
+  }
+}
+setInterval(keepSong, 1000);
+engine.addEventListener("frame", keepSong); // timers slow down behind the game; frames do not
+
 const songPlaying = () => (yt ? yt.ready && [1, 3].includes(yt.player.getPlayerState()) : Boolean(song.src) && !song.paused && !song.ended);
 function pauseSong() {
   if (yt?.ready) yt.player.pauseVideo();
@@ -676,8 +696,8 @@ $("songLink").onsubmit = (e) => {
   kept.set("song", { type: "youtube", id });
   setYoutube(id);
 };
-$("songTest").onclick = () => { pauseSong(); setTimeout(playSong, yt ? 150 : 0); };
-$("songStop").onclick = pauseSong;
+$("songTest").onclick = () => { songUntil = 0; pauseSong(); setTimeout(playSong, yt ? 150 : 0); };
+$("songStop").onclick = () => { songUntil = 0; pauseSong(); };
 {
   const saved = kept.get("song");
   if (saved?.type === "youtube" && youtubeId(saved.id)) setYoutube(saved.id);

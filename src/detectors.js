@@ -3,7 +3,7 @@
 // To teach the system something new, add a type here: nothing else changes.
 import { changeRatio, colorRatio, dilate, findBlobs, findMatches, shrink, toGray } from "./vision.js";
 
-const LEARN = 15; // moving things to see before "usual size" is known
+const LEARN = 40; // moving things to see before "usual size" is known, and before anything is counted
 
 export const TYPES = {
   template: {
@@ -48,15 +48,40 @@ export const TYPES = {
 const quantile = (list, share) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))];
 
 /**
+ * How much bigger the game is drawn on screen than its own pixels, worked out
+ * from what is seen: every moving thing whose shape fits one of the map's
+ * monsters "votes" for the enlargement that would explain it. The value most
+ * votes agree on wins. Returns null until enough votes agree.
+ */
+export function gameScale(votes) {
+  if (votes.length < 30) return null;
+  const bins = new Map();
+  for (const v of votes) bins.set(Math.round(v * 10), (bins.get(Math.round(v * 10)) ?? 0) + 1);
+  let top = null;
+  for (const bin of bins.keys()) {
+    const near = (bins.get(bin - 1) ?? 0) + bins.get(bin) + (bins.get(bin + 1) ?? 0);
+    if (!top || near > top.near) top = { bin, near };
+  }
+  if (top.near < 25 || top.near < votes.length * 0.3) return null;
+  const close = votes.filter((v) => Math.abs(v * 10 - top.bin) <= 1.5);
+  return close.reduce((a, b) => a + b, 0) / close.length;
+}
+
+/**
  * Outlier: counts moving things that are bigger than the regular ones by
  * `percent` or more, in both width and height (two regular ones side by side
  * are wide, not tall, so they do not count).
  * It learns the still background and treats what differs from it as "things".
  * "Regular" is the bigger of two references:
  *  - the largest regular monster of the current map, when the map is known
- *    (`world.ref`, in game pixels; see mapinfo.js), and
+ *    (`world.ref`, in game pixels; see mapinfo.js), multiplied by how much
+ *    the game is enlarged on screen (see gameScale), and
  *  - the size that 90% of the things seen here stay under (this covers the
  *    player's own character, which no monster list knows about).
+ * Nothing is counted before the second one is known: the map data alone,
+ * with the wrong enlargement, would call every regular monster a giant.
+ * Everything seen goes into "what is seen", giants too, so a wrong start heals
+ * itself within seconds instead of alarming forever.
  */
 TYPES.outlier = {
   label: "חריג גודל",
@@ -73,7 +98,7 @@ TYPES.outlier = {
     const n = g.data.length;
     const held = () => (now - (memory.lastSeen ?? -Infinity) < det.hold * 1000 ? memory.held : 0);
     if (!memory.bg || memory.bg.length !== n) {
-      Object.assign(memory, { bg: Float32Array.from(g.data), sizes: [], lastSeen: undefined, held: 0 });
+      Object.assign(memory, { bg: Float32Array.from(g.data), sizes: [], votes: [], lastSeen: undefined, held: 0 });
       return { value: 0, boxes: [], info: "לומד את הרקע" };
     }
     const bg = memory.bg;
@@ -87,11 +112,10 @@ TYPES.outlier = {
     const learned = memory.sizes.length >= LEARN
       ? { w: quantile(memory.sizes.map((s) => s[0]), 0.9), h: quantile(memory.sizes.map((s) => s[1]), 0.9) }
       : null;
-    const k = (det.scale ?? 1) * (world?.frameScale ?? 1);
+    const auto = world?.mobs?.length ? gameScale(memory.votes) : null;
+    const k = auto ? auto * (det.scale ?? 1) : (det.scale ?? 1) * (world?.frameScale ?? 1);
     const known = world?.ref ? { w: world.ref.w * k, h: world.ref.h * k } : null;
-    const ref = known || learned
-      ? { w: Math.max(known?.w ?? 0, learned?.w ?? 0), h: Math.max(known?.h ?? 0, learned?.h ?? 0) }
-      : null;
+    const ref = learned ? { w: Math.max(known?.w ?? 0, learned.w), h: Math.max(known?.h ?? 0, learned.h) } : null;
     const grow = 1 + det.percent / 100;
     const big = ref ? blobs.filter((b) => b.rw >= ref.w * grow && b.rh >= ref.h * grow) : [];
     // Much of the picture changed, or several "giants" appeared in the same
@@ -103,8 +127,15 @@ TYPES.outlier = {
     // The background follows slow changes; things in front of it barely affect it.
     for (let i = 0; i < n; i++) bg[i] += (g.data[i] - bg[i]) * (mask[i] ? 0.003 : 0.05);
 
-    for (const b of blobs) if (!big.includes(b)) memory.sizes.push([b.rw, b.rh]);
+    for (const b of blobs) {
+      memory.sizes.push([b.rw, b.rh]);
+      for (const m of world?.mobs ?? []) {
+        const sw = b.rw / m.w, sh = b.rh / m.h;
+        if (Math.min(sw, sh) / Math.max(sw, sh) >= 0.8 && sw + sh >= 1 && sw + sh <= 10) memory.votes.push((sw + sh) / 2);
+      }
+    }
     if (memory.sizes.length > 400) memory.sizes.splice(0, memory.sizes.length - 400);
+    if (memory.votes.length > 600) memory.votes.splice(0, memory.votes.length - 600);
     if (big.length) {
       memory.held = Math.max(big.length, held());
       memory.lastSeen = now;
@@ -118,8 +149,9 @@ TYPES.outlier = {
       boxes: big.map(scale),
       marks: blobs.filter((b) => !big.includes(b)).map(scale),
       ref,
-      info: ref ? `גודל רגיל: ${px(ref)} פיקסלים, ${source}. חריג מ-${px({ w: ref.w * grow, h: ref.h * grow })}`
-        : `לומד מה הגודל הרגיל (${memory.sizes.length}/${LEARN})`,
+      gameScale: auto,
+      info: ref ? (auto ? `המשחק מוגדל פי ${auto.toFixed(1)} על המסך. ` : "") + `גודל רגיל: ${px(ref)} פיקסלים, ${source}. חריג מ-${px({ w: ref.w * grow, h: ref.h * grow })}`
+        : `לומד מה הגודל הרגיל (${memory.sizes.length}/${LEARN}). עד אז לא נספר דבר`,
     };
   },
   key: (det, value) => value,

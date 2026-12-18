@@ -1,7 +1,7 @@
 // Run: node test/logic.test.mjs
 import assert from "node:assert/strict";
 import { changeRatio, colorBox, colorRatio, dilate, findBlobs, findMatches, shrink, toGray } from "../src/vision.js";
-import { TYPES, Tracker, newDetector } from "../src/detectors.js";
+import { TYPES, Tracker, gameScale, newDetector } from "../src/detectors.js";
 import { youtubeId } from "../src/song.js";
 import { ShotPlan, shotName } from "../src/shots.js";
 import { Notifier, discordBody, fill, validWebhook } from "../src/notify.js";
@@ -352,6 +352,32 @@ await test("a YouTube video id is read out of any kind of link", () => {
   for (const link of [id, `https://www.youtube.com/watch?v=${id}`, `youtube.com/watch?v=${id}&t=30s`, `https://youtu.be/${id}?si=abc`, `https://m.youtube.com/shorts/${id}`,
     `https://www.youtube.com/embed/${id}`, `https://music.youtube.com/watch?v=${id}&list=x`, `https://mp3cow.com/?v=${id}`]) assert.equal(youtubeId(link), id, link);
   for (const bad of ["", "hello", "https://example.com/", "https://youtu.be/short", "https://www.youtube.com/watch?v=too-long-to-be-an-id", "https://www.youtube.com/channel/abcdefghijk"]) assert.equal(youtubeId(bad), null, bad);
+});
+
+await test("a game drawn enlarged on screen does not turn regular monsters into giants", () => {
+  // The map says its monsters are 10 pixels a side; on screen the game is drawn twice as big (20).
+  const world = { ref: { w: 10, h: 10 }, refName: "Pig", frameScale: 1, mobs: [{ w: 10, h: 10 }] };
+  const det = newDetector("outlier");
+  const calm = sizeRun(det, world, null);
+  assert.equal(calm.count, 0, "regular monsters alone never count, whatever the enlargement");
+  assert.ok(Math.abs(calm.out.gameScale - 2) < 0.25, `enlargement found: ${calm.out.gameScale}`);
+  assert.match(calm.out.info, /מוגדל פי/);
+  assert.equal(sizeRun(det, world, { w: 30, h: 30 }).count, 1, "one that is half as big again still counts");
+  assert.equal(sizeRun(det, world, { w: 22, h: 22 }).count, 0);
+
+  // Nothing is counted while the usual size is still being learned.
+  const mem = {};
+  let early = 0;
+  for (let i = 0; i < 8; i++) {
+    const img = image(320, 160, [30, 40, 60]);
+    rect(img, 40 + i * 9, 40, 60, 60, [255, 90, 60]);
+    early += TYPES.outlier.run(det, img, mem, i * 200, world).value;
+  }
+  assert.equal(early, 0);
+
+  assert.equal(gameScale([1, 2, 3]), null, "too few votes");
+  assert.ok(Math.abs(gameScale([...Array(40).fill(1.9), ...Array(15).fill(1.2), ...Array(10).fill(2.9)]) - 1.9) < 0.05);
+  assert.equal(gameScale(Array.from({ length: 60 }, (_, i) => 0.5 + i * 0.07)), null, "votes that agree on nothing");
 });
 
 console.log(`\n${passed} tests passed`);
