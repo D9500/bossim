@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { changeRatio, colorRatio, dilate, findBlobs, findMatches, shrink, toGray } from "../src/vision.js";
 import { TYPES, Tracker, newDetector } from "../src/detectors.js";
-import { MapData, indexMaps, matchMap, reference, similarity } from "../src/mapinfo.js";
+import { Notifier, discordBody, fill, validWebhook } from "../src/notify.js";
+import { MapData, indexMaps, matchMap, reference, similarity, spriteSize } from "../src/mapinfo.js";
 
 let passed = 0;
 async function test(name, fn) { await fn(); passed += 1; console.log("ok  ", name); }
@@ -221,29 +222,78 @@ await test("text read from the screen finds the right map", () => {
   assert.equal(matchMap([], maps), null);
 });
 
-await test("a map's monsters are loaded with sizes, and bosses are not the bar", async () => {
+await test("a map's monsters are loaded from the newest dump, and bosses are not the bar", async () => {
   const calls = [];
-  const sizes = { 10: { w: 37, h: 26 }, 20: { w: 60, h: 45 }, 30: { w: 200, h: 180 } };
+  const box = (w, h) => ({ _canvas: true, lt: { _x: -w / 2, _y: -h }, rb: { _x: w / 2, _y: 0 } });
+  const files = {
+    "v/": [{ type: "dir", name: "1.1.0.0-20261108" }, { type: "dir", name: "1.2.0.0-20261217" }, { type: "dir", name: "1.1.0.0-20261209" }, { type: "file", name: "README.md" }],
+    "String/Map.img.json": { Victoria: { "010000007": { streetName: "Street", mapName: "Test Map" } }, Ossyria: {} },
+    "String/Mob.img.json": { 10: { name: "Snail" }, 20: { name: "Pig" }, 30: { name: "Mano" }, 40: { name: "Dark Pig" } },
+    "Map/Map/Map0/010000007.img.json": { life: {
+      0: { type: "m", id: "0000010" }, 1: { type: "m", id: "0000010" }, 2: { type: "n", id: "0000020" },
+      3: { type: "m", id: "0000020" }, 4: { type: "m", id: "0000030" }, 5: { type: "m", id: "0000040" } } },
+    "Mob/0000010.img.json": { info: { level: "1" }, stand: { 0: box(36, 26) }, move: { 0: box(90, 90) } },
+    "Mob/0000020.img.json": { info: { level: "7" }, fly: { 0: box(60, 40), 1: box(58, 45) } },
+    "Mob/0000030.img.json": { info: { level: "20", boss: 1 }, stand: { 0: box(200, 180) } },
+    "Mob/0000040.img.json": { info: { level: "9", link: "0000020" } },
+  };
   const store = new Map();
   const data = new MapData({
-    api: "x",
+    raw: "r", versions: "v/",
     fetchJson: async (url) => {
       calls.push(url);
-      if (url === "x/mob") return [{ id: 10, level: 1, isBoss: false }, { id: 20, level: 7, isBoss: false }, { id: 30, level: 20, isBoss: true }];
-      if (url === "x/map/7") return { name: "Test Map", streetName: "Street", mobs: [{ id: 10, name: "Snail" }, { id: 10, name: "Snail" }, { id: 20, name: "Pig" }, { id: 30, name: "Mano" }] };
-      throw new Error("unexpected " + url);
+      const key = url === "v/" ? url : url.replace("r/1.2.0.0-20261217/", "");
+      if (!(key in files)) throw new Error("unexpected " + url);
+      return files[key];
     },
-    imageSize: async (url) => (url.endsWith("/render/stand") && !url.includes("/20/") ? sizes[url.split("/")[2]] : url.endsWith("/20/render/fly") ? sizes[20] : null),
     store: { get: (k) => store.get(k), set: (k, v) => store.set(k, v) },
   });
-  const info = await data.load(7);
-  assert.deepEqual(info.mobs.map((m) => [m.name, m.count, m.w, m.boss]), [["Mano", 1, 200, true], ["Pig", 1, 60, false], ["Snail", 2, 37, false]]);
+  assert.equal(await data.version(), "1.2.0.0-20261217", "the newest dump by date");
+  assert.deepEqual((await data.maps()).map((m) => [m.id, m.name, m.street]), [["010000007", "Test Map", "Street"]]);
+  const info = await data.load("010000007");
+  assert.deepEqual(info.mobs.map((m) => [m.name, m.count, m.w, m.h, m.level, m.boss]),
+    [["Mano", 1, 200, 180, 20, true], ["Pig", 1, 60, 45, 7, false], ["Dark Pig", 1, 60, 45, 9, false], ["Snail", 2, 36, 26, 1, false]]);
   assert.deepEqual(info.ref, { w: 60, h: 45, name: "Pig" });
+  assert.equal(info.name, "Test Map");
   const before = calls.length;
-  assert.deepEqual(await data.load(7), info);
+  assert.deepEqual(await data.load("010000007"), info);
   assert.equal(calls.length, before, "the second time comes from the store, with no requests");
+  assert.equal(spriteSize({ info: {} }), null);
   assert.equal(reference([{ w: 9, h: 9, boss: true, name: "B" }]).name, "B", "a map with only bosses uses them");
   assert.equal(reference([]), null);
+
+  const offline = new MapData({ versions: "v/", fetchJson: async () => { throw new Error("offline"); } });
+  assert.equal(await offline.version(), "1.1.0.0-20261217", "a known dump is used when the list cannot be read");
+});
+
+await test("a count becomes one Discord message, and only to a Discord webhook", async () => {
+  const url = "https://discord.com/api/webhooks/123456/abc-DEF_1";
+  assert.ok(validWebhook(url));
+  assert.ok(validWebhook("https://discordapp.com/api/webhooks/1/a"));
+  for (const bad of ["", "http://discord.com/api/webhooks/1/a", "https://evil.example/api/webhooks/1/a", "https://discord.com.evil.example/api/webhooks/1/a", url + "/../x", url + "?wait=1"]) assert.ok(!validWebhook(bad), bad);
+
+  const event = { name: "חריג גודל 1", map: "Victoria Road · Henesys", count: 3, time: "2026-12-18T10:00:00Z" };
+  assert.equal(fill("{name} @ {map} #{count} {other}", event), "חריג גודל 1 @ Victoria Road · Henesys #3 {other}");
+  assert.match(fill("{map}", { ...event, map: "" }), /לא מזוהה/);
+  assert.deepEqual(discordBody({ text: "@everyone {name}", here: false }, event).allowed_mentions, { parse: [] }, "no pings unless asked");
+  assert.match(discordBody({ text: "x", here: true }, event).content, /^@here x$/);
+
+  const sent = [];
+  const n = new Notifier(async (to, body) => { sent.push([to, body]); return { ok: true, status: 204 }; }, { url, quiet: 30 });
+  assert.equal(await n.send(event, { now: 1000 }), "sent");
+  assert.equal(await n.send(event, { now: 20000 }), "quiet", "a second one inside the quiet time is dropped");
+  assert.equal(await n.send(event, { now: 20000, force: true }), "sent", "the test button always sends");
+  assert.equal(await n.send(event, { now: 60000 }), "sent");
+  assert.equal(sent.length, 3);
+  const fresh = new Notifier(async () => ({ ok: true }), { url, quiet: 30 });
+  await fresh.send(event, { now: 0, force: true });
+  assert.equal(await fresh.send(event, { now: 1000 }), "sent", "a test message does not start the quiet time");
+  assert.equal(sent[0][0], url);
+  n.settings.on = false;
+  assert.equal(await n.send(event, { now: 999999 }), "off");
+  assert.equal(await new Notifier(async () => ({ ok: true }), { url: "https://example.com/x" }).send(event), "no-address");
+  assert.equal(await new Notifier(async () => ({ ok: false, status: 404 }), { url }).send(event), "failed: 404");
+  assert.equal(await new Notifier(async () => { throw new Error("offline"); }, { url }).send(event), "failed: offline");
 });
 
 console.log(`\n${passed} tests passed`);

@@ -5,6 +5,7 @@ import { toGray } from "./vision.js";
 import { startDemo } from "./demo.js";
 import { CREDIT, MapData } from "./mapinfo.js";
 import { MapWatcher } from "./mapwatch.js";
+import { DEFAULTS as NOTIFY, Notifier, validWebhook } from "./notify.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -319,12 +320,6 @@ const mapData = new MapData({
     if (!res.ok) throw new Error(`${res.status} מהשרת של נתוני המפות`);
     return res.json();
   },
-  imageSize: (url) => new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
-    img.onerror = () => resolve(null);
-    img.src = url;
-  }),
   store: kept,
 });
 const watcher = new MapWatcher(engine, mapData);
@@ -336,9 +331,17 @@ function mapStatus(text, warn = false) {
 watcher.addEventListener("status", (e) => mapStatus(e.detail.text, e.detail.warn));
 watcher.addEventListener("map", (e) => {
   const info = e.detail;
+  mapName = [info.street, info.name].filter(Boolean).join(" · ");
   engine.world = info.ref ? { ref: { w: info.ref.w, h: info.ref.h }, refName: info.ref.name, mapId: info.id } : null;
-  // A new map: what was learned about sizes and background belongs to the old one.
-  for (const det of engine.detectors) if (det.type === "outlier") engine.memory.delete(det.id);
+  // A new map: the sizes learned from the screen belong to the old one. The
+  // background is left alone: a real map change repaints the screen, and the
+  // detector relearns it by itself; wiping it here would bake whatever is on
+  // screen right now (a giant, say) into the background.
+  for (const det of engine.detectors) {
+    const memory = engine.memory.get(det.id);
+    if (det.type === "outlier" && memory?.sizes) memory.sizes = [];
+  }
+  creditVersion.textContent = `, עדכון ${info.version.slice(-2)}.${info.version.slice(-4, -2)}.${info.version.slice(-8, -4)}.`;
   const where = [info.street, info.name].filter(Boolean).join(" · ");
   mapStatus(info.mobs.length
     ? `${where}${info.same > 1 ? ` (יש ${info.same} מפות בשם הזה)` : ""}. ${info.ref ? `הגדולה מבין הרגילות: ${info.ref.w}×${info.ref.h} פיקסלים.` : "לא נמצאו גדלים למפלצות."}`
@@ -358,7 +361,55 @@ $("mapPick").onsubmit = (e) => {
   watcher.auto = $("mapAuto").checked = false; // a hand-picked map stays until auto is switched back on
   watcher.pick(text);
 };
-$("credit").append("נתוני מפות ומפלצות: ", el("a", { href: CREDIT.url, textContent: CREDIT.name, target: "_blank", rel: "noopener" }), " (גרסה 83).");
+const creditVersion = el("span");
+$("credit").append("נתוני מפות ומפלצות של Classic World: ", el("a", { href: CREDIT.url, textContent: CREDIT.name, target: "_blank", rel: "noopener" }), creditVersion);
+
+// ---------- Telling friends (Discord) ----------
+
+let mapName = "";
+const notifier = new Notifier(
+  (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  kept.get("notify") ?? {},
+);
+const WHY = { sent: "ההודעה נשלחה.", off: "השליחה כבויה.", "no-address": "הכתובת אינה כתובת webhook של Discord.", quiet: "לא נשלח: עוד לא עבר זמן השקט מההודעה הקודמת." };
+
+function notifyStatus(result) {
+  const failed = result.startsWith("failed");
+  $("notifyStatus").textContent = failed ? `השליחה נכשלה (${result.slice(8)}). בדוק שהכתובת עדיין קיימת.` : WHY[result];
+  $("notifyStatus").classList.toggle("warn", failed || result === "no-address");
+}
+
+function announce(c) {
+  const event = { name: c.name, map: mapName, count: engine.trackers.get(c.id)?.count ?? c.added, time: c.time };
+  dispatchEvent(new CustomEvent("screen-vision:count", { detail: event })); // for anything else that wants to react
+  const det = engine.detectors.find((d) => d.id === c.id);
+  if (det?.notify === false || !notifier.settings.url) return;
+  notifier.send(event).then(notifyStatus);
+}
+
+{
+  const s = notifier.settings;
+  const keep = () => kept.set("notify", s);
+  $("hookUrl").value = s.url;
+  $("hookText").value = s.text;
+  $("hookOn").checked = s.on;
+  $("hookHere").checked = s.here;
+  $("hookQuiet").value = s.quiet;
+  $("hookUrl").onchange = (e) => {
+    s.url = e.target.value.trim();
+    keep();
+    if (s.url && !validWebhook(s.url)) return notifyStatus("no-address");
+    $("notifyStatus").classList.remove("warn");
+    $("notifyStatus").textContent = s.url ? "הכתובת נשמרה בדפדפן הזה בלבד." : "";
+  };
+  $("hookText").onchange = (e) => { s.text = e.target.value || NOTIFY.text; keep(); };
+  $("hookOn").onchange = (e) => { s.on = e.target.checked; keep(); };
+  $("hookHere").onchange = (e) => { s.here = e.target.checked; keep(); };
+  $("hookQuiet").onchange = (e) => { s.quiet = Math.max(0, Number(e.target.value) || 0); keep(); };
+  $("hookTest").onclick = () => notifier
+    .send({ name: "בדיקה", map: mapName, count: 0, time: new Date().toISOString() }, { force: true })
+    .then(notifyStatus);
+}
 
 // ---------- Log ----------
 
@@ -370,6 +421,7 @@ engine.addEventListener("change", (e) => {
   $("log").prepend(row);
   while ($("log").children.length > 200) $("log").lastChild.remove();
   if (c.added && c.sound) playSong();
+  if (c.added) announce(c);
 });
 
 // ---------- The alert song (a file from this computer; it never leaves it) ----------
@@ -430,4 +482,4 @@ $("export").onclick = () => {
 
 load();
 hint(IDLE);
-window.screenVision = { engine, watcher, mapData, addReady, cutTemplate, playSong, setSong, song, get demo() { return demo; } }; // for the console and tests
+window.screenVision = { engine, watcher, mapData, notifier, addReady, cutTemplate, playSong, setSong, song, get demo() { return demo; } }; // for the console and tests

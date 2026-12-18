@@ -33,9 +33,11 @@
 - Every 4 seconds the page reads the map name from the top-left of the shared
   screen (the minimap title) with Tesseract.js, loaded from jsDelivr on first use.
   The picture never leaves the computer.
-- The name is matched against the map list of [maplestory.io](https://maplestory.io)
-  (open community API, version GMS 83). The monsters of that map and the size of
-  each one's sprite are then loaded and kept in the browser.
+- The name is matched against the map list of the newest MapleStory Classic
+  World dump in [maplestory-wz-dumps](https://github.com/jaydieudigne-cmyk/maplestory-wz-dumps)
+  (JSON made from the game's own files, updated after each patch; unofficial,
+  game data is NEXON's). The monsters of that map and the size of each one's
+  sprite are then loaded and kept in the browser.
 - The size-outlier detector counts a moving thing that is bigger than the
   largest regular (non-boss) monster of the map by N% or more, in both width
   and height. N is 20 by default; it is a slider on the detector card.
@@ -48,3 +50,16 @@ Not yet checked against the real game: reading the real minimap font, and how
 often skill effects or the player's character cross the bar.
 MeowDB (NiaDB) is not used: its reuse policy asks for permission before any
 automated use of its data.
+
+## Telling friends (Discord)
+
+When something is counted, the page can post a message to a Discord channel.
+Create a webhook in the channel settings (Integrations), paste its address into
+the page, and press "send a test message". The address is kept only in that
+browser; it is never in this repository. Only Discord webhook addresses are
+accepted. Messages are at least 30 seconds apart by default, and ping nobody
+unless "@here" is ticked.
+
+To connect a bot or anything else, listen on the page for the
+`screen-vision:count` event (`detail`: name, map, count, time), or add a
+channel in `src/notify.js`.

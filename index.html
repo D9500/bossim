@@ -52,6 +52,17 @@
         </div>
         <audio id="song" preload="auto"></audio>
       </div>
+      <div class="map notify">
+        <h2>הודעה לחברים ב-Discord</h2>
+        <p class="kind">כשנספר חריג, תישלח הודעה לערוץ. צור webhook בהגדרות הערוץ (Integrations) והדבק כאן את הכתובת. היא נשמרת רק בדפדפן הזה.</p>
+        <input id="hookUrl" type="password" placeholder="https://discord.com/api/webhooks/…" aria-label="כתובת webhook של Discord" dir="ltr" autocomplete="off">
+        <input id="hookText" type="text" aria-label="נוסח ההודעה" title="אפשר להשתמש ב-{name}, {map}, {count}, {time}">
+        <label class="check"><input id="hookOn" type="checkbox">לשלוח הודעה כשנספר חריג</label>
+        <label class="check"><input id="hookHere" type="checkbox">לתייג את מי שמחובר (@here)</label>
+        <label class="check"><input id="hookQuiet" type="number" min="0" max="3600" step="5">שניות שקט בין הודעות</label>
+        <div class="add"><button id="hookTest">שלח הודעת בדיקה</button></div>
+        <p id="notifyStatus" class="kind" role="status"></p>
+      </div>
       <div class="logbar">
         <h2>יומן אירועים</h2>
         <button id="reset">אפס מונים</button>
