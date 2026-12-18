@@ -1,0 +1,376 @@
+// The page: start/stop, drawing regions on the preview, detector cards, log.
+import { Engine } from "./engine.js";
+import { TYPES, newDetector } from "./detectors.js";
+import { toGray } from "./vision.js";
+import { startDemo } from "./demo.js";
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+
+const STORE = "screen-vision.detectors";
+const MAX_TEMPLATE = 128; // pixels a side
+const IDLE = "שתף את חלון המשחק או הפעל את מסך ההדגמה, ואז הוסף גלאי.";
+const READY = "בחר סוג גלאי, ואז סמן בגרירה על התמונה את האזור שבו לחפש.";
+
+const engine = new Engine();
+const view = $("view");
+const vctx = view.getContext("2d");
+const cards = new Map(); // detector id -> { value, count, note }
+let mode = null; // { step: "region" | "template" | "color", det }
+let drag = null; // { x0, y0, x1, y1 } as shares of the frame
+let demo = null;
+
+function hint(text, warn = false) {
+  $("hint").textContent = text;
+  $("hint").classList.toggle("warn", warn);
+}
+
+// ---------- Start and stop ----------
+
+async function start(getStream) {
+  engine.stop();
+  try {
+    await engine.start(await getStream());
+    $("stop").disabled = false;
+    $("empty").hidden = true;
+    hint(READY);
+  } catch (err) {
+    hint(err.name === "NotAllowedError" ? "השיתוף בוטל." : `לא ניתן להתחיל: ${err.message}`, err.name !== "NotAllowedError");
+  }
+}
+
+$("share").onclick = () => {
+  if (!navigator.mediaDevices?.getDisplayMedia) return hint("הדפדפן הזה לא תומך בשיתוף מסך. פתח את הדף ב-Chrome במחשב.", true);
+  start(() => navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15 } }, audio: false }));
+};
+$("demo").onclick = () => start(async () => (demo = startDemo()).stream);
+$("stop").onclick = () => engine.stop();
+$("fps").onchange = (e) => { engine.fps = Number(e.target.value); };
+
+engine.addEventListener("stop", () => {
+  demo?.stop();
+  demo = null;
+  mode = drag = null;
+  $("stop").disabled = true;
+  setPicking();
+  hint("הקריאה נעצרה. המונים והיומן נשמרו עד שתאפס אותם.");
+});
+
+// ---------- Saving the detectors (not the counters) ----------
+
+const pack = (u8) => btoa(Array.from(u8, (b) => String.fromCharCode(b)).join(""));
+const unpack = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+function save() {
+  const plain = engine.detectors.map((d) => ({ ...d, template: d.template && { ...d.template, data: pack(d.template.data) } }));
+  try { localStorage.setItem(STORE, JSON.stringify(plain)); } catch { /* storage unavailable: keep working */ }
+}
+
+function load() {
+  try {
+    for (const d of JSON.parse(localStorage.getItem(STORE) ?? "[]")) {
+      if (!TYPES[d.type]) continue;
+      if (d.template) d.template.data = unpack(d.template.data);
+      engine.addDetector(d);
+      addCard(d);
+    }
+  } catch { /* nothing saved, or not readable */ }
+}
+
+// ---------- Adding a detector by drawing on the preview ----------
+
+for (const [type, info] of Object.entries(TYPES)) {
+  $("add").append(el("button", { textContent: `+ ${info.label}`, title: info.about, onclick: () => beginAdd(type) }));
+}
+
+function setPicking() {
+  view.classList.toggle("picking", Boolean(mode));
+  [...$("add").children].forEach((b, i) => b.classList.toggle("on", mode?.det.type === Object.keys(TYPES)[i]));
+}
+
+function beginAdd(type) {
+  if (!engine.running) return hint("קודם שתף מסך או הפעל את מסך ההדגמה.", true);
+  mode = { step: "region", det: newDetector(type) };
+  setPicking();
+  hint(`${TYPES[type].label}: סמן בגרירה את האזור שבו לחפש. Esc מבטל.`);
+}
+
+function finishAdd() {
+  const det = mode.det;
+  mode = null;
+  setPicking();
+  engine.addDetector(det);
+  addCard(det);
+  save();
+  hint(`"${det.name}" נוסף. ${READY}`);
+}
+
+/** Adds a ready detector. Used by the drawing flow's last step and by tests. */
+export function addReady(type, region, extra = {}) {
+  const det = { ...newDetector(type), region, ...extra };
+  engine.addDetector(det);
+  addCard(det);
+  save();
+  return det;
+}
+
+/** Cuts a gray template out of the newest frame. `rect` is in shares of the frame. */
+export function cutTemplate(rect) {
+  const p = engine.pixels(rect);
+  const gray = toGray(engine.ctx.getImageData(p.x, p.y, p.w, p.h));
+  return { ...gray, frameWidth: engine.canvas.width };
+}
+
+const share = (e) => {
+  const box = view.getBoundingClientRect();
+  const clamp = (n) => Math.min(1, Math.max(0, n));
+  return { x: clamp((e.clientX - box.left) / box.width), y: clamp((e.clientY - box.top) / box.height) };
+};
+const dragRect = () => ({ x: Math.min(drag.x0, drag.x1), y: Math.min(drag.y0, drag.y1), w: Math.abs(drag.x1 - drag.x0), h: Math.abs(drag.y1 - drag.y0) });
+
+view.addEventListener("pointerdown", (e) => {
+  if (!mode) return;
+  const p = share(e);
+  drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+  view.setPointerCapture(e.pointerId);
+});
+view.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  Object.assign(drag, { x1: share(e).x, y1: share(e).y });
+  draw();
+});
+view.addEventListener("pointerup", () => {
+  if (!drag || !mode) return;
+  const rect = dragRect();
+  const click = { x: drag.x1, y: drag.y1 };
+  drag = null;
+  const px = engine.pixels(rect);
+  const big = px.w >= 4 && px.h >= 4;
+
+  if (mode.step === "color") {
+    const p = engine.pixels({ ...click, w: 0, h: 0 });
+    mode.det.color = [...engine.ctx.getImageData(p.x, p.y, 1, 1).data.slice(0, 3)];
+    return finishAdd();
+  }
+  if (!big) return hint("האזור קטן מדי. גרור מלבן גדול יותר.", true);
+  if (mode.step === "region") {
+    mode.det.region = rect;
+    if (mode.det.type === "template") {
+      mode.step = "template";
+      return hint("עכשיו סמן בגרירה, צמוד ככל האפשר, פריט אחד לדוגמה. אותו המערכת תספור.");
+    }
+    if (mode.det.type === "color") {
+      mode.step = "color";
+      return hint("עכשיו לחץ על התמונה בנקודה שבה מופיע הצבע למדידה.");
+    }
+    return finishAdd();
+  }
+  if (px.w > MAX_TEMPLATE || px.h > MAX_TEMPLATE) return hint(`הדוגמה גדולה מדי (עד ${MAX_TEMPLATE} פיקסלים לצד). סמן פריט קטן יותר.`, true);
+  mode.det.template = cutTemplate(rect);
+  finishAdd();
+});
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !mode) return;
+  mode = drag = null;
+  setPicking();
+  hint(READY);
+});
+
+// ---------- Detector cards ----------
+
+const hue = (det) => `hsl(${(parseInt(det.id.split("-")[1], 10) * 67) % 360} 75% 50%)`;
+
+function slider(det, key, text, min, max, step, show = (v) => v) {
+  const out = el("output", { textContent: show(det[key]) });
+  const input = el("input", { type: "range", min, max, step, value: det[key] });
+  input.oninput = () => {
+    det[key] = Number(input.value);
+    out.textContent = show(det[key]);
+    engine.trackers.delete(det.id); // the rule changed: take a new baseline
+    save();
+  };
+  return el("label", {}, text, input, out);
+}
+
+function addCard(det) {
+  const type = TYPES[det.type];
+  const name = el("input", { type: "text", value: det.name, maxLength: 40, ariaLabel: "שם הגלאי" });
+  name.oninput = () => { det.name = name.value; save(); };
+  const remove = el("button", { textContent: "מחק", onclick: () => { engine.removeDetector(det.id); cards.delete(det.id); card.remove(); save(); } });
+  const value = el("b", { textContent: "–" });
+  const count = el("b", { textContent: "0" });
+  const note = el("p", { className: "note", hidden: true });
+  const info = el("p", { className: "info" });
+  const soundBox = el("input", { type: "checkbox", checked: Boolean(det.sound) });
+  soundBox.onchange = () => { det.sound = soundBox.checked; save(); };
+  const card = el("div", { className: "card" },
+    el("div", { className: "top" }, name, remove),
+    el("span", { className: "kind", textContent: `${type.label}: ${type.about}` }),
+    el("div", { className: "numbers" },
+      el("div", {}, value, el("span", { textContent: "עכשיו על המסך" })),
+      el("div", {}, count, el("span", { textContent: type.countLabel ?? (type.counts ? "נוספו מאז ההתחלה" : "פעמים שעבר את הסף") }))),
+  );
+  card.style.setProperty("--c", hue(det));
+
+  if (det.type === "template") {
+    if (det.template) {
+      const thumb = el("canvas", { width: det.template.w, height: det.template.h, title: "הדוגמה שסומנה" });
+      const img = new ImageData(det.template.w, det.template.h);
+      det.template.data.forEach((g, i) => img.data.set([g, g, g, 255], i * 4));
+      thumb.getContext("2d").putImageData(img, 0, 0);
+      card.append(thumb);
+    }
+    card.append(slider(det, "threshold", "דיוק התאמה", 0.7, 0.99, 0.01, (v) => `${Math.round(v * 100)}%`));
+  } else if (det.type === "outlier") {
+    card.append(slider(det, "ratio", "גדול מהרגיל פי", 1.5, 8, 0.5));
+    card.append(slider(det, "hold", "לא לספור שוב במשך", 2, 60, 1, (v) => `${v} שנ׳`));
+  } else {
+    if (det.type === "color") {
+      card.append(el("span", { className: "swatch", title: "הצבע שנבחר", style: `background: rgb(${det.color.join(",")})` }));
+      card.append(slider(det, "tolerance", "טווח צבע", 5, 120, 1));
+    }
+    card.append(slider(det, "trigger", "סף לספירה", 1, 100, 1, (v) => `${v}%`));
+  }
+  card.append(el("label", { className: "check" }, soundBox, "נגן את השיר כשנספר"), info, note);
+  cards.set(det.id, { value, count, note, info });
+  $("detectors").append(card);
+}
+
+// ---------- Every processed frame ----------
+
+function draw() {
+  const W = engine.canvas.width;
+  const H = engine.canvas.height;
+  if (!W) return;
+  if (view.width !== W || view.height !== H) [view.width, view.height] = [W, H];
+  vctx.drawImage(engine.canvas, 0, 0);
+  const line = Math.max(2, Math.round(W / 480));
+  vctx.lineWidth = line;
+  vctx.font = `${line * 7}px "Segoe UI", sans-serif`;
+  vctx.textBaseline = "bottom";
+  vctx.direction = "ltr";
+  vctx.textAlign = "left";
+
+  for (const det of engine.detectors) {
+    const result = engine.results.get(det.id);
+    const r = engine.pixels(det.region);
+    vctx.strokeStyle = vctx.fillStyle = hue(det);
+    vctx.setLineDash([]);
+    vctx.strokeRect(r.x, r.y, r.w, r.h);
+    const label = `${det.name}: ${result ? result.value + TYPES[det.type].unit : ""}`;
+    const y = r.y > line * 9 ? r.y : r.y + r.h + line * 9;
+    vctx.fillRect(r.x - line / 2, y - line * 9, vctx.measureText(label).width + line * 4, line * 9);
+    vctx.fillStyle = "#fff";
+    vctx.fillText(label, r.x + line * 1.5, y - line);
+    vctx.lineWidth = Math.max(1, line / 2);
+    for (const b of result?.marks ?? []) vctx.strokeRect(r.x + b.x, r.y + b.y, b.w, b.h); // ordinary things
+    vctx.lineWidth = line;
+    vctx.strokeStyle = "#fff";
+    for (const b of result?.boxes ?? []) vctx.strokeRect(r.x + b.x, r.y + b.y, b.w, b.h); // what is counted
+  }
+  vctx.strokeStyle = "#fff";
+  vctx.setLineDash([line * 3, line * 2]);
+  if (mode && mode.step !== "region") {
+    const r = engine.pixels(mode.det.region);
+    vctx.strokeRect(r.x, r.y, r.w, r.h);
+  }
+  if (drag) {
+    const r = engine.pixels(dragRect());
+    vctx.strokeRect(r.x, r.y, r.w, r.h);
+  }
+  vctx.setLineDash([]);
+}
+
+engine.addEventListener("frame", (e) => {
+  const { width, height, ms, gap } = e.detail;
+  for (const det of engine.detectors) {
+    const card = cards.get(det.id);
+    const result = engine.results.get(det.id);
+    if (!card || !result) continue;
+    card.value.textContent = result.value + TYPES[det.type].unit;
+    card.count.textContent = engine.trackers.get(det.id)?.count ?? 0;
+    card.info.textContent = result.info ?? "";
+    const stale = det.template?.frameWidth && det.template.frameWidth !== width;
+    card.note.hidden = !stale;
+    if (stale) card.note.textContent = "גודל המסך המשותף השתנה מאז שסומנה הדוגמה. מחק את הגלאי וסמן מחדש.";
+  }
+  const rate = gap ? (1000 / gap).toFixed(1) : "–";
+  $("stats").textContent = `${width}×${height} · ${rate} בדיקות בשנייה · ${ms.toFixed(1)} אלפיות שנייה לבדיקה`;
+  if (!document.hidden) draw();
+});
+
+// ---------- Log ----------
+
+engine.addEventListener("change", (e) => {
+  const c = e.detail;
+  const unit = TYPES[c.type].unit;
+  const what = TYPES[c.type].counts ? `מ-${c.from} ל-${c.to}` : c.to ? `עלה מעל הסף (${c.value}${unit})` : `ירד מתחת לסף (${c.value}${unit})`;
+  const row = el("li", { textContent: `${new Date(c.time).toLocaleTimeString("he-IL")} · ${c.name}: ${what}${c.added ? ` · נספרו +${c.added}` : ""}` });
+  $("log").prepend(row);
+  while ($("log").children.length > 200) $("log").lastChild.remove();
+  if (c.added && c.sound) playSong();
+});
+
+// ---------- The alert song (a file from this computer; it never leaves it) ----------
+
+const song = $("song");
+const idb = (mode, work) => new Promise((resolve, reject) => {
+  const open = indexedDB.open("screen-vision", 1);
+  open.onupgradeneeded = () => open.result.createObjectStore("files");
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const request = work(open.result.transaction("files", mode).objectStore("files"));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  };
+});
+
+function setSong(file, name) {
+  if (song.src) URL.revokeObjectURL(song.src);
+  song.src = URL.createObjectURL(file);
+  $("songName").textContent = name;
+  $("songTest").disabled = $("songStop").disabled = false;
+}
+
+/** Starts the song from the beginning, unless it is already playing. */
+export function playSong() {
+  if (!song.src) return hint("נספר חריג, אבל עוד לא נבחר שיר להתראה.", true);
+  if (!song.paused && !song.ended) return;
+  song.currentTime = 0;
+  song.play().catch(() => hint("הדפדפן חסם את השמע. לחץ פעם אחת על \"נגן לבדיקה\" כדי לאפשר אותו.", true));
+}
+
+$("songFile").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  setSong(file, file.name);
+  await idb("readwrite", (store) => store.put({ name: file.name, blob: file }, "song")).catch(() => {});
+};
+$("songTest").onclick = () => { song.pause(); playSong(); };
+$("songStop").onclick = () => song.pause();
+idb("readonly", (store) => store.get("song")).then((saved) => saved && setSong(saved.blob, saved.name)).catch(() => {});
+
+$("reset").onclick = () => {
+  engine.resetCounters();
+  $("log").replaceChildren();
+  for (const card of cards.values()) card.count.textContent = "0";
+};
+
+$("export").onclick = () => {
+  const data = {
+    exportedAt: new Date().toISOString(),
+    detectors: engine.detectors.map((d) => ({ id: d.id, name: d.name, type: d.type, region: d.region, now: engine.results.get(d.id)?.value ?? null, counted: engine.trackers.get(d.id)?.count ?? 0 })),
+    events: engine.log,
+  };
+  const link = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })), download: `screen-vision-${Date.now()}.json` });
+  link.click();
+  URL.revokeObjectURL(link.href);
+};
+
+load();
+hint(IDLE);
+window.screenVision = { engine, addReady, cutTemplate, playSong, setSong, song, get demo() { return demo; } }; // for the console and tests
