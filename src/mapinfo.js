@@ -153,7 +153,13 @@ export class MapData {
     const key = `map.${version}.${mapId}`;
     const saved = this.store?.get(key);
     if (saved) return saved;
-    const [map, names, maps] = await Promise.all([this.file(`Map/Map/Map${mapId[0]}/${mapId}.img.json`), this.mobNames(), this.maps()]);
+    // A few maps have a name in the game's text but no map file (13 of 410 in
+    // the 2026-12-17 dump). They load as a map with no monsters, not as an error.
+    const mapFile = this.file(`Map/Map/Map${mapId[0]}/${mapId}.img.json`).catch((err) => {
+      if (/^404\b/.test(err.message)) return {};
+      throw err;
+    });
+    const [map, names, maps] = await Promise.all([mapFile, this.mobNames(), this.maps()]);
     const byId = new Map();
     for (const life of Object.values(map.life ?? {})) {
       if (life?.type !== "m") continue;

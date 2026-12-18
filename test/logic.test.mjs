@@ -244,6 +244,8 @@ await test("a map's monsters are loaded from the newest dump, and bosses are not
     fetchJson: async (url) => {
       calls.push(url);
       const key = url === "v/" ? url : url.replace("r/1.2.0.0-20261217/", "");
+      if (key.endsWith("/010000008.img.json")) throw new Error("404 from the server");
+      if (key.endsWith("/010000009.img.json")) throw new Error("500 from the server");
       if (!(key in files)) throw new Error("unexpected " + url);
       return files[key];
     },
@@ -259,6 +261,9 @@ await test("a map's monsters are loaded from the newest dump, and bosses are not
   const before = calls.length;
   assert.deepEqual(await data.load("010000007"), info);
   assert.equal(calls.length, before, "the second time comes from the store, with no requests");
+  const missing = await data.load("010000008");
+  assert.deepEqual([missing.mobs, missing.ref], [[], null], "a name without a map file is a map with no monsters");
+  await assert.rejects(data.load("010000009"), /500/, "any other failure is still reported");
   assert.equal(spriteSize({ info: {} }), null);
   assert.equal(reference([{ w: 9, h: 9, boss: true, name: "B" }]).name, "B", "a map with only bosses uses them");
   assert.equal(reference([]), null);
