@@ -70,3 +70,13 @@ When something is counted, a picture of the shared screen is saved at once and
 then every N seconds for T seconds (5 and 20 by default; "Settings" next to
 "Screenshots"). Pictures go to a folder picked once in Chrome or Edge on a
 computer (File System Access), or to the browser's Downloads folder otherwise.
+
+## Song from YouTube, screenshots in the log
+
+- The alert song can be a YouTube link (played by YouTube's embedded player;
+  nothing is downloaded) or a file. A video whose owner forbids embedding
+  cannot be used.
+- Screenshots go to the event log (temporary), to a picked folder, or to
+  Downloads. The log always shows a thumbnail.
+- The map name is read from the pale blue label box above the minimap only;
+  reading the whole corner at once failed on the real game.

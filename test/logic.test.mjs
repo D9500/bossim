@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { changeRatio, colorBox, colorRatio, dilate, findBlobs, findMatches, shrink, toGray } from "../src/vision.js";
 import { TYPES, Tracker, newDetector } from "../src/detectors.js";
+import { youtubeId } from "../src/song.js";
 import { ShotPlan, shotName } from "../src/shots.js";
 import { Notifier, discordBody, fill, validWebhook } from "../src/notify.js";
 import { MapData, indexMaps, matchMap, reference, similarity, spriteSize } from "../src/mapinfo.js";
@@ -344,6 +345,13 @@ await test("the map label box is found by its colour, text on it included", () =
   const box = colorBox(img, [164, 187, 203]);
   assert.ok(Math.abs(box.x - 6) <= 2 && Math.abs(box.y - 30) <= 2 && Math.abs(box.w - 140) <= 4 && Math.abs(box.h - 28) <= 4, JSON.stringify(box));
   assert.equal(colorBox(image(100, 50, [10, 10, 10]), [164, 187, 203]), null);
+});
+
+await test("a YouTube video id is read out of any kind of link", () => {
+  const id = "VjUnqai3WYk";
+  for (const link of [id, `https://www.youtube.com/watch?v=${id}`, `youtube.com/watch?v=${id}&t=30s`, `https://youtu.be/${id}?si=abc`, `https://m.youtube.com/shorts/${id}`,
+    `https://www.youtube.com/embed/${id}`, `https://music.youtube.com/watch?v=${id}&list=x`, `https://mp3cow.com/?v=${id}`]) assert.equal(youtubeId(link), id, link);
+  for (const bad of ["", "hello", "https://example.com/", "https://youtu.be/short", "https://www.youtube.com/watch?v=too-long-to-be-an-id", "https://www.youtube.com/channel/abcdefghijk"]) assert.equal(youtubeId(bad), null, bad);
 });
 
 console.log(`\n${passed} tests passed`);

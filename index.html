@@ -53,11 +53,16 @@
         <div class="row">
           <div><b>שיר</b><p id="songName" class="kind">עוד לא נבחר שיר.</p></div>
           <div class="add">
-            <label class="file">בחר<input id="songFile" type="file" accept="audio/*" hidden></label>
-            <button id="songTest" disabled>נגן</button>
-            <button id="songStop" disabled>עצור</button>
+            <button id="songTest" class="icon" disabled aria-label="נגן את השיר לבדיקה" title="נגן לבדיקה">▶</button>
+            <button id="songStop" class="icon" disabled aria-label="השהה את השיר" title="השהה">⏸</button>
           </div>
         </div>
+        <form id="songLink" class="add">
+          <input id="songUrl" type="text" placeholder="קישור לשיר ביוטיוב" aria-label="קישור לשיר ביוטיוב" dir="ltr">
+          <button>חבר</button>
+          <label class="file">קובץ<input id="songFile" type="file" accept="audio/*" hidden></label>
+        </form>
+        <div id="ytWrap" hidden><div id="ytPlayer"></div></div>
         <div class="row">
           <div><b>צילומי מסך</b><p id="shotSummary" class="kind"></p></div>
           <button id="shotOpen">הגדרות</button>
@@ -85,13 +90,15 @@
     <label class="field">סוג הקובץ<select id="shotFormat"><option value="jpeg">JPEG (קטן)</option><option value="png">PNG (חד)</option></select><span></span></label>
     <h3>היכן לשמור</h3>
     <p id="shotWhere" class="kind"></p>
+    <label class="check"><input type="radio" name="shotWhereOpt" value="log">ביומן האירועים בלבד (זמני: נמחק כשסוגרים או מרעננים את הדף)</label>
+    <label class="check"><input type="radio" name="shotWhereOpt" value="folder">בתיקייה במחשב שאבחר (קבוע)</label>
+    <label class="check"><input type="radio" name="shotWhereOpt" value="downloads">בתיקיית ההורדות של הדפדפן (קבוע)</label>
     <div class="add">
-      <button id="shotPick" class="primary">בחר תיקייה במחשב</button>
+      <button id="shotPick">בחר תיקייה במחשב</button>
       <button id="shotGrant" hidden>אשר שוב גישה לתיקייה</button>
-      <button id="shotDownloads">שמור בתיקיית ההורדות</button>
     </div>
     <div class="dialog-foot">
-      <button id="shotNow">צלם עכשיו לבדיקה</button>
+      <button id="shotNow"><span aria-hidden="true">▶</span> צלם עכשיו לבדיקה</button>
       <p id="shotStatus" class="kind" role="status"></p>
     </div>
   </dialog>
@@ -104,7 +111,7 @@
     <label class="check"><input id="hookHere" type="checkbox">לתייג את מי שמחובר (@here)</label>
     <label class="field">שקט בין הודעות<input id="hookQuiet" type="number" min="0" max="3600" step="5"><span>שניות</span></label>
     <div class="dialog-foot">
-      <button id="hookTest">שלח הודעת בדיקה</button>
+      <button id="hookTest"><span aria-hidden="true">▶</span> שלח הודעת בדיקה</button>
       <p id="notifyStatus" class="kind" role="status"></p>
     </div>
   </dialog>

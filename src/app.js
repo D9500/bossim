@@ -6,6 +6,7 @@ import { startDemo } from "./demo.js";
 import { CREDIT, MapData } from "./mapinfo.js";
 import { MapWatcher } from "./mapwatch.js";
 import { ShotPlan, shotName } from "./shots.js";
+import { youtubeId } from "./song.js";
 import { DEFAULTS as NOTIFY, Notifier, validWebhook } from "./notify.js";
 
 const $ = (id) => document.getElementById(id);
@@ -431,13 +432,21 @@ const shots = { dir: null, granted: false, saved: 0, last: "" };
 
 function shotSummary() {
   const s = plan.settings;
-  const where = shots.dir ? (shots.granted ? `לתיקייה "${shots.dir.name}"` : `התיקייה "${shots.dir.name}" מחכה לאישור גישה`) : "לתיקיית ההורדות";
-  $("shotSummary").textContent = s.on ? `כל ${s.every} שנ׳ למשך ${s.duration} שנ׳, ${where}.${shots.saved ? ` נשמרו ${shots.saved}.` : ""}` : "כבוי.";
-  $("shotSummary").classList.toggle("warn", s.on && Boolean(shots.dir) && !shots.granted);
-  $("shotWhere").textContent = shots.dir
-    ? shots.granted ? `נשמר בתיקייה "${shots.dir.name}".` : `נבחרה התיקייה "${shots.dir.name}", אבל הדפדפן מבקש לאשר שוב את הגישה אליה. עד אז הצילומים יירדו לתיקיית ההורדות.`
-    : "נשמר בתיקיית ההורדות של הדפדפן. לשמירה קבועה במקום שתבחר, בחר תיקייה.";
-  $("shotGrant").hidden = !shots.dir || shots.granted;
+  const folderOk = s.where === "folder" && shots.dir && shots.granted;
+  const where = s.where === "log" ? "ביומן האירועים בלבד"
+    : s.where === "downloads" ? "לתיקיית ההורדות"
+    : folderOk ? `לתיקייה "${shots.dir.name}"`
+    : shots.dir ? `התיקייה "${shots.dir.name}" מחכה לאישור גישה` : "עוד לא נבחרה תיקייה";
+  $("shotSummary").textContent = s.on ? `כל ${s.every} שנ׳ למשך ${s.duration} שנ׳, ${where}.${shots.saved ? ` צולמו ${shots.saved}.` : ""}` : "כבוי.";
+  $("shotSummary").classList.toggle("warn", s.on && s.where === "folder" && !folderOk);
+  $("shotWhere").textContent = s.where === "log" ? "הצילומים מופיעים ביומן האירועים ונמחקים כשהדף נסגר. לחיצה על צילום פותחת אותו בגודל מלא."
+    : s.where === "downloads" ? "כל צילום יורד כקובץ לתיקיית ההורדות. Chrome עשוי לבקש אישור להורדת כמה קבצים."
+    : folderOk ? `כל צילום נשמר כקובץ בתיקייה "${shots.dir.name}".`
+    : shots.dir ? `נבחרה התיקייה "${shots.dir.name}", אבל הדפדפן מבקש לאשר שוב את הגישה אליה. עד אז הצילומים נשמרים רק ביומן.`
+    : "עוד לא נבחרה תיקייה. עד שתבחר, הצילומים נשמרים רק ביומן.";
+  for (const radio of document.querySelectorAll("[name=shotWhereOpt]")) radio.checked = radio.value === s.where;
+  $("shotPick").hidden = !window.showDirectoryPicker || s.where !== "folder"; // folder picking: Chrome and Edge on a computer
+  $("shotGrant").hidden = s.where !== "folder" || !shots.dir || shots.granted;
 }
 
 async function useDir(dir, ask) {
@@ -452,23 +461,41 @@ async function useDir(dir, ask) {
   shotSummary();
 }
 
+const logShots = []; // object URLs of the pictures shown in the log, oldest first
+
+/** Shows the picture in the event log. It lives only as long as the page. */
+function logShot(blob, name, note) {
+  const url = URL.createObjectURL(blob);
+  logShots.push(url);
+  if (logShots.length > 60) URL.revokeObjectURL(logShots.shift());
+  const link = el("a", { href: url, target: "_blank", title: "פתח בגודל מלא", download: "" }, el("img", { src: url, alt: `צילום מסך ${name}` }));
+  link.removeAttribute("download");
+  $("log").prepend(el("li", { className: "shot" }, link, el("span", { textContent: `${new Date().toLocaleTimeString("he-IL")} · ${note}` })));
+  while ($("log").children.length > 200) $("log").lastChild.remove();
+}
+
+/** Keeps the picture where the settings say. Returns a short note about where it went. */
 async function saveShot(blob, name) {
-  if (shots.dir && shots.granted) {
+  const where = plan.settings.where;
+  if (where === "folder" && shots.dir && shots.granted) {
     try {
       const file = await shots.dir.getFileHandle(name, { create: true });
       const out = await file.createWritable();
       await out.write(blob);
       await out.close();
-      return `נשמר בתיקייה: ${name}`;
+      return `צילום נשמר בתיקייה: ${name}`;
     } catch (err) {
       shots.granted = false; // the folder was moved, or access was taken back
       console.error(err);
     }
   }
-  const link = el("a", { href: URL.createObjectURL(blob), download: name });
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-  return `ירד לתיקיית ההורדות: ${name}`;
+  if (where === "downloads") {
+    const link = el("a", { href: URL.createObjectURL(blob), download: name });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    return `צילום ירד לתיקיית ההורדות: ${name}`;
+  }
+  return where === "log" ? `צילום ביומן בלבד: ${name}` : `צילום ביומן בלבד (אין גישה לתיקייה): ${name}`;
 }
 
 /** Saves the newest frame of the shared screen as a picture file. */
@@ -479,7 +506,10 @@ async function takeShot(index) {
   // takes seconds while the tab is behind the game, and the picture would be late.
   const taken = new Date();
   const bytes = unpack(engine.canvas.toDataURL(`image/${format}`, 0.9).split(",")[1]);
-  shots.last = await saveShot(new Blob([bytes], { type: `image/${format}` }), shotName(taken, mapName, index, format));
+  const blob = new Blob([bytes], { type: `image/${format}` });
+  const name = shotName(taken, mapName, index, format);
+  shots.last = await saveShot(blob, name);
+  logShot(blob, name, shots.last);
   shots.saved += 1;
   $("shotStatus").textContent = shots.last;
   shotSummary();
@@ -499,21 +529,22 @@ engine.addEventListener("frame", () => { if (plan.due(Date.now())) takeShot(plan
   $("shotEvery").onchange = (e) => { s.every = Math.max(1, Number(e.target.value) || 5); e.target.value = s.every; keep(); };
   $("shotDuration").onchange = (e) => { s.duration = Math.max(0, Number(e.target.value) || 0); e.target.value = s.duration; keep(); };
   $("shotFormat").onchange = (e) => { s.format = e.target.value; keep(); };
-  $("shotPick").hidden = !window.showDirectoryPicker; // Chrome and Edge on a computer
+  for (const radio of document.querySelectorAll("[name=shotWhereOpt]")) {
+    radio.disabled = radio.value === "folder" && !window.showDirectoryPicker;
+    radio.onchange = () => { s.where = radio.value; keep(); };
+  }
   $("shotPick").onclick = async () => {
     try {
       const dir = await window.showDirectoryPicker({ id: "screen-vision-shots", mode: "readwrite" });
       await idb("readwrite", (store) => store.put(dir, "shotDir")).catch(() => {});
       await useDir(dir, true);
+      s.where = "folder";
+      keep();
     } catch (err) {
       if (err.name !== "AbortError") $("shotStatus").textContent = `לא ניתן לבחור תיקייה: ${err.message}`;
     }
   };
   $("shotGrant").onclick = () => useDir(shots.dir, true).catch(console.error);
-  $("shotDownloads").onclick = async () => {
-    await idb("readwrite", (store) => store.delete("shotDir")).catch(() => {});
-    useDir(null, false);
-  };
   $("shotNow").onclick = () => takeShot(0).catch(console.error);
   shotSummary();
 }
@@ -551,35 +582,113 @@ const idb = (mode, work) => new Promise((resolve, reject) => {
   };
 });
 
-function setSong(file, name) {
-  if (song.src) URL.revokeObjectURL(song.src);
-  song.src = URL.createObjectURL(file);
+// The song is either a file (played by the <audio> element) or a YouTube
+// video (played by YouTube's own embedded player, shown under the song row).
+let yt = null; // { id, player, ready }
+
+function songReady(name) {
   $("songName").textContent = name;
   $("songTest").disabled = $("songStop").disabled = false;
 }
 
+function setSong(file, name) {
+  dropYoutube();
+  if (song.src) URL.revokeObjectURL(song.src);
+  song.src = URL.createObjectURL(file);
+  songReady(name);
+}
+
+function dropYoutube() {
+  yt?.player?.destroy?.();
+  yt = null;
+  $("ytWrap").hidden = true;
+  $("ytWrap").replaceChildren(el("div", { id: "ytPlayer" }));
+}
+
+let ytApi = null;
+function youtubeApi() {
+  ytApi ??= new Promise((resolve, reject) => {
+    if (window.YT?.Player) return resolve(window.YT);
+    window.onYouTubeIframeAPIReady = () => resolve(window.YT);
+    const script = el("script", { src: "https://www.youtube.com/iframe_api", onerror: () => { ytApi = null; reject(new Error("לא ניתן לטעון את הנגן של יוטיוב")); } });
+    document.head.append(script);
+  });
+  return ytApi;
+}
+
+const YT_ERRORS = { 2: "הקישור אינו תקין.", 5: "הסרטון לא ניתן לניגון כאן.", 100: "הסרטון לא נמצא או שהוסר.", 101: "בעל הסרטון לא מאפשר לנגן אותו מחוץ ליוטיוב. בחר סרטון אחר או קובץ.", 150: "בעל הסרטון לא מאפשר לנגן אותו מחוץ ליוטיוב. בחר סרטון אחר או קובץ." };
+
+async function setYoutube(id) {
+  dropYoutube();
+  song.pause();
+  song.removeAttribute("src");
+  $("ytWrap").hidden = false;
+  $("songName").textContent = "טוען את הנגן של יוטיוב…";
+  const mine = (yt = { id, player: null, ready: false });
+  try {
+    const YT = await youtubeApi();
+    if (yt !== mine) return;
+    mine.player = new YT.Player("ytPlayer", {
+      videoId: id,
+      playerVars: { playsinline: 1, rel: 0 },
+      events: {
+        onReady: () => { mine.ready = true; songReady(`יוטיוב: ${mine.player.getVideoData?.().title || id}`); },
+        onError: (e) => { $("songName").textContent = YT_ERRORS[e.data] ?? `יוטיוב החזיר שגיאה ${e.data}.`; $("songName").classList.add("warn"); },
+      },
+    });
+  } catch (err) {
+    $("songName").textContent = err.message;
+  }
+}
+
+const songPlaying = () => (yt ? yt.ready && [1, 3].includes(yt.player.getPlayerState()) : Boolean(song.src) && !song.paused && !song.ended);
+function pauseSong() {
+  if (yt?.ready) yt.player.pauseVideo();
+  else song.pause();
+}
+
 /** Starts the song from the beginning, unless it is already playing. */
 export function playSong() {
-  if (!song.src) return hint("נספר חריג, אבל עוד לא נבחר שיר להתראה.", true);
-  if (!song.paused && !song.ended) return;
+  if (yt ? !yt.ready : !song.src) return hint("נספר חריג, אבל עוד לא נבחר שיר להתראה.", true);
+  if (songPlaying()) return;
+  if (yt) {
+    yt.player.seekTo(0, true);
+    yt.player.playVideo();
+    return;
+  }
   song.currentTime = 0;
-  song.play().catch(() => hint("הדפדפן חסם את השמע. לחץ פעם אחת על \"נגן לבדיקה\" כדי לאפשר אותו.", true));
+  song.play().catch(() => hint("הדפדפן חסם את השמע. לחץ פעם אחת על כפתור הנגינה כדי לאפשר אותו.", true));
 }
 
 $("songFile").onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
+  $("songName").classList.remove("warn");
   setSong(file, file.name);
+  kept.set("song", { type: "file" });
   await idb("readwrite", (store) => store.put({ name: file.name, blob: file }, "song")).catch(() => {});
 };
-$("songTest").onclick = () => { song.pause(); playSong(); };
-$("songStop").onclick = () => song.pause();
+$("songLink").onsubmit = (e) => {
+  e.preventDefault();
+  const id = youtubeId($("songUrl").value);
+  $("songName").classList.toggle("warn", !id);
+  if (!id) return ($("songName").textContent = "לא זוהה סרטון יוטיוב בקישור הזה.");
+  kept.set("song", { type: "youtube", id });
+  setYoutube(id);
+};
+$("songTest").onclick = () => { pauseSong(); setTimeout(playSong, yt ? 150 : 0); };
+$("songStop").onclick = pauseSong;
+{
+  const saved = kept.get("song");
+  if (saved?.type === "youtube" && youtubeId(saved.id)) setYoutube(saved.id);
+  else idb("readonly", (store) => store.get("song")).then((file) => file && setSong(file.blob, file.name)).catch(() => {});
+}
 idb("readonly", (store) => store.get("shotDir")).then((dir) => dir && useDir(dir, false)).catch(() => {});
-idb("readonly", (store) => store.get("song")).then((saved) => saved && setSong(saved.blob, saved.name)).catch(() => {});
 
 $("reset").onclick = () => {
   engine.resetCounters();
   $("log").replaceChildren();
+  logShots.splice(0).forEach((url) => URL.revokeObjectURL(url));
   for (const card of cards.values()) card.count.textContent = "0";
 };
 

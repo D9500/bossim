@@ -2,7 +2,8 @@
 // for `duration` seconds. This file is the timing and the file names (no DOM);
 // app.js takes the pictures and saves them.
 
-export const SHOT_DEFAULTS = { on: true, every: 5, duration: 20, format: "jpeg" };
+// where: "log" (kept in the page's event log only), "folder" (a folder picked by the user) or "downloads".
+export const SHOT_DEFAULTS = { on: true, every: 5, duration: 20, format: "jpeg", where: "log" };
 
 export class ShotPlan {
   constructor(settings = {}) {
