@@ -433,14 +433,20 @@ $("credit").append("נתוני מפות ומפלצות של Classic World: ", el
 
 let mapName = "";
 const notifier = new Notifier(
-  (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  (url, body, file) => {
+    if (!file) return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const form = new FormData(); // Discord's way to attach a file to a webhook message
+    form.append("payload_json", JSON.stringify(body));
+    form.append("files[0]", file.blob, file.name);
+    return fetch(url, { method: "POST", body: form });
+  },
   kept.get("notify") ?? {},
 );
 const WHY = { sent: "ההודעה נשלחה.", off: "השליחה כבויה.", "no-address": "הכתובת אינה כתובת webhook של Discord.", quiet: "לא נשלח: עוד לא עבר זמן השקט מההודעה הקודמת." };
 
 function hookSummary() {
   const s = notifier.settings;
-  $("hookSummary").textContent = !s.url ? "לא הוגדר." : !validWebhook(s.url) ? "הכתובת אינה תקינה." : s.on ? "פעיל." : "מוגדר, כבוי.";
+  $("hookSummary").textContent = !s.url ? "לא הוגדר." : !validWebhook(s.url) ? "הכתובת אינה תקינה." : s.on ? `פעיל${s.shots ? ", עם צילומי המסך" : ""}.` : "מוגדר, כבוי.";
 }
 
 function notifyStatus(result) {
@@ -465,6 +471,8 @@ function announce(c) {
   $("hookText").value = s.text;
   $("hookOn").checked = s.on;
   $("hookHere").checked = s.here;
+  $("hookShots").checked = s.shots;
+  $("hookShots").onchange = (e) => { s.shots = e.target.checked; keep(); };
   $("hookQuiet").value = s.quiet;
   $("hookUrl").onchange = (e) => {
     s.url = e.target.value.trim();
@@ -567,6 +575,10 @@ async function takeShot(index) {
   const name = shotName(taken, mapName, index, format);
   shots.last = await saveShot(blob, name);
   logShot(blob, name, shots.last);
+  if (index > 0 && notifier.settings.url) { // a picture of an alert series, not the test button
+    const caption = `📷 ${mapName || "מפה לא מזוהה"} · ${taken.toLocaleTimeString("he-IL")} · צילום ${index}`;
+    notifier.sendShot({ blob, name }, caption).then((result) => { if (result !== "off") notifyStatus(result); });
+  }
   shots.saved += 1;
   $("shotStatus").textContent = shots.last;
   shotSummary();

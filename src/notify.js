@@ -7,7 +7,7 @@
 
 const WEBHOOK = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
 
-export const DEFAULTS = { url: "", on: true, text: "🚨 {name}: מפלצת גדולה הופיעה ב-{map}!", here: false, quiet: 30 };
+export const DEFAULTS = { url: "", on: true, text: "🚨 {name}: מפלצת גדולה הופיעה ב-{map}!", here: false, quiet: 30, shots: true };
 
 /** Only real Discord webhook addresses are accepted, so nothing is sent elsewhere. */
 export const validWebhook = (url) => WEBHOOK.test((url ?? "").trim());
@@ -29,7 +29,7 @@ export function discordBody(settings, event) {
 }
 
 export class Notifier {
-  /** post(url, body) -> { ok, status }. */
+  /** post(url, body, file?) -> { ok, status }. `file` is { blob, name } to attach, when there is one. */
   constructor(post, settings = {}) {
     this.post = post;
     this.settings = { ...DEFAULTS, ...settings };
@@ -49,6 +49,24 @@ export class Notifier {
     if (!force) this.last = now; // a test message does not silence the real one after it
     try {
       const res = await this.post(s.url.trim(), discordBody(s, event));
+      return res.ok ? "sent" : `failed: ${res.status}`;
+    } catch (err) {
+      return `failed: ${err.message}`;
+    }
+  }
+
+  /**
+   * Sends one screenshot as a message with the picture attached. These follow
+   * the screenshot rhythm, not the quiet time, and never ping anyone.
+   * Returns "sent", "off", "no-address" or "failed: ...".
+   */
+  async sendShot(shot, caption) {
+    const s = this.settings;
+    if (!s.on || !s.shots) return "off";
+    if (!validWebhook(s.url)) return "no-address";
+    try {
+      const body = { username: "Screen Vision", content: caption.slice(0, 1900), allowed_mentions: { parse: [] } };
+      const res = await this.post(s.url.trim(), body, shot);
       return res.ok ? "sent" : `failed: ${res.status}`;
     } catch (err) {
       return `failed: ${err.message}`;

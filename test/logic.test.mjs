@@ -301,6 +301,21 @@ await test("a count becomes one Discord message, and only to a Discord webhook",
   assert.equal(await new Notifier(async () => ({ ok: true }), { url: "https://example.com/x" }).send(event), "no-address");
   assert.equal(await new Notifier(async () => ({ ok: false, status: 404 }), { url }).send(event), "failed: 404");
   assert.equal(await new Notifier(async () => { throw new Error("offline"); }, { url }).send(event), "failed: offline");
+
+  // Screenshots: one message each, picture attached, no quiet time, no pings.
+  const shotsSent = [];
+  const withShots = new Notifier(async (to, body, file) => { shotsSent.push([body, file]); return { ok: true, status: 200 }; }, { url, quiet: 30, here: true });
+  const file = { blob: "picture-bytes", name: "a.jpg" };
+  assert.equal(await withShots.sendShot(file, "📷 map · 1"), "sent");
+  assert.equal(await withShots.sendShot(file, "📷 map · 2"), "sent", "five seconds later: still sent");
+  assert.equal(shotsSent.length, 2);
+  assert.deepEqual(shotsSent[0][1], file);
+  assert.deepEqual(shotsSent[0][0].allowed_mentions, { parse: [] });
+  assert.equal(shotsSent[0][0].content, "📷 map · 1");
+  withShots.settings.shots = false;
+  assert.equal(await withShots.sendShot(file, "x"), "off");
+  assert.equal(await new Notifier(async () => ({ ok: true }), { url: "" }).sendShot(file, "x"), "no-address");
+  assert.equal(await new Notifier(async () => ({ ok: false, status: 413 }), { url }).sendShot(file, "x"), "failed: 413");
 });
 
 await test("an alert gives a picture at once, then every 5 seconds for 20 seconds", () => {
