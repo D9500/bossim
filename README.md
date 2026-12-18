@@ -4,9 +4,13 @@
 
 ## הפעלה
 
+האתר החי: https://d9500.github.io/screen-vision/ (לפתוח ב-Chrome במחשב).
+
+להרצה מקומית:
+
     node server.mjs
 
-ואז לפתוח ב-Chrome את http://localhost:5178 (שיתוף מסך לא עובד מקובץ מקומי).
+ואז לפתוח את http://localhost:5178 (שיתוף מסך לא עובד מקובץ מקומי).
 
 ## איך זה בנוי
 
