@@ -602,6 +602,7 @@ function mapTags() {
   ].filter(Boolean);
 }
 
+let chartRoom = 0; // the width the line-up was last drawn for
 /** Draws the map card: emblem and name, the boss, the to-scale line-up, the list of monsters. */
 function renderMap() {
   const percent = cardPercent();
@@ -610,13 +611,16 @@ function renderMap() {
   $("mapHead").closest(".card").style.setProperty("--town", townOf(mapInfo?.mark)?.color ?? "transparent"); // the card takes a touch of the town's colour
   $("mapTags").replaceChildren(...mapTags());
   $("mapBoss").replaceChildren(...only(mapInfo && bossBlock(mapInfo, percent)));
-  $("mapChart").replaceChildren(...only(mapInfo && chart(mapInfo, percent)));
+  chartRoom = $("mapChart").clientWidth;
+  $("mapChart").replaceChildren(...only(mapInfo && chart(mapInfo, percent, chartRoom ? Math.max(140, chartRoom - 36) : undefined))); // drawn to fit the card, whatever its width
   $("mobs").replaceChildren(...(mapInfo ? roster(mapInfo, percent) : []));
   $("mobsFold").hidden = !mapInfo?.mobs.length;
   $("mobCount").textContent = mapInfo ? `(${mapInfo.mobs.length})` : "";
 }
 let mapTimer = null;
 const mapSoon = () => { clearTimeout(mapTimer); mapTimer = setTimeout(renderMap, 200); }; // while a slider is dragged
+// The line-up is drawn for the card's width: when the width changes (a rotated phone, a resized window), it is drawn again.
+new ResizeObserver(() => { if (mapInfo && Math.abs($("mapChart").clientWidth - chartRoom) > 8) mapSoon(); }).observe($("mapChart"));
 
 watcher.addEventListener("status", (e) => {
   mapWarn = Boolean(e.detail.warn) && !watcher.current;

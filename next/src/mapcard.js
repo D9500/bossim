@@ -124,9 +124,9 @@ export function bossBlock(info, percent) {
   }));
 }
 
-/** The to-scale line-up with the two lines: the regular size, and where counting starts. */
-export function chart(info, percent) {
-  const row = lineup(info.mobs, info.ref, percent);
+/** The to-scale line-up with the two lines: the regular size, and where counting starts. `width`: the room it has on the page. */
+export function chart(info, percent, width = 330) {
+  const row = lineup(info.mobs, info.ref, percent, { width });
   if (!row || !info.ref) return null;
   const figures = row.items.map(({ mob, w, h }) => {
     const body = el("span", { className: `body${mob.boss ? " boss" : ""}` }, picture(mob, { scale: row.k }));
