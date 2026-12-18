@@ -2,5 +2,9 @@
   "name": "screen-vision",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server.mjs", "test": "node test/logic.test.mjs" }
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test/logic.test.mjs && node test/atlas.test.mjs",
+    "update-data": "node tools/update-data.mjs"
+  }
 }

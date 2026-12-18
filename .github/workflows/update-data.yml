@@ -1,0 +1,65 @@
+name: Update game data
+
+# The update routine. Every hour it looks for a newer dump of the game's client
+# files than the one data/atlas.json was built from. When the game was updated
+# (new maps, changed monsters), it rebuilds the atlas, commits it and publishes
+# the site. Nothing is committed when there is nothing new.
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild from the newest dump even if the atlas is up to date"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look for a newer dump and rebuild the atlas
+        id: data
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: node tools/update-data.mjs $FORCE
+
+      - name: Test
+        if: steps.data.outputs.changed == 'true'
+        run: node test/atlas.test.mjs && node test/logic.test.mjs
+
+      - name: Commit
+        id: commit
+        if: steps.data.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.data.outputs.version }}
+        run: |
+          git add data/atlas.json
+          if git diff --cached --quiet; then
+            echo "The atlas did not change."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Game data: $VERSION"
+          git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the site
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "A site build was not requested here; the next push publishes the new data."
