@@ -80,3 +80,12 @@ computer (File System Access), or to the browser's Downloads folder otherwise.
   Downloads. The log always shows a thumbnail.
 - The map name is read from the pale blue label box above the minimap only;
   reading the whole corner at once failed on the real game.
+
+## Players, and the release number
+
+- Anything with a name tag under it (white letters on a dark strip) is a
+  player: it is never a giant and never "regular". A ping sounds when the
+  number of players on screen goes up, a puff when it goes down.
+- The header shows the release number. It is also in the address of every
+  file (`?v=N` in index.html), so a refresh always loads the new code: raise
+  the number in index.html with every change.

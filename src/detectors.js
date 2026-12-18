@@ -1,7 +1,7 @@
 // Detector types and the counting rules. No DOM.
 // A detector looks at one region of the frame and returns one number.
 // To teach the system something new, add a type here: nothing else changes.
-import { changeRatio, colorRatio, dilate, findBlobs, findMatches, shrink, toGray } from "./vision.js";
+import { changeRatio, colorRatio, dilate, findBlobs, findMatches, hasNameTag, shrink, toGray } from "./vision.js";
 
 const LEARN = 40; // moving things to see before "usual size" is known, and before anything is counted
 
@@ -82,6 +82,9 @@ export function gameScale(votes) {
  * with the wrong enlargement, would call every regular monster a giant.
  * Everything seen goes into "what is seen", giants too, so a wrong start heals
  * itself within seconds instead of alarming forever.
+ * Players (anything with a name tag under it, the user's own character too)
+ * are left out of all of this: they are neither giants nor "regular". Their
+ * number is reported as `players`.
  */
 TYPES.outlier = {
   label: "חריג גודל",
@@ -90,7 +93,7 @@ TYPES.outlier = {
   counts: true,
   countLabel: "חריגים שנספרו",
   stableFrames: 3,
-  defaults: { percent: 20, scale: 1, hold: 8, sound: true },
+  defaults: { percent: 20, scale: 1, hold: 8, sound: true, ignorePlayers: true, playerSound: true },
   run(det, img, memory, now = Date.now(), world = null) {
     const full = toGray(img);
     const f = Math.max(1, Math.ceil(Math.max(full.w, full.h) / 320)); // work on a small copy: faster, less noise
@@ -108,16 +111,26 @@ TYPES.outlier = {
     const blobs = moving > n * 0.4 ? [] : findBlobs(dilate(mask, g.w, g.h), g.w, g.h, Math.max(6, n * 0.0004));
     // Real size in frame pixels: the join step grew every side by one small pixel.
     for (const b of blobs) Object.assign(b, { rw: Math.max(1, b.w - 2) * f, rh: Math.max(1, b.h - 2) * f });
+    const unit = (memory.scale ?? 1) * (det.scale ?? 1);
+    // The tag hangs a few pixels under the feet and, on a dark map, only its
+    // letters stand out, so it is often a separate little thing: look below too.
+    const withTagSpace = (b) => {
+      const under = Math.max(24 * unit, b.h * f * 0.35), side = 6 * unit;
+      return { x: b.x * f - side, y: b.y * f, w: b.w * f + 2 * side, h: b.h * f + under };
+    };
+    const tagged = det.ignorePlayers === false ? [] : blobs.filter((b) => hasNameTag(img, withTagSpace(b), unit));
+    const things = blobs.filter((b) => !tagged.includes(b)); // monsters and everything else without a name tag
 
     const learned = memory.sizes.length >= LEARN
       ? { w: quantile(memory.sizes.map((s) => s[0]), 0.9), h: quantile(memory.sizes.map((s) => s[1]), 0.9) }
       : null;
     const auto = world?.mobs?.length ? gameScale(memory.votes) : null;
+    if (auto) memory.scale = auto;
     const k = auto ? auto * (det.scale ?? 1) : (det.scale ?? 1) * (world?.frameScale ?? 1);
     const known = world?.ref ? { w: world.ref.w * k, h: world.ref.h * k } : null;
     const ref = learned ? { w: Math.max(known?.w ?? 0, learned.w), h: Math.max(known?.h ?? 0, learned.h) } : null;
     const grow = 1 + det.percent / 100;
-    const big = ref ? blobs.filter((b) => b.rw >= ref.w * grow && b.rh >= ref.h * grow) : [];
+    const big = ref ? things.filter((b) => b.rw >= ref.w * grow && b.rh >= ref.h * grow) : [];
     // Much of the picture changed, or several "giants" appeared in the same
     // instant: the camera moved or the map changed. Start over quickly.
     if (moving > n * 0.4 || big.length >= 3) {
@@ -127,7 +140,7 @@ TYPES.outlier = {
     // The background follows slow changes; things in front of it barely affect it.
     for (let i = 0; i < n; i++) bg[i] += (g.data[i] - bg[i]) * (mask[i] ? 0.003 : 0.05);
 
-    for (const b of blobs) {
+    for (const b of things) {
       memory.sizes.push([b.rw, b.rh]);
       for (const m of world?.mobs ?? []) {
         const sw = b.rw / m.w, sh = b.rh / m.h;
@@ -147,7 +160,9 @@ TYPES.outlier = {
     return {
       value: held(), // stays for `hold` seconds, so one that stops moving is not counted twice
       boxes: big.map(scale),
-      marks: blobs.filter((b) => !big.includes(b)).map(scale),
+      marks: things.filter((b) => !big.includes(b)).map(scale),
+      players: tagged.length,
+      playerBoxes: tagged.map(scale),
       ref,
       gameScale: auto,
       info: ref ? (auto ? `המשחק מוגדל פי ${auto.toFixed(1)} על המסך. ` : "") + `גודל רגיל: ${px(ref)} פיקסלים, ${source}. חריג מ-${px({ w: ref.w * grow, h: ref.h * grow })}`

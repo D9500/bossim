@@ -1,6 +1,6 @@
 // The page: start/stop, drawing regions on the preview, detector cards, log.
 import { Engine } from "./engine.js";
-import { TYPES, newDetector } from "./detectors.js";
+import { TYPES, Tracker, newDetector } from "./detectors.js";
 import { toGray } from "./vision.js";
 import { startDemo } from "./demo.js";
 import { CREDIT, MapData } from "./mapinfo.js";
@@ -241,6 +241,11 @@ function addCard(det) {
     card.append(slider(det, "percent", "גדול מהרגיל לפחות ב-", 5, 200, 5, (v) => `${v}%`));
     card.append(slider(det, "scale", "תיקון ידני להגדלת המשחק", 0.5, 3, 0.05, (v) => `×${v}`));
     card.append(slider(det, "hold", "לא לספור שוב במשך", 2, 60, 1, (v) => `${v} שנ׳`));
+    for (const [key, text] of [["ignorePlayers", "להתעלם משחקנים (לפי תג השם שמתחתם)"], ["playerSound", "צליל כששחקן מגיע או עוזב"]]) {
+      const box = el("input", { type: "checkbox", checked: det[key] !== false });
+      box.onchange = () => { det[key] = box.checked; save(); };
+      card.append(el("label", { className: "check" }, box, text));
+    }
   } else {
     if (det.type === "color") {
       card.append(el("span", { className: "swatch", title: "הצבע שנבחר", style: `background: rgb(${det.color.join(",")})` }));
@@ -284,6 +289,10 @@ function draw() {
     vctx.lineWidth = line;
     vctx.strokeStyle = "#fff";
     for (const b of result?.boxes ?? []) vctx.strokeRect(r.x + b.x, r.y + b.y, b.w, b.h); // what is counted
+    vctx.strokeStyle = "#39d0ff";
+    vctx.setLineDash([line * 2, line * 2]);
+    for (const b of result?.playerBoxes ?? []) vctx.strokeRect(r.x + b.x, r.y + b.y, b.w, b.h); // players: ignored
+    vctx.setLineDash([]);
   }
   vctx.strokeStyle = "#fff";
   vctx.setLineDash([line * 3, line * 2]);
@@ -306,7 +315,8 @@ engine.addEventListener("frame", (e) => {
     if (!card || !result) continue;
     card.value.textContent = result.value + TYPES[det.type].unit;
     card.count.textContent = engine.trackers.get(det.id)?.count ?? 0;
-    card.info.textContent = result.info ?? "";
+    card.info.textContent = (result.info ?? "") + (result.players === undefined ? "" : ` · שחקנים על המסך: ${result.players}`);
+    if (result.players !== undefined) watchPlayers(det, result.players);
     const stale = det.template?.frameWidth && det.template.frameWidth !== width;
     card.note.hidden = !stale;
     if (stale) card.note.textContent = "גודל המסך המשותף השתנה מאז שסומנה הדוגמה. מחק את הגלאי וסמן מחדש.";
@@ -315,6 +325,52 @@ engine.addEventListener("frame", (e) => {
   $("stats").textContent = `${width}×${height} · ${rate} בדיקות בשנייה · ${ms.toFixed(1)} אלפיות שנייה לבדיקה`;
   if (!document.hidden) draw();
 });
+
+// ---------- Other players: a ping when one arrives, a puff when one leaves ----------
+
+let audio = null;
+const sounds = () => (audio ??= new (window.AudioContext ?? window.webkitAudioContext)());
+addEventListener("pointerdown", () => { try { sounds().resume(); } catch { /* no audio here */ } }, { capture: true });
+
+function ping() {
+  const ctx = sounds(), t = ctx.currentTime;
+  const osc = ctx.createOscillator(), gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(880, t);
+  osc.frequency.exponentialRampToValueAtTime(1320, t + 0.08);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.35, t + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + 0.5);
+}
+
+function puff() {
+  const ctx = sounds(), t = ctx.currentTime;
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 0.35, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 2;
+  const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+  src.buffer = buffer;
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(1400, t);
+  filter.frequency.exponentialRampToValueAtTime(200, t + 0.3);
+  gain.gain.value = 0.5;
+  src.connect(filter).connect(gain).connect(ctx.destination);
+  src.start(t);
+}
+
+const playerTrackers = new Map(); // detector id -> Tracker of how many players are seen
+function watchPlayers(det, seen) {
+  if (!playerTrackers.has(det.id)) playerTrackers.set(det.id, new Tracker(5)); // a second in a row, so overlaps do not ping
+  const change = playerTrackers.get(det.id).push(seen);
+  if (!change) return;
+  const came = change.to > change.from;
+  const row = el("li", { textContent: `${new Date().toLocaleTimeString("he-IL")} · ${came ? "שחקן הגיע" : "שחקן עזב"} (${change.from} ← ${change.to})` });
+  $("log").prepend(row);
+  if (det.playerSound !== false) try { (came ? ping : puff)(); } catch { /* no audio here */ }
+}
 
 // ---------- The current map and its monsters ----------
 
@@ -725,4 +781,4 @@ $("export").onclick = () => {
 
 load();
 hint(IDLE);
-window.screenVision = { engine, watcher, mapData, notifier, plan, shots, takeShot, addReady, cutTemplate, playSong, setSong, song, get demo() { return demo; } }; // for the console and tests
+window.screenVision = { engine, watcher, mapData, notifier, ping, puff, plan, shots, takeShot, addReady, cutTemplate, playSong, setSong, song, get demo() { return demo; } }; // for the console and tests

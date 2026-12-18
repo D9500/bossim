@@ -1,6 +1,6 @@
 // Run: node test/logic.test.mjs
 import assert from "node:assert/strict";
-import { changeRatio, colorBox, colorRatio, dilate, findBlobs, findMatches, shrink, toGray } from "../src/vision.js";
+import { changeRatio, colorBox, hasNameTag, colorRatio, dilate, findBlobs, findMatches, shrink, toGray } from "../src/vision.js";
 import { TYPES, Tracker, gameScale, newDetector } from "../src/detectors.js";
 import { youtubeId } from "../src/song.js";
 import { ShotPlan, shotName } from "../src/shots.js";
@@ -378,6 +378,51 @@ await test("a game drawn enlarged on screen does not turn regular monsters into 
   assert.equal(gameScale([1, 2, 3]), null, "too few votes");
   assert.ok(Math.abs(gameScale([...Array(40).fill(1.9), ...Array(15).fill(1.2), ...Array(10).fill(2.9)]) - 1.9) < 0.05);
   assert.equal(gameScale(Array.from({ length: 60 }, (_, i) => 0.5 + i * 0.07)), null, "votes that agree on nothing");
+});
+
+/** A name tag as the game draws it: a dark strip with a line of small white letters. */
+function nameTag(img, x, y, w = 50) {
+  rect(img, x, y, w, 11, [15, 15, 15]);
+  for (let lx = x + 4; lx < x + w - 4; lx += 4) rect(img, lx, y + 2, 2, 7, [255, 255, 255]);
+}
+
+await test("a name tag is found under a player and not on monsters", () => {
+  const img = image(300, 200, [0, 0, 0]);
+  rect(img, 40, 40, 30, 60, [200, 150, 90]); // a player's body
+  nameTag(img, 30, 101);
+  rect(img, 150, 40, 45, 40, [255, 255, 255]); // a white ghost on a black map
+  rect(img, 220, 40, 50, 60, [240, 240, 240]); // a striped monster: white stripes over its whole height
+  for (let x = 224; x < 268; x += 6) rect(img, x, 40, 3, 60, [20, 20, 20]);
+  assert.ok(hasNameTag(img, { x: 28, y: 38, w: 56, h: 78 }), "the player");
+  assert.ok(!hasNameTag(img, { x: 148, y: 38, w: 49, h: 44 }), "the ghost");
+  assert.ok(!hasNameTag(img, { x: 218, y: 38, w: 54, h: 64 }), "stripes over the whole body are not a tag");
+  assert.ok(!hasNameTag(img, { x: 100, y: 120, w: 40, h: 40 }), "empty ground");
+});
+
+await test("players are ignored: a big one is no giant, and they are counted apart", () => {
+  const det = newDetector("outlier");
+  const run = (withTag, ignore = true) => {
+    const mem = {};
+    const tracker = new Tracker(TYPES.outlier.stableFrames);
+    let now = 0, out;
+    for (let i = 0; i < 80; i++) {
+      const img = image(320, 200, [30, 40, 60]);
+      for (let m = 0; m < 3; m++) rect(img, 10 + m * 90 + ((i * (3 + m)) % 40), 10 + m * 4, 20, 20, [200, 120, 255]);
+      if (i >= 45) { // a visitor far bigger than the monsters walks in
+        const x = 250 - (i - 45) * 5;
+        rect(img, x, 80, 40, 70, [255, 150, 60]);
+        if (withTag) nameTag(img, x - 5, 151);
+      }
+      now += 200;
+      out = TYPES.outlier.run({ ...det, ignorePlayers: ignore }, img, mem, now);
+      tracker.push(TYPES.outlier.key(det, out.value));
+    }
+    return { count: tracker.count, players: out.players };
+  };
+  assert.deepEqual(run(true), { count: 0, players: 1 }, "with a name tag: a player, not a giant");
+  assert.equal(run(false).count, 1, "the same size without a tag: a giant");
+  assert.equal(run(false).players, 0);
+  assert.equal(run(true, false).count, 1, "with the option off, players count like anything else");
 });
 
 console.log(`\n${passed} tests passed`);

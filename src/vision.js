@@ -151,3 +151,42 @@ export function colorBox(img, [r, g, b], tolerance = 24, minShare = 0.004) {
   }
   return best ? { x: blob.x, y: best.y, w: blob.w, h: best.h } : null;
 }
+
+/**
+ * Does the thing in `box` carry a name tag: a line of small white letters on
+ * a dark strip, at its bottom? Players have one under their feet; monsters do
+ * not. `img` is RGBA; `box` is in its pixels. `unit` is the height of one
+ * game pixel in image pixels (1 when the game is shown at its own size).
+ * A row "reads as text" when it crosses many thin white strokes with dark
+ * between them. A tag is several such rows in a row, low on the thing, and
+ * short next to it (a monster with white stripes all over is not a tag).
+ */
+export function hasNameTag(img, box, unit = 1) {
+  const { width: W, height: H, data } = img;
+  const x0 = Math.max(0, Math.floor(box.x)), x1 = Math.min(W, Math.ceil(box.x + box.w));
+  const yTop = Math.max(0, Math.floor(box.y)), yEnd = Math.min(H, Math.ceil(box.y + box.h));
+  const from = Math.floor(yTop + (yEnd - yTop) * 0.45);
+  const maxStroke = Math.max(3, Math.round(4 * unit));
+  const texty = (y) => {
+    let strokes = 0, run = 0, darkBefore = false, lastDark = -99;
+    for (let x = x0, p = (y * W + x0) * 4; x < x1; x++, p += 4) {
+      const low = Math.min(data[p], data[p + 1], data[p + 2]);
+      const high = Math.max(data[p], data[p + 1], data[p + 2]);
+      if (low >= 185) {
+        if (!run) darkBefore = x - lastDark <= 2;
+        run += 1;
+      } else {
+        if (run && run <= maxStroke && darkBefore && high <= 110) strokes += 1; // white stroke with dark on both sides
+        run = 0;
+        if (high <= 110) lastDark = x;
+      }
+    }
+    return strokes >= 5;
+  };
+  const need = Math.max(3, Math.round(3 * unit));
+  let streak = 0, tallest = 0, rows = 0;
+  for (let y = from; y < yEnd; y++) {
+    if (texty(y)) { streak += 1; rows += 1; tallest = Math.max(tallest, streak); } else streak = 0;
+  }
+  return tallest >= need && rows <= (yEnd - yTop) * 0.4;
+}

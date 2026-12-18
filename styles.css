@@ -103,3 +103,4 @@ button.icon { width: 34px; height: 32px; padding: 0; font-size: 14px; line-heigh
 #log li.shot { display: flex; gap: 8px; align-items: center; }
 #log li.shot img { height: 44px; border-radius: 4px; border: 1px solid var(--line); }
 #log li.shot a { display: block; line-height: 0; }
+h1 small { font-size: 12px; font-weight: 400; color: var(--muted); margin-inline-start: 6px; }
