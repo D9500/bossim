@@ -13,9 +13,9 @@
       <label>בדיקות בשנייה
         <select id="fps"><option>2</option><option selected>5</option><option>10</option><option>15</option></select>
       </label>
-      <button id="share" class="primary">שתף מסך</button>
-      <button id="demo">מסך הדגמה</button>
+      <button id="demo" class="quiet">מסך הדגמה</button>
       <button id="stop" disabled>עצור</button>
+      <button id="share" class="primary">שתף מסך</button>
     </div>
   </header>
   <main>
@@ -39,29 +39,34 @@
         <ul id="mobs"></ul>
         <p id="credit" class="kind"></p>
       </div>
-      <h2>גלאים</h2>
-      <div id="add" class="add"></div>
+      <div class="panel">
+        <h2>גלאים</h2>
+        <div id="add" class="add"></div>
+        <details class="more">
+          <summary>גלאים נוספים</summary>
+          <div id="addMore" class="add"></div>
+        </details>
+      </div>
       <div id="detectors"></div>
-      <div class="song">
-        <h2>שיר להתראה</h2>
-        <p id="songName" class="kind">עוד לא נבחר שיר.</p>
-        <div class="add">
-          <label class="file">בחר קובץ שמע<input id="songFile" type="file" accept="audio/*" hidden></label>
-          <button id="songTest" disabled>נגן לבדיקה</button>
-          <button id="songStop" disabled>עצור שיר</button>
+      <div class="panel alerts">
+        <h2>מה קורה כשנספר חריג</h2>
+        <div class="row">
+          <div><b>שיר</b><p id="songName" class="kind">עוד לא נבחר שיר.</p></div>
+          <div class="add">
+            <label class="file">בחר<input id="songFile" type="file" accept="audio/*" hidden></label>
+            <button id="songTest" disabled>נגן</button>
+            <button id="songStop" disabled>עצור</button>
+          </div>
+        </div>
+        <div class="row">
+          <div><b>צילומי מסך</b><p id="shotSummary" class="kind"></p></div>
+          <button id="shotOpen">הגדרות</button>
+        </div>
+        <div class="row">
+          <div><b>הודעה ב-Discord</b><p id="hookSummary" class="kind"></p></div>
+          <button id="hookOpen">הגדרות</button>
         </div>
         <audio id="song" preload="auto"></audio>
-      </div>
-      <div class="map notify">
-        <h2>הודעה לחברים ב-Discord</h2>
-        <p class="kind">כשנספר חריג, תישלח הודעה לערוץ. צור webhook בהגדרות הערוץ (Integrations) והדבק כאן את הכתובת. היא נשמרת רק בדפדפן הזה.</p>
-        <input id="hookUrl" type="password" placeholder="https://discord.com/api/webhooks/…" aria-label="כתובת webhook של Discord" dir="ltr" autocomplete="off">
-        <input id="hookText" type="text" aria-label="נוסח ההודעה" title="אפשר להשתמש ב-{name}, {map}, {count}, {time}">
-        <label class="check"><input id="hookOn" type="checkbox">לשלוח הודעה כשנספר חריג</label>
-        <label class="check"><input id="hookHere" type="checkbox">לתייג את מי שמחובר (@here)</label>
-        <label class="check"><input id="hookQuiet" type="number" min="0" max="3600" step="5">שניות שקט בין הודעות</label>
-        <div class="add"><button id="hookTest">שלח הודעת בדיקה</button></div>
-        <p id="notifyStatus" class="kind" role="status"></p>
       </div>
       <div class="logbar">
         <h2>יומן אירועים</h2>
@@ -71,6 +76,38 @@
       <ol id="log"></ol>
     </aside>
   </main>
+  <dialog id="shotDialog" aria-labelledby="shotTitle">
+    <div class="dialog-head"><h2 id="shotTitle">צילומי מסך בזמן התראה</h2><button class="close" data-close aria-label="סגור">✕</button></div>
+    <p class="kind">ברגע שנספר חריג נשמר צילום של המסך המשותף, ואחריו צילום נוסף בכל מרווח, עד סוף זמן הפעולה.</p>
+    <label class="check"><input id="shotOn" type="checkbox">לצלם כשנספר חריג</label>
+    <label class="field">צילום כל<input id="shotEvery" type="number" min="1" max="600" step="1"><span>שניות</span></label>
+    <label class="field">למשך<input id="shotDuration" type="number" min="0" max="3600" step="5"><span>שניות</span></label>
+    <label class="field">סוג הקובץ<select id="shotFormat"><option value="jpeg">JPEG (קטן)</option><option value="png">PNG (חד)</option></select><span></span></label>
+    <h3>היכן לשמור</h3>
+    <p id="shotWhere" class="kind"></p>
+    <div class="add">
+      <button id="shotPick" class="primary">בחר תיקייה במחשב</button>
+      <button id="shotGrant" hidden>אשר שוב גישה לתיקייה</button>
+      <button id="shotDownloads">שמור בתיקיית ההורדות</button>
+    </div>
+    <div class="dialog-foot">
+      <button id="shotNow">צלם עכשיו לבדיקה</button>
+      <p id="shotStatus" class="kind" role="status"></p>
+    </div>
+  </dialog>
+  <dialog id="hookDialog" class="notify" aria-labelledby="hookTitle">
+    <div class="dialog-head"><h2 id="hookTitle">הודעה לחברים ב-Discord</h2><button class="close" data-close aria-label="סגור">✕</button></div>
+    <p class="kind">כשנספר חריג, תישלח הודעה לערוץ. צור webhook בהגדרות הערוץ (Integrations) והדבק כאן את הכתובת. היא נשמרת רק בדפדפן הזה.</p>
+    <input id="hookUrl" type="password" placeholder="https://discord.com/api/webhooks/…" aria-label="כתובת webhook של Discord" dir="ltr" autocomplete="off">
+    <input id="hookText" type="text" aria-label="נוסח ההודעה" title="אפשר להשתמש ב-{name}, {map}, {count}, {time}">
+    <label class="check"><input id="hookOn" type="checkbox">לשלוח הודעה כשנספר חריג</label>
+    <label class="check"><input id="hookHere" type="checkbox">לתייג את מי שמחובר (@here)</label>
+    <label class="field">שקט בין הודעות<input id="hookQuiet" type="number" min="0" max="3600" step="5"><span>שניות</span></label>
+    <div class="dialog-foot">
+      <button id="hookTest">שלח הודעת בדיקה</button>
+      <p id="notifyStatus" class="kind" role="status"></p>
+    </div>
+  </dialog>
   <script type="module" src="src/app.js"></script>
 </body>
 </html>

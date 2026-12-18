@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { changeRatio, colorRatio, dilate, findBlobs, findMatches, shrink, toGray } from "../src/vision.js";
 import { TYPES, Tracker, newDetector } from "../src/detectors.js";
+import { ShotPlan, shotName } from "../src/shots.js";
 import { Notifier, discordBody, fill, validWebhook } from "../src/notify.js";
 import { MapData, indexMaps, matchMap, reference, similarity, spriteSize } from "../src/mapinfo.js";
 
@@ -294,6 +295,36 @@ await test("a count becomes one Discord message, and only to a Discord webhook",
   assert.equal(await new Notifier(async () => ({ ok: true }), { url: "https://example.com/x" }).send(event), "no-address");
   assert.equal(await new Notifier(async () => ({ ok: false, status: 404 }), { url }).send(event), "failed: 404");
   assert.equal(await new Notifier(async () => { throw new Error("offline"); }, { url }).send(event), "failed: offline");
+});
+
+await test("an alert gives a picture at once, then every 5 seconds for 20 seconds", () => {
+  const plan = new ShotPlan();
+  assert.deepEqual([plan.settings.every, plan.settings.duration], [5, 20]);
+  const run = (p, from, to, alerts) => {
+    const taken = [];
+    for (let t = from; t <= to; t += 200) { // one check per frame
+      if (alerts.includes(t)) p.trigger(t);
+      if (p.due(t)) taken.push(t / 1000);
+    }
+    return taken;
+  };
+  assert.deepEqual(run(plan, 0, 60000, [1000]), [1, 6, 11, 16, 21]);
+  assert.equal(plan.active, false);
+  assert.deepEqual(run(plan, 100000, 160000, [100000, 112000]), [100, 105, 110, 115, 120, 125, 130], "a second alert makes the series longer, not double");
+  assert.equal(plan.series, 2);
+  assert.deepEqual(run(new ShotPlan({ every: 2, duration: 4 }), 0, 20000, [0]), [0, 2, 4]);
+  assert.deepEqual(run(new ShotPlan({ duration: 0 }), 0, 20000, [0]), [0], "no duration: only the picture of the alert itself");
+  assert.deepEqual(run(new ShotPlan({ on: false }), 0, 20000, [0]), []);
+  const paused = new ShotPlan();
+  paused.trigger(0);
+  assert.ok(paused.due(0));
+  assert.ok(paused.due(17000), "frames stopped for a while");
+  assert.ok(!paused.due(17200), "no burst to catch up");
+
+  const at = new Date(2026, 11, 18, 9, 5, 7);
+  assert.equal(shotName(at, "Victoria Road · Henesys Hunting Ground I", 3, "jpeg"), "2026-12-18_09-05-07_Victoria-Road-Henesys-Hunting-Ground-I_03.jpg");
+  assert.equal(shotName(at, "", 1, "png"), "2026-12-18_09-05-07_01.png");
+  assert.ok(!/[\\/:*?"<>|]/.test(shotName(at, 'a/b\\c:d*e?"<>|', 1, "png")));
 });
 
 console.log(`\n${passed} tests passed`);

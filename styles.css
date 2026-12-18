@@ -68,3 +68,29 @@ label.file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px;
 #mobs b { color: var(--text); }
 .notify > input { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; min-width: 0; }
 .notify input[type="number"] { width: 70px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
+
+/* Panels, the alerts list and the settings dialogs */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; }
+.kind { margin: 0; color: var(--muted); font-size: 12px; }
+.kind.warn { color: var(--warn); }
+button.quiet { border-color: transparent; background: none; color: var(--muted); }
+.more summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.more .add { margin-top: 6px; }
+.more button { font-size: 13px; padding: 5px 10px; }
+.alerts .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line); }
+.alerts .row > div:first-child { min-width: 0; }
+.alerts .row .kind { overflow-wrap: anywhere; }
+.alerts .row button, .alerts .row label.file { padding: 5px 10px; font-size: 13px; white-space: nowrap; }
+.alerts .row .add { flex-wrap: nowrap; }
+dialog { width: min(460px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); padding: 16px; }
+dialog[open] { display: grid; gap: 10px; }
+dialog::backdrop { background: rgb(0 0 0 / .55); }
+dialog h3 { margin: 6px 0 0; font-size: 14px; }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dialog-head .close { border: 0; background: none; font-size: 16px; padding: 4px 8px; }
+.dialog-foot { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); justify-items: start; }
+label.check { display: grid; grid-template-columns: auto 1fr; gap: 6px; align-items: center; font-size: 14px; }
+label.field { display: grid; grid-template-columns: 1fr 90px 50px; gap: 8px; align-items: center; font-size: 14px; }
+label.field input, label.field select { width: 100%; }
+label.field span { color: var(--muted); font-size: 13px; }
+dialog.notify > input { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }

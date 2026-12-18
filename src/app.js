@@ -5,6 +5,7 @@ import { toGray } from "./vision.js";
 import { startDemo } from "./demo.js";
 import { CREDIT, MapData } from "./mapinfo.js";
 import { MapWatcher } from "./mapwatch.js";
+import { ShotPlan, shotName } from "./shots.js";
 import { DEFAULTS as NOTIFY, Notifier, validWebhook } from "./notify.js";
 
 const $ = (id) => document.getElementById(id);
@@ -87,13 +88,19 @@ function load() {
 
 // ---------- Adding a detector by drawing on the preview ----------
 
-for (const [type, info] of Object.entries(TYPES)) {
-  $("add").append(el("button", { textContent: `+ ${info.label}`, title: info.about, onclick: () => beginAdd(type) }));
-}
+// The size outlier is what this page is for, so it is the one main button;
+// the general-purpose detectors sit one level down.
+const addButtons = Object.entries(TYPES).map(([type, info]) => {
+  const main = type === "outlier";
+  const button = el("button", { textContent: `+ ${info.label}`, title: info.about, className: main ? "primary" : "", onclick: () => beginAdd(type) });
+  button.dataset.type = type;
+  $(main ? "add" : "addMore").append(button);
+  return button;
+});
 
 function setPicking() {
   view.classList.toggle("picking", Boolean(mode));
-  [...$("add").children].forEach((b, i) => b.classList.toggle("on", mode?.det.type === Object.keys(TYPES)[i]));
+  for (const b of addButtons) b.classList.toggle("on", mode?.det.type === b.dataset.type);
 }
 
 function beginAdd(type) {
@@ -373,6 +380,11 @@ const notifier = new Notifier(
 );
 const WHY = { sent: "ההודעה נשלחה.", off: "השליחה כבויה.", "no-address": "הכתובת אינה כתובת webhook של Discord.", quiet: "לא נשלח: עוד לא עבר זמן השקט מההודעה הקודמת." };
 
+function hookSummary() {
+  const s = notifier.settings;
+  $("hookSummary").textContent = !s.url ? "לא הוגדר." : !validWebhook(s.url) ? "הכתובת אינה תקינה." : s.on ? "פעיל." : "מוגדר, כבוי.";
+}
+
 function notifyStatus(result) {
   const failed = result.startsWith("failed");
   $("notifyStatus").textContent = failed ? `השליחה נכשלה (${result.slice(8)}). בדוק שהכתובת עדיין קיימת.` : WHY[result];
@@ -389,7 +401,8 @@ function announce(c) {
 
 {
   const s = notifier.settings;
-  const keep = () => kept.set("notify", s);
+  const keep = () => { kept.set("notify", s); hookSummary(); };
+  hookSummary();
   $("hookUrl").value = s.url;
   $("hookText").value = s.text;
   $("hookOn").checked = s.on;
@@ -411,6 +424,105 @@ function announce(c) {
     .then(notifyStatus);
 }
 
+// ---------- Screenshots around an alert ----------
+
+const plan = new ShotPlan(kept.get("shots") ?? {});
+const shots = { dir: null, granted: false, saved: 0, last: "" };
+
+function shotSummary() {
+  const s = plan.settings;
+  const where = shots.dir ? (shots.granted ? `לתיקייה "${shots.dir.name}"` : `התיקייה "${shots.dir.name}" מחכה לאישור גישה`) : "לתיקיית ההורדות";
+  $("shotSummary").textContent = s.on ? `כל ${s.every} שנ׳ למשך ${s.duration} שנ׳, ${where}.${shots.saved ? ` נשמרו ${shots.saved}.` : ""}` : "כבוי.";
+  $("shotSummary").classList.toggle("warn", s.on && Boolean(shots.dir) && !shots.granted);
+  $("shotWhere").textContent = shots.dir
+    ? shots.granted ? `נשמר בתיקייה "${shots.dir.name}".` : `נבחרה התיקייה "${shots.dir.name}", אבל הדפדפן מבקש לאשר שוב את הגישה אליה. עד אז הצילומים יירדו לתיקיית ההורדות.`
+    : "נשמר בתיקיית ההורדות של הדפדפן. לשמירה קבועה במקום שתבחר, בחר תיקייה.";
+  $("shotGrant").hidden = !shots.dir || shots.granted;
+}
+
+async function useDir(dir, ask) {
+  shots.dir = dir;
+  shots.granted = false;
+  if (dir) {
+    const mode = { mode: "readwrite" };
+    let state = await dir.queryPermission(mode);
+    if (state !== "granted" && ask) state = await dir.requestPermission(mode);
+    shots.granted = state === "granted";
+  }
+  shotSummary();
+}
+
+async function saveShot(blob, name) {
+  if (shots.dir && shots.granted) {
+    try {
+      const file = await shots.dir.getFileHandle(name, { create: true });
+      const out = await file.createWritable();
+      await out.write(blob);
+      await out.close();
+      return `נשמר בתיקייה: ${name}`;
+    } catch (err) {
+      shots.granted = false; // the folder was moved, or access was taken back
+      console.error(err);
+    }
+  }
+  const link = el("a", { href: URL.createObjectURL(blob), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  return `ירד לתיקיית ההורדות: ${name}`;
+}
+
+/** Saves the newest frame of the shared screen as a picture file. */
+async function takeShot(index) {
+  if (!engine.canvas.width) return ($("shotStatus").textContent = "אין עדיין תמונה לצלם. שתף מסך קודם.");
+  const format = plan.settings.format === "png" ? "png" : "jpeg";
+  // Encoded on the spot: canvas.toBlob waits for the browser to be idle, which
+  // takes seconds while the tab is behind the game, and the picture would be late.
+  const taken = new Date();
+  const bytes = unpack(engine.canvas.toDataURL(`image/${format}`, 0.9).split(",")[1]);
+  shots.last = await saveShot(new Blob([bytes], { type: `image/${format}` }), shotName(taken, mapName, index, format));
+  shots.saved += 1;
+  $("shotStatus").textContent = shots.last;
+  shotSummary();
+}
+
+// Frames keep arriving while the tab is behind the game, timers do not: so the frames drive the series.
+engine.addEventListener("frame", () => { if (plan.due(Date.now())) takeShot(plan.index).catch(console.error); });
+
+{
+  const s = plan.settings;
+  const keep = () => { kept.set("shots", s); shotSummary(); };
+  $("shotOn").checked = s.on;
+  $("shotEvery").value = s.every;
+  $("shotDuration").value = s.duration;
+  $("shotFormat").value = s.format;
+  $("shotOn").onchange = (e) => { s.on = e.target.checked; keep(); };
+  $("shotEvery").onchange = (e) => { s.every = Math.max(1, Number(e.target.value) || 5); e.target.value = s.every; keep(); };
+  $("shotDuration").onchange = (e) => { s.duration = Math.max(0, Number(e.target.value) || 0); e.target.value = s.duration; keep(); };
+  $("shotFormat").onchange = (e) => { s.format = e.target.value; keep(); };
+  $("shotPick").hidden = !window.showDirectoryPicker; // Chrome and Edge on a computer
+  $("shotPick").onclick = async () => {
+    try {
+      const dir = await window.showDirectoryPicker({ id: "screen-vision-shots", mode: "readwrite" });
+      await idb("readwrite", (store) => store.put(dir, "shotDir")).catch(() => {});
+      await useDir(dir, true);
+    } catch (err) {
+      if (err.name !== "AbortError") $("shotStatus").textContent = `לא ניתן לבחור תיקייה: ${err.message}`;
+    }
+  };
+  $("shotGrant").onclick = () => useDir(shots.dir, true).catch(console.error);
+  $("shotDownloads").onclick = async () => {
+    await idb("readwrite", (store) => store.delete("shotDir")).catch(() => {});
+    useDir(null, false);
+  };
+  $("shotNow").onclick = () => takeShot(0).catch(console.error);
+  shotSummary();
+}
+
+for (const [button, dialog] of [["shotOpen", "shotDialog"], ["hookOpen", "hookDialog"]]) {
+  $(button).onclick = () => $(dialog).showModal();
+  $(dialog).addEventListener("click", (e) => { if (e.target === $(dialog) || e.target.closest("[data-close]")) $(dialog).close(); });
+}
+
 // ---------- Log ----------
 
 engine.addEventListener("change", (e) => {
@@ -422,6 +534,7 @@ engine.addEventListener("change", (e) => {
   while ($("log").children.length > 200) $("log").lastChild.remove();
   if (c.added && c.sound) playSong();
   if (c.added) announce(c);
+  if (c.added) plan.trigger(Date.now());
 });
 
 // ---------- The alert song (a file from this computer; it never leaves it) ----------
@@ -461,6 +574,7 @@ $("songFile").onchange = async (e) => {
 };
 $("songTest").onclick = () => { song.pause(); playSong(); };
 $("songStop").onclick = () => song.pause();
+idb("readonly", (store) => store.get("shotDir")).then((dir) => dir && useDir(dir, false)).catch(() => {});
 idb("readonly", (store) => store.get("song")).then((saved) => saved && setSong(saved.blob, saved.name)).catch(() => {});
 
 $("reset").onclick = () => {
@@ -482,4 +596,4 @@ $("export").onclick = () => {
 
 load();
 hint(IDLE);
-window.screenVision = { engine, watcher, mapData, notifier, addReady, cutTemplate, playSong, setSong, song, get demo() { return demo; } }; // for the console and tests
+window.screenVision = { engine, watcher, mapData, notifier, plan, shots, takeShot, addReady, cutTemplate, playSong, setSong, song, get demo() { return demo; } }; // for the console and tests

@@ -63,3 +63,10 @@ unless "@here" is ticked.
 To connect a bot or anything else, listen on the page for the
 `screen-vision:count` event (`detail`: name, map, count, time), or add a
 channel in `src/notify.js`.
+
+## Screenshots around an alert
+
+When something is counted, a picture of the shared screen is saved at once and
+then every N seconds for T seconds (5 and 20 by default; "Settings" next to
+"Screenshots"). Pictures go to a folder picked once in Chrome or Edge on a
+computer (File System Access), or to the browser's Downloads folder otherwise.
