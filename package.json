@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node test/logic.test.mjs && node test/atlas.test.mjs",
+    "test": "node test/logic.test.mjs && node test/atlas.test.mjs && node next/test/logic.test.mjs",
     "update-data": "node tools/update-data.mjs"
   }
 }

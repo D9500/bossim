@@ -11,7 +11,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/ja
 
 createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
-  const file = normalize(join(ROOT, path === "/" ? "index.html" : path));
+  const file = normalize(join(ROOT, path.endsWith("/") ? `${path}index.html` : path)); // a folder shows its index.html, as on the live site
   if (!file.startsWith(ROOT) || file.includes(`${sep}.`)) return res.writeHead(403).end();
   try {
     const body = await readFile(file);

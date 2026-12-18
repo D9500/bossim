@@ -26,7 +26,9 @@
 
 ## בדיקות
 
-    node test/logic.test.mjs
+    npm test
+
+(הדף החי, כלי נתוני המשחק, והגרסה הבאה שבתיקייה `next/`.)
 
 ## Map awareness (size outliers by percent)
 
@@ -89,3 +91,40 @@ computer (File System Access), or to the browser's Downloads folder otherwise.
 - The header shows the release number. It is also in the address of every
   file (`?v=N` in index.html), so a refresh always loads the new code: raise
   the number in index.html with every change.
+
+## Game data atlas and the update routine
+
+- `data/atlas.json` is this site's own snapshot of what it needs from the game
+  data: every map with its town mark and its monsters, and every monster with
+  its level, its size, whether it is a boss, and the number of its picture.
+  `tools/update-data.mjs` builds it from the newest dump (`npm run update-data`).
+- The workflow "Update game data" (`.github/workflows/update-data.yml`) looks
+  for a newer dump every hour. When the game was updated it rebuilds the atlas,
+  runs the tests, commits `data/atlas.json` and publishes the site. The atlas
+  also records what the update changed (new maps, changed monsters). Nothing
+  is committed when there is nothing new. It can be run by hand, or switched
+  off, in the repository's Actions tab.
+- A page that finds a dump newer than the atlas reads the dump itself, so a
+  new map works even before the routine has run.
+
+## The next version (preview)
+
+`next/` holds release 11: a redesign of the page only. The files that read the
+screen are the same as the live ones, and a test checks that. It is published
+beside the live page, at https://d9500.github.io/screen-vision/next/, and
+shares the live page's saved settings.
+
+New there: a colour system with dark and light themes, a status line with a
+mascot, a four-step guide, an alert banner, a typed event log, a map card with
+the town's emblem, the map's boss and a to-scale line-up of its monsters, a
+list of the game's boss maps, and what the game's last update changed.
+
+Monster pictures are shown straight from [maplestory.io](https://maplestory.io/)
+(GMS v83 pictures, matched by monster name); none is stored in this
+repository, and they can be switched off on the page. The font (Rubik) comes
+from Google Fonts. Game data and pictures are NEXON's; this is an unofficial
+fan tool.
+
+To make it the live page: move the files of `next/` over the root ones, change
+`data-atlas` in index.html to `data/atlas.json`, and drop the test that
+compares the two copies.
