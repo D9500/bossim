@@ -126,3 +126,28 @@ export function findBlobs(mask, w, h, minArea = 1) {
   }
   return blobs.sort((a, b) => b.area - a.area);
 }
+
+/**
+ * The biggest patch of one flat colour in an RGBA image: { x, y, w, h } or null.
+ * Used to find a panel of the game by its background colour.
+ */
+export function colorBox(img, [r, g, b], tolerance = 24, minShare = 0.004) {
+  const { width: w, height: h, data } = img;
+  const mask = new Uint8Array(w * h);
+  for (let i = 0, p = 0; i < mask.length; i++, p += 4) {
+    if (Math.abs(data[p] - r) <= tolerance && Math.abs(data[p + 1] - g) <= tolerance && Math.abs(data[p + 2] - b) <= tolerance) mask[i] = 1;
+  }
+  // Text sits on the panel and cuts it into pieces: grow the mask twice so they join.
+  const blob = findBlobs(dilate(dilate(mask, w, h), w, h), w, h, w * h * minShare)[0];
+  if (!blob) return null;
+  // The patch may have thin arms of the same colour (a frame around a picture
+  // below the panel). Keep only the tallest run of rows with a real share of this colour (letters on the panel hide part of it).
+  let best = null, run = null;
+  for (let y = blob.y; y <= blob.y + blob.h; y++) {
+    let hits = 0;
+    if (y < blob.y + blob.h) for (let x = blob.x; x < blob.x + blob.w; x++) hits += mask[y * w + x];
+    if (hits >= blob.w * 0.15) run = run ? { y: run.y, h: run.h + 1 } : { y, h: 1 };
+    else { if (run && (!best || run.h > best.h)) best = run; run = null; }
+  }
+  return best ? { x: blob.x, y: best.y, w: blob.w, h: best.h } : null;
+}

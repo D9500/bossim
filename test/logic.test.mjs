@@ -1,6 +1,6 @@
 // Run: node test/logic.test.mjs
 import assert from "node:assert/strict";
-import { changeRatio, colorRatio, dilate, findBlobs, findMatches, shrink, toGray } from "../src/vision.js";
+import { changeRatio, colorBox, colorRatio, dilate, findBlobs, findMatches, shrink, toGray } from "../src/vision.js";
 import { TYPES, Tracker, newDetector } from "../src/detectors.js";
 import { ShotPlan, shotName } from "../src/shots.js";
 import { Notifier, discordBody, fill, validWebhook } from "../src/notify.js";
@@ -330,6 +330,20 @@ await test("an alert gives a picture at once, then every 5 seconds for 20 second
   assert.equal(shotName(at, "Victoria Road · Henesys Hunting Ground I", 3, "jpeg"), "2026-12-18_09-05-07_Victoria-Road-Henesys-Hunting-Ground-I_03.jpg");
   assert.equal(shotName(at, "", 1, "png"), "2026-12-18_09-05-07_01.png");
   assert.ok(!/[\\/:*?"<>|]/.test(shotName(at, 'a/b\\c:d*e?"<>|', 1, "png")));
+});
+
+await test("the map label box is found by its colour, text on it included", () => {
+  const img = image(300, 120, [100, 85, 30]);
+  rect(img, 0, 0, 300, 20, [243, 243, 243]); // window title bar
+  rect(img, 6, 30, 140, 28, [164, 187, 203]); // the label box
+  for (let x = 40; x < 130; x += 6) rect(img, x, 36, 3, 16, [255, 255, 255]); // white letters on it
+  rect(img, 200, 90, 6, 6, [164, 187, 203]); // a speck of the same colour elsewhere
+  rect(img, 6, 58, 3, 50, [164, 187, 203]); // the frame of the minimap under it: thin arms of the same colour
+  rect(img, 143, 58, 3, 50, [164, 187, 203]);
+  rect(img, 6, 106, 140, 3, [164, 187, 203]);
+  const box = colorBox(img, [164, 187, 203]);
+  assert.ok(Math.abs(box.x - 6) <= 2 && Math.abs(box.y - 30) <= 2 && Math.abs(box.w - 140) <= 4 && Math.abs(box.h - 28) <= 4, JSON.stringify(box));
+  assert.equal(colorBox(image(100, 50, [10, 10, 10]), [164, 187, 203]), null);
 });
 
 console.log(`\n${passed} tests passed`);
