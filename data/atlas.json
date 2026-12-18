@@ -1,10 +1,82 @@
 {
   "format": 1,
-  "version": "1.1.0.0-20261209",
-  "built": "2026-12-18T19:07:32.886Z",
-  "source": "jaydieudigne-cmyk/maplestory-wz-dumps",
-  "changes": null,
-  "history": [],
+  "version": "1.1.0.0-20261217",
+  "built": "2026-12-18T19:10:04.952Z",
+  "source": "jaydieudigne-cmyk/maplestory-wz-dumps@8e7d239",
+  "changes": {
+    "from": "1.1.0.0-20261209",
+    "newMaps": [
+      {
+        "id": "080004900",
+        "name": "Lightless Hollow",
+        "street": "Hidden Street",
+        "mark": "ForgottenHollow"
+      }
+    ],
+    "removedMaps": [],
+    "renamedMaps": [],
+    "changedSpawns": [
+      {
+        "id": "010003093",
+        "name": "Dangerous Croko I",
+        "street": "Warning Street",
+        "mark": "KerningCity"
+      },
+      {
+        "id": "010003094",
+        "name": "Dangerous Croko II",
+        "street": "Warning Street",
+        "mark": "KerningCity"
+      },
+      {
+        "id": "010003097",
+        "name": "Monkey Swamp III",
+        "street": "Hidden Street",
+        "mark": "KerningCity"
+      },
+      {
+        "id": "010005090",
+        "name": "Drake's Meal Table",
+        "street": "Dungeon",
+        "mark": "Dungeon"
+      },
+      {
+        "id": "010006161",
+        "name": "Dilapidated Tomb",
+        "street": "Deep Passage",
+        "mark": "ForgottenHollow"
+      },
+      {
+        "id": "010007021",
+        "name": "Lorang Lorang Lorang",
+        "street": "Hidden Street",
+        "mark": "Rith"
+      },
+      {
+        "id": "080004400",
+        "name": "The Dimlit Path",
+        "street": "Hidden Street",
+        "mark": "ForgottenHollow"
+      },
+      {
+        "id": "080004800",
+        "name": "The Hidden Hollow",
+        "street": "Hidden Street",
+        "mark": "ForgottenHollow"
+      }
+    ],
+    "newMobs": []
+  },
+  "history": [
+    {
+      "version": "1.1.0.0-20261217",
+      "built": "2026-12-18T19:10:04.952Z",
+      "newMaps": 1,
+      "removedMaps": 0,
+      "changedSpawns": 8,
+      "newMobs": 0
+    }
+  ],
   "mobs": {
     "9990000": {"name":"Test(Basic)","level":30,"w":78,"h":86},
     "9990001": {"name":"Test(Fire)","level":30,"w":78,"h":86},
@@ -292,11 +364,11 @@
     {"id":"010003090","name":"The Swamp of Despair I","street":"Warning Street","mark":"KerningCity","mobs":{"0000007":9,"0000018":10,"0000019":3,"0000029":41}},
     {"id":"010003091","name":"The Swamp of Despair II","street":"Warning Street","mark":"KerningCity","mobs":{"0000007":6,"0000018":17,"0000019":20,"0000029":36}},
     {"id":"010003092","name":"The Swamp of Despair III","street":"Warning Street","mark":"KerningCity","mobs":{"0000007":7,"0000018":19,"0000029":28}},
-    {"id":"010003093","name":"Dangerous Croko I","street":"Warning Street","mark":"KerningCity","mobs":{"0000007":1,"0000018":6,"0000029":13,"0000046":15}},
-    {"id":"010003094","name":"Dangerous Croko II","street":"Warning Street","mark":"KerningCity","mobs":{"0000007":1,"0000018":6,"0000046":34}},
+    {"id":"010003093","name":"Dangerous Croko I","street":"Warning Street","mark":"KerningCity","mobs":{"0000007":1,"0000018":6,"0000029":8,"0000046":20}},
+    {"id":"010003094","name":"Dangerous Croko II","street":"Warning Street","mark":"KerningCity","mobs":{"0000007":1,"0000018":4,"0000046":34}},
     {"id":"010003095","name":"Monkey Swamp I","street":"Hidden Street","mark":"KerningCity","mobs":{"0000018":3,"0000035":28}},
     {"id":"010003096","name":"Monkey Swamp II","street":"Hidden Street","mark":"KerningCity","mobs":{"0000018":3,"0000035":10,"0000038":13}},
-    {"id":"010003097","name":"Monkey Swamp III","street":"Hidden Street","mark":"KerningCity","mobs":{"0000018":6,"0000038":31}},
+    {"id":"010003097","name":"Monkey Swamp III","street":"Hidden Street","mark":"KerningCity","mobs":{"0000018":3,"0000038":31}},
     {"id":"010003098","name":"The Hermit's Cabin","street":"Hidden Street","mark":"KerningCity"},
     {"id":"010003100","name":"B1 <Area 1>","street":"Line 3 Construction Site","mark":"KerningCity","mobs":{"0000090":3}},
     {"id":"010003101","name":"B1 <Area 2>","street":"Line 3 Construction Site","mark":"KerningCity","mobs":{"0000093":12}},
@@ -400,7 +472,7 @@
     {"id":"010005077","name":"The Tunnel That Lost Light II","street":"Dungeon","mark":"Dungeon","mobs":{"0000037":25,"0000045":15,"0000051":7}},
     {"id":"010005078","name":"The Grave of Mushmom","street":"Dungeon","mark":"Dungeon","mobs":{"0000021":13,"0000034":2,"0700002":1}},
     {"id":"010005080","name":"Another Entrance","street":"Dungeon","mark":"Dungeon"},
-    {"id":"010005090","name":"Drake's Meal Table","street":"Dungeon","mark":"Dungeon","mobs":{"0000002":1,"0000037":9,"0000045":22,"0000051":7}},
+    {"id":"010005090","name":"Drake's Meal Table","street":"Dungeon","mark":"Dungeon","mobs":{"0000002":1,"0000037":11,"0000045":12,"0000051":7}},
     {"id":"010005091","name":"Wild Kargo's Area","street":"Dungeon","mark":"Dungeon","mobs":{"0000037":9,"0000051":17}},
     {"id":"010005100","name":"Another Path","street":"Dungeon","mark":"Dungeon","mobs":{"0000037":23}},
     {"id":"010005101","name":"Sanctuary Entrance I","street":"Dungeon","mark":"Dungeon","mobs":{"0000037":13,"0000052":4}},
@@ -437,12 +509,12 @@
     {"id":"010006150","name":"Lingering Regret","street":"Deep Passage","mark":"ForgottenHollow","mobs":{"0000028":5,"0000058":16,"0000061":21}},
     {"id":"010006152","name":"Bygone Days","street":"Deep Passage","mark":"ForgottenHollow"},
     {"id":"010006160","name":"Precipice of Darkness","street":"Deep Passage","mark":"ForgottenHollow","mobs":{"0000021":2,"0000038":6,"0000060":13,"0000062":17}},
-    {"id":"010006161","name":"Dilapidated Tomb","street":"Deep Passage","mark":"ForgottenHollow","mobs":{"0000026":4,"0000062":13,"0000063":7}},
+    {"id":"010006161","name":"Dilapidated Tomb","street":"Deep Passage","mark":"ForgottenHollow","mobs":{"0000026":4,"0000062":12,"0000063":6}},
     {"id":"010006162","name":"Another Sanctuary","street":"Deep Passage","mark":"ForgottenHollow","mobs":{"0000033":3,"0000056":2,"0000062":15,"0000063":7}},
     {"id":"010007000","name":"Florina Beach","street":"Florina Road","mark":"Rith"},
     {"id":"010007010","name":"A Look-Out Shed Around the Beach","street":"Florina Road","mark":"Rith","mobs":{"0000035":27,"0000036":36}},
     {"id":"010007020","name":"Lorang Lorang","street":"Florina Road","mark":"Rith","mobs":{"0000035":5,"0000036":35}},
-    {"id":"010007021","name":"Lorang Lorang Lorang","street":"Hidden Street","mark":"Rith","mobs":{"0000036":21,"0000041":1}},
+    {"id":"010007021","name":"Lorang Lorang Lorang","street":"Hidden Street","mark":"Rith","mobs":{"0000036":24,"0000041":1}},
     {"id":"010007030","name":"Lorang and Clang","street":"Florina Road","mark":"Rith","mobs":{"0000036":18,"0000044":29}},
     {"id":"010007031","name":"Clang and Lorang","street":"Florina Road","mark":"Rith","mobs":{"0000036":8,"0000041":6,"0000044":17}},
     {"id":"010007040","name":"Hot Sand","street":"Florina Road","mark":"Rith","mobs":{"0000041":24,"0000044":13}},
@@ -489,11 +561,12 @@
     {"id":"080004100","name":"Deep Burrow","street":"Hidden Street","mark":"ForgottenHollow","mobs":{"0800026":64,"0800027":3}},
     {"id":"080004200","name":"Crossroads of Corruption","street":"Hidden Street","mark":"ForgottenHollow"},
     {"id":"080004300","name":"The Tricolor Halls","street":"Hidden Street","mark":"ForgottenHollow","mobs":{"0800029":2,"0800030":2,"0800031":2}},
-    {"id":"080004400","name":"The Dimlit Path","street":"Hidden Street","mark":"ForgottenHollow","mobs":{"0800032":8,"0800033":20,"0800034":5}},
+    {"id":"080004400","name":"The Dimlit Path","street":"Hidden Street","mark":"ForgottenHollow","mobs":{"0800032":8,"0800033":22,"0800034":5}},
     {"id":"080004500","name":"The Abandoned House","street":"Hidden Street","mark":"ForgottenHollow","mobs":{"0800035":1}},
     {"id":"080004600","name":"Zelya’s Home","street":"Hidden Street","mark":"ForgottenHollow"},
     {"id":"080004700","name":"Road’s End","street":"Hidden Street","mark":"ForgottenHollow"},
-    {"id":"080004800","name":"The Hidden Hollow","street":"Hidden Street","mark":"ForgottenHollow","mobs":{"0000055":5,"0000057":3,"0000059":3,"0000060":3}},
+    {"id":"080004800","name":"The Hidden Hollow","street":"Hidden Street","mark":"ForgottenHollow","mobs":{"0000054":3,"0000055":3,"0000057":5,"0000058":3,"0000059":3}},
+    {"id":"080004900","name":"Lightless Hollow","street":"Hidden Street","mark":"ForgottenHollow","mobs":{"0800032":5,"0800033":10}},
     {"id":"088000000","name":"Yellow Mushroom House","street":"Victoria Road","mark":"Henesys"},
     {"id":"088001000","name":"Backalley Semi-Basement","street":"Victoria Road","mark":"KerningCity"},
     {"id":"089000000","name":"Truth Booth","street":"Truth Booth"},
