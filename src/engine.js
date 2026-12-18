@@ -15,6 +15,7 @@ export class Engine extends EventTarget {
     this.results = new Map(); // detector id -> { value, boxes, region (pixels), ms }
     this.log = [];
     this.fps = 5;
+    this.world = null; // what is known about the current map: { ref: {w,h}, refName }
     this.running = false;
     this.run = 0;
   }
@@ -109,7 +110,7 @@ export class Engine extends EventTarget {
       const img = this.ctx.getImageData(region.x, region.y, region.w, region.h);
       if (!this.memory.has(det.id)) this.memory.set(det.id, {});
       const type = TYPES[det.type];
-      const out = type.run(det, img, this.memory.get(det.id));
+      const out = type.run(det, img, this.memory.get(det.id), Date.now(), this.world && { ...this.world, frameScale: scale });
       const value = out.value;
       this.results.set(det.id, { ...out, region, ms: performance.now() - t0 });
 

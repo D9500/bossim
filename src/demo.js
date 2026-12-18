@@ -3,6 +3,7 @@
 
 export const COIN = { x0: 100, gap: 90, y: 200, r: 14, slots: 5 };
 export const BAR = { x: 40, y: 40, w: 300, h: 18 };
+export const MAP = { street: "Victoria Road", name: "Henesys Hunting Ground I" };
 const COINS_SEQUENCE = [0, 1, 3, 2, 5, 4];
 
 export function startDemo() {
@@ -39,7 +40,7 @@ export function startDemo() {
       ctx.fillRect(x - 2, COIN.y - 6, 4, 12);
     }
 
-    // Monsters: four small ones walk all the time; a giant visits for 8 of every 24 seconds.
+    // Monsters: four small ones walk all the time; a giant (110 a side) visits for 8 of every 24 seconds.
     ctx.fillStyle = "#b06cff";
     for (let i = 0; i < 4; i++) {
       const x = 80 + i * 210 + Math.round(70 * Math.sin(t * (0.9 + i * 0.3) + i));
@@ -51,8 +52,16 @@ export function startDemo() {
     state.big = big;
     if (big) {
       ctx.fillStyle = "#ff5a3c";
-      ctx.fillRect(Math.round(860 - (phase - 12) * 90), 400, 70, 70);
+      ctx.fillRect(Math.round(860 - (phase - 12) * 90), 270, 110, 110);
     }
+
+    // The minimap title, as the game shows it top left: street, then map name.
+    ctx.fillStyle = "#101828";
+    ctx.fillRect(8, 70, 250, 54);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 15px Arial, sans-serif";
+    ctx.fillText(MAP.street, 16, 92);
+    ctx.fillText(MAP.name, 16, 114);
 
     ctx.fillStyle = "#5fa8ff"; // moves all the time: must not be counted as a coin
     ctx.fillRect(600 + Math.round(120 * Math.sin(t)), 300, 40, 40);

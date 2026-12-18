@@ -27,3 +27,24 @@
 ## בדיקות
 
     node test/logic.test.mjs
+
+## Map awareness (size outliers by percent)
+
+- Every 4 seconds the page reads the map name from the top-left of the shared
+  screen (the minimap title) with Tesseract.js, loaded from jsDelivr on first use.
+  The picture never leaves the computer.
+- The name is matched against the map list of [maplestory.io](https://maplestory.io)
+  (open community API, version GMS 83). The monsters of that map and the size of
+  each one's sprite are then loaded and kept in the browser.
+- The size-outlier detector counts a moving thing that is bigger than the
+  largest regular (non-boss) monster of the map by N% or more, in both width
+  and height. N is 20 by default; it is a slider on the detector card.
+- If what is usually seen on screen is bigger than the map data (the player's
+  own character, for example), the bigger of the two is the bar.
+- The map can also be typed by hand; automatic reading then stays off until
+  it is switched back on.
+
+Not yet checked against the real game: reading the real minimap font, and how
+often skill effects or the player's character cross the bar.
+MeowDB (NiaDB) is not used: its reuse policy asks for permission before any
+automated use of its data.

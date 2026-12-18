@@ -4,7 +4,6 @@
 import { changeRatio, colorRatio, dilate, findBlobs, findMatches, shrink, toGray } from "./vision.js";
 
 const LEARN = 15; // moving things to see before "usual size" is known
-const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 
 export const TYPES = {
   template: {
@@ -45,20 +44,29 @@ export const TYPES = {
   },
 };
 
+/** The value below which `share` of the numbers fall. */
+const quantile = (list, share) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))];
+
 /**
- * Outlier: counts moving things that are much bigger than the usual ones.
- * It learns the still background, treats what differs from it as "things",
- * learns their usual size, and reports the ones at least `ratio` times bigger.
+ * Outlier: counts moving things that are bigger than the regular ones by
+ * `percent` or more, in both width and height (two regular ones side by side
+ * are wide, not tall, so they do not count).
+ * It learns the still background and treats what differs from it as "things".
+ * "Regular" is the bigger of two references:
+ *  - the largest regular monster of the current map, when the map is known
+ *    (`world.ref`, in game pixels; see mapinfo.js), and
+ *  - the size that 90% of the things seen here stay under (this covers the
+ *    player's own character, which no monster list knows about).
  */
 TYPES.outlier = {
   label: "חריג גודל",
-  about: "סופר כל דבר זז שגדול בהרבה מהרגיל באזור (למשל מפלצת ענקית)",
+  about: "סופר כל דבר זז שגדול מהמפלצות הרגילות במפה באחוז שנקבע",
   unit: "",
   counts: true,
   countLabel: "חריגים שנספרו",
   stableFrames: 3,
-  defaults: { ratio: 3, hold: 8, sound: true },
-  run(det, img, memory, now = Date.now()) {
+  defaults: { percent: 20, scale: 1, hold: 8, sound: true },
+  run(det, img, memory, now = Date.now(), world = null) {
     const full = toGray(img);
     const f = Math.max(1, Math.ceil(Math.max(full.w, full.h) / 320)); // work on a small copy: faster, less noise
     const g = shrink(full, f);
@@ -73,8 +81,19 @@ TYPES.outlier = {
     let moving = 0;
     for (let i = 0; i < n; i++) if (Math.abs(g.data[i] - bg[i]) > 28) { mask[i] = 1; moving++; }
     const blobs = moving > n * 0.4 ? [] : findBlobs(dilate(mask, g.w, g.h), g.w, g.h, Math.max(6, n * 0.0004));
-    const usual = memory.sizes.length >= LEARN ? median(memory.sizes) : null;
-    const big = usual ? blobs.filter((b) => b.area >= det.ratio * usual) : [];
+    // Real size in frame pixels: the join step grew every side by one small pixel.
+    for (const b of blobs) Object.assign(b, { rw: Math.max(1, b.w - 2) * f, rh: Math.max(1, b.h - 2) * f });
+
+    const learned = memory.sizes.length >= LEARN
+      ? { w: quantile(memory.sizes.map((s) => s[0]), 0.9), h: quantile(memory.sizes.map((s) => s[1]), 0.9) }
+      : null;
+    const k = (det.scale ?? 1) * (world?.frameScale ?? 1);
+    const known = world?.ref ? { w: world.ref.w * k, h: world.ref.h * k } : null;
+    const ref = known || learned
+      ? { w: Math.max(known?.w ?? 0, learned?.w ?? 0), h: Math.max(known?.h ?? 0, learned?.h ?? 0) }
+      : null;
+    const grow = 1 + det.percent / 100;
+    const big = ref ? blobs.filter((b) => b.rw >= ref.w * grow && b.rh >= ref.h * grow) : [];
     // Much of the picture changed, or several "giants" appeared in the same
     // instant: the camera moved or the map changed. Start over quickly.
     if (moving > n * 0.4 || big.length >= 3) {
@@ -84,18 +103,23 @@ TYPES.outlier = {
     // The background follows slow changes; things in front of it barely affect it.
     for (let i = 0; i < n; i++) bg[i] += (g.data[i] - bg[i]) * (mask[i] ? 0.003 : 0.05);
 
-    for (const b of blobs) if (!big.includes(b)) memory.sizes.push(b.area);
+    for (const b of blobs) if (!big.includes(b)) memory.sizes.push([b.rw, b.rh]);
     if (memory.sizes.length > 400) memory.sizes.splice(0, memory.sizes.length - 400);
     if (big.length) {
       memory.held = Math.max(big.length, held());
       memory.lastSeen = now;
     }
     const scale = (b) => ({ x: b.x * f, y: b.y * f, w: b.w * f, h: b.h * f });
+    const px = (r) => `${Math.round(r.w)}×${Math.round(r.h)}`;
+    const source = !ref ? "" : known && (!learned || (known.w >= learned.w && known.h >= learned.h)) ? `לפי המפלצות של המפה (${world.refName})`
+      : known ? "לפי המפה ולפי מה שנראה על המסך" : "לפי מה שנראה על המסך";
     return {
       value: held(), // stays for `hold` seconds, so one that stops moving is not counted twice
       boxes: big.map(scale),
       marks: blobs.filter((b) => !big.includes(b)).map(scale),
-      info: usual ? `גודל רגיל: כ-${Math.round(Math.sqrt(usual) * f)} פיקסלים לצד` : `לומד מה הגודל הרגיל (${memory.sizes.length}/${LEARN})`,
+      ref,
+      info: ref ? `גודל רגיל: ${px(ref)} פיקסלים, ${source}. חריג מ-${px({ w: ref.w * grow, h: ref.h * grow })}`
+        : `לומד מה הגודל הרגיל (${memory.sizes.length}/${LEARN})`,
     };
   },
   key: (det, value) => value,

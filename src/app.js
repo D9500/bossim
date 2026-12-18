@@ -3,6 +3,8 @@ import { Engine } from "./engine.js";
 import { TYPES, newDetector } from "./detectors.js";
 import { toGray } from "./vision.js";
 import { startDemo } from "./demo.js";
+import { CREDIT, MapData } from "./mapinfo.js";
+import { MapWatcher } from "./mapwatch.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -75,8 +77,9 @@ function load() {
     for (const d of JSON.parse(localStorage.getItem(STORE) ?? "[]")) {
       if (!TYPES[d.type]) continue;
       if (d.template) d.template.data = unpack(d.template.data);
-      engine.addDetector(d);
-      addCard(d);
+      const det = { ...structuredClone(TYPES[d.type].defaults), ...d }; // settings added since it was saved
+      engine.addDetector(det);
+      addCard(det);
     }
   } catch { /* nothing saved, or not readable */ }
 }
@@ -226,7 +229,8 @@ function addCard(det) {
     }
     card.append(slider(det, "threshold", "דיוק התאמה", 0.7, 0.99, 0.01, (v) => `${Math.round(v * 100)}%`));
   } else if (det.type === "outlier") {
-    card.append(slider(det, "ratio", "גדול מהרגיל פי", 1.5, 8, 0.5));
+    card.append(slider(det, "percent", "גדול מהרגיל לפחות ב-", 5, 200, 5, (v) => `${v}%`));
+    card.append(slider(det, "scale", "הגדלת המשחק על המסך", 0.5, 3, 0.05, (v) => `×${v}`));
     card.append(slider(det, "hold", "לא לספור שוב במשך", 2, 60, 1, (v) => `${v} שנ׳`));
   } else {
     if (det.type === "color") {
@@ -303,6 +307,59 @@ engine.addEventListener("frame", (e) => {
   if (!document.hidden) draw();
 });
 
+// ---------- The current map and its monsters ----------
+
+const kept = {
+  get(key) { try { return JSON.parse(localStorage.getItem(`screen-vision.${key}`)); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(`screen-vision.${key}`, JSON.stringify(value)); } catch { /* full or unavailable */ } },
+};
+const mapData = new MapData({
+  fetchJson: async (url) => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${res.status} מהשרת של נתוני המפות`);
+    return res.json();
+  },
+  imageSize: (url) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onerror = () => resolve(null);
+    img.src = url;
+  }),
+  store: kept,
+});
+const watcher = new MapWatcher(engine, mapData);
+
+function mapStatus(text, warn = false) {
+  $("mapStatus").textContent = text;
+  $("mapStatus").classList.toggle("warn", warn);
+}
+watcher.addEventListener("status", (e) => mapStatus(e.detail.text, e.detail.warn));
+watcher.addEventListener("map", (e) => {
+  const info = e.detail;
+  engine.world = info.ref ? { ref: { w: info.ref.w, h: info.ref.h }, refName: info.ref.name, mapId: info.id } : null;
+  // A new map: what was learned about sizes and background belongs to the old one.
+  for (const det of engine.detectors) if (det.type === "outlier") engine.memory.delete(det.id);
+  const where = [info.street, info.name].filter(Boolean).join(" · ");
+  mapStatus(info.mobs.length
+    ? `${where}${info.same > 1 ? ` (יש ${info.same} מפות בשם הזה)` : ""}. ${info.ref ? `הגדולה מבין הרגילות: ${info.ref.w}×${info.ref.h} פיקסלים.` : "לא נמצאו גדלים למפלצות."}`
+    : `${where}: אין מפלצות במפה הזאת לפי הנתונים, לכן הגודל הרגיל נלמד מהמסך.`);
+  $("mobs").replaceChildren(...info.mobs.map((m) => el("li", {},
+    el("b", { textContent: m.name }),
+    ` ${m.w ? `${m.w}×${m.h}` : "גודל לא ידוע"}${m.level ? ` · רמה ${m.level}` : ""} · ${m.count} במפה${m.boss ? " · בוס, לא נחשב רגיל" : ""}`)));
+});
+$("mapAuto").onchange = (e) => {
+  watcher.auto = e.target.checked;
+  if (watcher.auto) { watcher.clear(); mapStatus("מחפש את שם המפה על המסך…"); }
+};
+$("mapPick").onsubmit = (e) => {
+  e.preventDefault();
+  const text = $("mapName").value.trim();
+  if (!text) return;
+  watcher.auto = $("mapAuto").checked = false; // a hand-picked map stays until auto is switched back on
+  watcher.pick(text);
+};
+$("credit").append("נתוני מפות ומפלצות: ", el("a", { href: CREDIT.url, textContent: CREDIT.name, target: "_blank", rel: "noopener" }), " (גרסה 83).");
+
 // ---------- Log ----------
 
 engine.addEventListener("change", (e) => {
@@ -373,4 +430,4 @@ $("export").onclick = () => {
 
 load();
 hint(IDLE);
-window.screenVision = { engine, addReady, cutTemplate, playSong, setSong, song, get demo() { return demo; } }; // for the console and tests
+window.screenVision = { engine, watcher, mapData, addReady, cutTemplate, playSong, setSong, song, get demo() { return demo; } }; // for the console and tests

@@ -28,6 +28,17 @@
       <p id="stats" class="stats"></p>
     </section>
     <aside>
+      <div class="map">
+        <h2>המפה הנוכחית</h2>
+        <p id="mapStatus" class="kind" role="status">שם המפה ייקרא מהמסך אחרי שתשתף אותו.</p>
+        <label class="check"><input id="mapAuto" type="checkbox" checked>לזהות את המפה אוטומטית מהמסך</label>
+        <form id="mapPick" class="add">
+          <input id="mapName" type="text" placeholder="או הקלד שם מפה באנגלית" aria-label="שם מפה לבחירה ידנית" dir="ltr">
+          <button>בחר</button>
+        </form>
+        <ul id="mobs"></ul>
+        <p id="credit" class="kind"></p>
+      </div>
       <h2>גלאים</h2>
       <div id="add" class="add"></div>
       <div id="detectors"></div>
