@@ -51,7 +51,9 @@
   are loaded from maplestory.io when the map is known, and looked for in the
   whole shared picture on every check: `findSprite` in `src/vision.js`,
   `seekBosses` in `src/detectors.js`, the loading in `src/looks.js`. A boss
-  counts from its second sighting in a row, and once per appearance.
+  counts from its second sighting in a row, and once per appearance. A frame
+  that does not arrive is asked for once more; pictures that are still
+  incomplete stay in use and are asked for again later (release 11.2).
 - Regular monsters are recognised by their pictures in the same way, inside
   the marked area, and get a green frame. They never alert. Finding them is
   also how the page knows that the pictures fit this screen: when monster-sized
@@ -86,11 +88,14 @@
 - The map can also be typed by hand; automatic reading then stays off until
   it is switched back on.
 
-Not yet checked against the real game: how well the pictures match a real
-capture of the game, and how long a check takes on a full-size game window. It
-was checked with the game's real pictures drawn into a page and read back as a
-video stream (the demo screen: three visits of the boss, three alerts, none
-without a boss), and through simulated video colours.
+Not yet checked against the real game: how well the pictures match the game
+as the game itself draws it. It was checked with the game's real pictures
+drawn into a page: on the demo screen, and through Chrome's own screen sharing
+of a second tab at one pixel to one (frames arrive as I420 video, 1536×864).
+There the boss's picture was found at 83% to 93%, a regular monster's at 92%,
+three visits of the boss gave three alerts and none without a boss, and a
+check took about 30 ms. Enlarged by a fifth, the boss was still found (72% to
+79%), most regular monsters were not.
 MeowDB (NiaDB) is not used: its reuse policy asks for permission before any
 automated use of its data.
 

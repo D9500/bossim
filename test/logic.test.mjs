@@ -377,17 +377,33 @@ await test("a monster's frames are chosen from what the picture service has, and
   assert.deepEqual(framePlan(null), []);
 
   const asked = [];
+  const times = (end) => asked.filter((url) => url.endsWith(end)).length;
   const looks = new Looks({
     fetchJson: async (url) => { asked.push(url); if (url.endsWith("/404")) throw new Error("404"); return { framebooks: { stand: 2, move: 1 } }; },
-    image: async (url) => { asked.push(url); if (url.endsWith("/move/0")) throw new Error("no picture"); return url.endsWith("/stand/0") ? BOSS : SMALL; },
+    image: async (url) => {
+      asked.push(url);
+      if (url.endsWith("/6300005/render/move/0") && times("/6300005/render/move/0") === 1) throw new Error("no picture"); // the service hiccups once
+      if (url.endsWith("/2230101/render/move/0")) throw new Error("no picture"); // this one never arrives
+      return url.endsWith("/stand/0") ? BOSS : url.endsWith("/move/0") ? OTHER : SMALL;
+    },
     read: (img) => img,
   });
   const look = await looks.load(6300005);
   assert.equal(look.state, "ready");
-  assert.deepEqual(look.sprites.map((s) => [s.pose, s.flip, s.w]), [["stand0", false, 120], ["stand0", true, 120], ["stand1", false, 60], ["stand1", true, 60]], "a frame that did not load is left out");
+  assert.deepEqual(look.sprites.map((s) => [s.pose, s.flip, s.w]),
+    [["stand0", false, 120], ["stand0", true, 120], ["stand1", false, 60], ["stand1", true, 60], ["move0", false, 60], ["move0", true, 60]], "a frame that did not arrive is asked for once more");
+  assert.equal(look.missing, undefined);
+  assert.equal(times("/6300005/render/move/0"), 2);
   const before = asked.length;
   assert.equal(await looks.load(6300005), look, "the second time from memory");
   assert.equal(asked.length, before);
+  const thin = await looks.load(2230101);
+  assert.equal(thin.state, "ready");
+  assert.equal(thin.missing, 1, "a frame that never arrives is left out, and the answer says so");
+  assert.deepEqual(thin.sprites.map((s) => s.pose), ["stand0", "stand0", "stand1", "stand1"]);
+  assert.equal(times("/2230101/render/move/0"), 2, "tried twice, not more");
+  await looks.load(2230101);
+  assert.equal(times("/2230101/render/move/0"), 4, "an answer with frames missing is not kept: the next call asks again");
   assert.deepEqual(await looks.load(404), { state: "failed", sprites: [] });
   const again = asked.length;
   await looks.load(404);

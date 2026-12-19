@@ -796,21 +796,28 @@ function loadLooks() {
   if (world.looksOff) return void (world.looks = {});
   if (own) return void (world.looks = Object.fromEntries([...world.bosses, ...world.mobs].map((m) => [m.id, own[m.id] ?? { state: "none", sprites: [] }])));
   const artOf = new Map(mapInfo.mobs.map((m) => [m.id, m.art]));
-  let failed = false;
+  let failed = false, thin = false;
   const jobs = [...world.bosses.map((m) => [m, 16]), ...world.mobs.map((m) => [m, 8])].map(([mob, most]) => {
-    if (world.looks[mob.id]?.state === "ready") return null;
+    const have = world.looks[mob.id];
+    if (have?.state === "ready" && !have.missing) return null;
     const art = artOf.get(mob.id);
-    world.looks[mob.id] = { state: Number.isInteger(art) ? "loading" : "none", sprites: [] };
+    // Pictures that are there but not complete stay in use while the rest is asked for again.
+    if (have?.state !== "ready") world.looks[mob.id] = { state: Number.isInteger(art) ? "loading" : "none", sprites: [] };
     if (!Number.isInteger(art)) return null;
     return looks.load(art, { scale: lookScale, most }).then((look) => {
       if (engine.world !== world || world.lookScale !== lookScale) return; // another map, or another size, by now
-      world.looks[mob.id] = look;
       failed ||= look.state === "failed";
+      thin ||= look.missing > 0;
+      if (look.state === "failed" && world.looks[mob.id]?.state === "ready") return; // better the incomplete pictures than none
+      world.looks[mob.id] = look;
     });
   }).filter(Boolean);
   Promise.all(jobs).then(() => {
     if (engine.world !== world) return;
-    if (failed) lookRetry = setTimeout(loadLooks, 30000); // the picture service did not answer: ask again in a while
+    // The picture service did not answer: ask again in half a minute. It answered, but not with every
+    // frame: ask again too, less and less often (the service is someone else's), up to every ten minutes.
+    world.lookTries = thin && !failed ? (world.lookTries ?? 0) + 1 : 0;
+    if (failed || thin) lookRetry = setTimeout(loadLooks, failed ? 30000 : Math.min(600000, 30000 * 2 ** (world.lookTries - 1)));
     refresh();
   });
 }
