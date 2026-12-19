@@ -1,7 +1,7 @@
 // Run: node test/logic.test.mjs
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
-import { changeRatio, colorBox, hasNameTag, colorRatio, dilate, findBlobs, findMatches, findSprite, flipImage, makeSprite, shrink, toGray } from "../src/vision.js";
+import { changeRatio, colorBox, hasNameTag, colorRatio, dilate, findBlobs, findMatches, findSprite, flipImage, makeSprite, resizeImage, shrink, toGray } from "../src/vision.js";
 import { TYPES, Tracker, gameScale, newDetector } from "../src/detectors.js";
 import { youtubeId } from "../src/song.js";
 import { ShotPlan, shotName } from "../src/shots.js";
@@ -324,6 +324,9 @@ function cave(w, h) {
 const BOSS = monster(4, [120, 110, 100], [235, 235, 230]); // 120x100
 const SMALL = monster(2, [120, 110, 100], [235, 235, 230]); // the same look at half the size, as a boss and its small kin often are
 const OTHER = monster(2, [200, 90, 40], [250, 230, 200]); // another regular monster
+const BIG_KIN = monster(2, [120, 110, 100], [235, 235, 230]); // like the boss, but with a dark belt and no patch, so the two can be told apart at one size
+rect(BIG_KIN, 14, 40, 32, 5, [60, 30, 30]);
+rect(BIG_KIN, 38, 6, 10, 14, [120, 110, 100]);
 
 await test("a monster's picture is found where it stands, turned round or partly hidden, and nothing else is taken for it", () => {
   const sprite = makeSprite(BOSS);
@@ -336,7 +339,7 @@ await test("a monster's picture is found where it stands, turned round or partly
   paste(scene, BOSS, 301, 143);
   const [hit, ...more] = findSprite(scene, sprite);
   assert.deepEqual([hit.x, hit.y, hit.w, hit.h, more.length], [301, 143, 120, 100, 0], "at the exact place, once");
-  assert.ok(hit.share > 0.99 && hit.low > 0.99);
+  assert.ok(hit.share > 0.99 && hit.score > 0.99 && hit.off < 1);
   assert.deepEqual(findSprite(cave(640, 360), sprite), [], "an empty cave has no boss in it");
   assert.deepEqual(findSprite(scene, sprite, { area: { x0: 0, y0: 0, x1: 200, y1: 360 } }), [], "only where it is asked to look");
   assert.equal(findSprite(scene, sprite, { area: { x0: 290, y0: 130, x1: 310, y1: 150 } }).length, 1);
@@ -348,14 +351,14 @@ await test("a monster's picture is found where it stands, turned round or partly
   const turned = cave(640, 360);
   paste(turned, flipImage(BOSS), 200, 100);
   const shares = both.map((s) => findSprite(turned, s)[0]?.share ?? 0);
-  assert.ok(shares[1] > 0.99 && shares[1] > shares[0], `turned round, the mirrored picture is the one that fits: ${shares}`);
+  assert.ok(shares[1] > 0.97 && shares[1] > shares[0] + 0.05, `turned round, the mirrored picture is the one that fits: ${shares}`);
 
   // Something in front of it (a damage number, another character) hides a part: still found, with less of it.
   const hidden = cave(640, 360);
   paste(hidden, BOSS, 301, 143);
   rect(hidden, 351, 143, 26, 100, [255, 140, 30]);
   const part = findSprite(hidden, sprite)[0];
-  assert.deepEqual([part?.x, part?.y], [301, 143]);
+  assert.ok(Math.abs(part?.x - 301) <= 1 && Math.abs(part?.y - 143) <= 1, `at its place, give or take a pixel: ${part?.x}, ${part?.y}`);
   assert.ok(part.share > 0.65 && part.share < 0.9, `about a quarter is hidden: ${part.share}`);
   rect(hidden, 321, 143, 80, 100, [255, 140, 30]);
   assert.deepEqual(findSprite(hidden, sprite), [], "with most of it hidden it is not claimed");
@@ -499,6 +502,60 @@ await test("only a boss found by its own picture alerts; regular monsters are re
   out = other.run(170, (f, i) => paste(f, SMALL, 40 + i * 3, 280));
   assert.equal(out.fits, false, "monster-sized things, and none of them is a monster by its picture");
   assert.match(out.info, /המשחק כנראה מוצג בגודל אחר/);
+});
+
+await test("a boss is found on a dark or tinted screen, half outside it, and behind the bar at the bottom", () => {
+  const sprite = makeSprite(BOSS);
+  const shown = (change) => {
+    const frame = cave(640, 360);
+    paste(frame, BOSS, 301, 143);
+    for (let i = 0; i < frame.data.length; i++) if (i % 4 < 3) frame.data[i] = change(frame.data[i], i % 4);
+    return frame;
+  };
+  for (const [name, change] of [["darker", (v) => v * 0.65], ["washed out", (v) => v * 0.75 + 45], ["night light", (v, c) => v * [1, 0.86, 0.68][c]]]) {
+    const hit = findSprite(shown(change), sprite, { need: 0.55 })[0];
+    assert.ok(Math.abs(hit?.x - 301) <= 1 && Math.abs(hit?.y - 143) <= 1, `${name}: ${JSON.stringify(hit)}`);
+  }
+  const wall = cave(640, 360);
+  rect(wall, 250, 120, 160, 130, [150, 150, 148]);
+  assert.deepEqual(findSprite(wall, sprite, { need: 0.45 }), [], "allowing for other colours does not make a wall a boss");
+
+  for (const x of [-50, 640 - 70]) {
+    const frame = cave(640, 360);
+    paste(frame, BOSS, x, 143);
+    assert.ok(Math.abs(findSprite(frame, sprite)[0]?.x - x) <= 1, `part of it is outside the screen, at ${x}`);
+  }
+  const behind = cave(640, 360);
+  paste(behind, BOSS, 301, 220);
+  rect(behind, 0, 297, 640, 63, [60, 64, 70]);
+  assert.ok(Math.abs(findSprite(behind, sprite, { top: true })[0]?.y - 220) <= 1, "its feet are behind the bar");
+});
+
+await test("the size the game is drawn at is found out, and a regular monster drawn as big as a boss is no boss", () => {
+  const look = (image, size) => ({ state: "ready", sprites: spritesOf([{ pose: "stand0", image: resizeImage(image, size) }]), images: [{ pose: "stand0", image }] });
+  const prepared = (size) => ({ lookScale: size, looks: { s: look(BIG_KIN, size), b: look(BOSS, size) } });
+  const known = { ref: { w: 60, h: 50 }, refName: "Small", mapId: "m", mobs: [{ id: "s", name: "Small", w: 60, h: 50 }], bosses: [{ id: "b", name: "Boss", w: 120, h: 100 }], muted: [] };
+  const run = (size, draw, frames) => {
+    const back = cave(640, 360), memory = {}, tracker = new Tracker(TYPES.outlier.stableFrames, TYPES.outlier.from), det = newDetector("outlier");
+    let counted = 0, world = { ...known, ...prepared(1) };
+    for (let i = 0; i < frames; i++) {
+      const frame = { width: 640, height: 360, data: new Uint8ClampedArray(back.data) };
+      draw(frame, i, size);
+      const out = TYPES.outlier.run(det, frame, memory, 1000 + i * 200, world);
+      if (out.wantScale) world = { ...known, ...prepared(out.wantScale) }; // as the page does
+      counted += tracker.push(TYPES.outlier.key(det, out.value))?.added ?? 0;
+    }
+    return { counted, size: world.lookScale, settled: memory.pic.settled };
+  };
+  const kin = [1, 2].map((size) => resizeImage(BIG_KIN, size));
+  const walk = (frame, i, size) => { if (i > 1) { paste(frame, kin[size - 1], 60 + i * 3, 340 - 50 * size); paste(frame, flipImage(kin[size - 1]), 520 - i * 3, 200 - 50 * size); } };
+  const usual = run(1, walk, 60);
+  assert.deepEqual([usual.counted, usual.size, usual.settled], [0, 1, true], "at its own size there is nothing to change");
+  const big = run(2, walk, 110);
+  assert.equal(big.counted, 0, "the small one, twice as big, is as big as the boss and much like it, but it is not the boss");
+  assert.ok(Math.abs(big.size - 2) < 0.06, `the pictures are asked for at that size: ${big.size}`);
+  const visit = run(1, (frame) => paste(frame, BOSS, 300, 200), 12);
+  assert.equal(visit.counted, 1, "a boss that is there from the start is told from its kin at once");
 });
 
 await test("text read from the screen finds the right map", () => {

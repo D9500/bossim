@@ -248,6 +248,8 @@ export const SCRIPT = {
     "by the map and by what is seen on screen",
   "לפי מה שנראה על המסך":
     "by what is seen on screen",
+  "בודק באיזה גודל המשחק מוצג על המסך":
+    "Checking how big the game is drawn on the screen",
   "המשחק מוגדל פי {0} על המסך. ":
     "The game is drawn {0}× bigger on screen. ",
   ". הבוס {0} נספר מגודל {1}":

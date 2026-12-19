@@ -54,6 +54,17 @@
   counts from its second sighting in a row, and once per appearance. A frame
   that does not arrive is asked for once more; pictures that are still
   incomplete stay in use and are asked for again later (release 11.2).
+- How a picture is looked for (release 11.3): first by which of two points is
+  the brighter one, for a few dozen pairs of points, which stays the same on a
+  darker, brighter or tinted screen; then point by point, after working out how
+  the screen's colours differ from the picture's. Up to half of the boss may be
+  outside the side of the screen, and its lower part behind the bar at the
+  bottom. With changed colours a higher score is asked for.
+- How big the game is drawn (release 11.3) is measured on the monsters
+  themselves, from about 0.4 to 3 times the original size, and the pictures
+  are prepared again at that size. Until it is settled, what looks like a boss
+  is also compared with the map's regular monsters drawn as big: on a screen
+  where everything is twice as big, a Zombie Mushroom passes for its boss.
 - Regular monsters are recognised by their pictures in the same way, inside
   the marked area, and get a green frame. They never alert. Finding them is
   also how the page knows that the pictures fit this screen: when monster-sized
@@ -92,10 +103,14 @@ Not yet checked against the real game: how well the pictures match the game
 as the game itself draws it. It was checked with the game's real pictures
 drawn into a page: on the demo screen, and through Chrome's own screen sharing
 of a second tab at one pixel to one (frames arrive as I420 video, 1536×864).
-There the boss's picture was found at 83% to 93%, a regular monster's at 92%,
-three visits of the boss gave three alerts and none without a boss, and a
-check took about 30 ms. Enlarged by a fifth, the boss was still found (72% to
-79%), most regular monsters were not.
+There (release 11.3) four visits of the boss gave four alerts, about 0.7 s
+after it came in, and none without a boss; its picture was found at 81% to
+98%, and a check took about 38 ms. With everything enlarged 1.6 times, three
+visits gave three alerts (about 50 ms). In a drawn scene of the cave the boss
+was also found on every visit when half of it was outside the screen, when its
+lower 40% was behind the bar, on a darker, brighter or tinted screen, and with
+the game drawn from 0.5 to 2.4 times its size. What still fails: players who
+stand on the boss and hide most of it.
 MeowDB (NiaDB) is not used: its reuse policy asks for permission before any
 automated use of its data.
 

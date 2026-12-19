@@ -110,7 +110,7 @@ export class Engine extends EventTarget {
     for (const det of this.detectors) {
       const t0 = performance.now();
       const region = this.pixels(det.region);
-      const img = this.ctx.getImageData(region.x, region.y, region.w, region.h);
+      const img = region.w === W && region.h === H ? frame() : this.ctx.getImageData(region.x, region.y, region.w, region.h); // all of it: not read twice
       if (!this.memory.has(det.id)) this.memory.set(det.id, {});
       const type = TYPES[det.type];
       const out = type.run(det, img, this.memory.get(det.id), Date.now(), this.world && { ...this.world, frameScale: scale, frame, at: { x: region.x, y: region.y } });

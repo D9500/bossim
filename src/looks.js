@@ -42,7 +42,7 @@ export function spritesOf(frames) {
       if (had.has(key)) continue;
       had.add(key);
       const sprite = makeSprite(img);
-      if (sprite) out.push({ ...sprite, pose, flip });
+      if (sprite) out.push(Object.assign(sprite, { pose, flip }));
     }
   }
   return out;
@@ -78,7 +78,9 @@ const getJson = async (url) => {
 
 /**
  * The pictures of monsters, by the number of their art. Each answer is
- * { state, sprites }: "ready" with the pictures, "none" when the monster has
+ * { state, sprites, images }: "ready" with the pictures (`images`: the
+ * frames at their own size, { pose, image }, to find out how big the game is
+ * drawn), "none" when the monster has
  * no picture to go by, "failed" when the service did not answer (asked again
  * the next time). A frame that does not arrive is asked for once more; when
  * some are still missing, the answer says how many (`missing`) and it is not
@@ -108,7 +110,7 @@ export class Looks {
   async build(art, scale, most) {
     const meta = await this.fetchJson(`${BASE}/${art}`);
     const plan = framePlan(meta?.framebooks, most);
-    const get = ([pose, n]) => this.image(`${BASE}/${art}/render/${pose}/${n}`).then((img) => ({ pose: pose + n, image: this.read(img, scale) }), () => null);
+    const get = ([pose, n]) => this.image(`${BASE}/${art}/render/${pose}/${n}`).then((img) => ({ pose: pose + n, image: this.read(img, scale), own: () => this.read(img, 1) }), () => null);
     const frames = [];
     for (let i = 0; i < plan.length; i += 4) frames.push(...await Promise.all(plan.slice(i, i + 4).map(get))); // a few at a time: the service is someone else's
     for (let i = 0; i < plan.length; i++) frames[i] ??= await get(plan[i]); // what did not arrive is asked for once more, one at a time
@@ -116,6 +118,6 @@ export class Looks {
     if (plan.length && !got.length) throw new Error("no pictures");
     const sprites = spritesOf(got);
     const missing = plan.length - got.length;
-    return { state: sprites.length ? "ready" : "none", sprites, ...(missing ? { missing } : {}) };
+    return { state: sprites.length ? "ready" : "none", sprites, images: got.map(({ pose, own }) => ({ pose, image: own() })), ...(missing ? { missing } : {}) };
   }
 }

@@ -776,6 +776,7 @@ watcher.addEventListener("status", (e) => {
 // The monsters' pictures, as the boss watch searches for them (see looks.js).
 const looks = new Looks();
 let lookScale = 1; // the size the pictures are prepared at: how big the game is in the frames that are read
+let foundSize = null; // { scale, base }: the size the boss watch found the game to have, as long as what it was found with (`base`) stays
 let lookRetry = null;
 let lookTimer = null;
 
@@ -822,9 +823,16 @@ function loadLooks() {
   });
 }
 
-/** Keeps the pictures at the size the game has in the frames: a wide picture is read scaled down, and the user may correct by hand. */
+/**
+ * Keeps the pictures at the size the game has in the frames: a wide picture is
+ * read scaled down, the user may correct by hand, and when the pictures do not
+ * fit, the boss watch finds out the size itself (see seekSize).
+ */
 function fitLooks() {
-  const wanted = () => Math.round((firstWatch()?.scale ?? 1) * (engine.frameScale ?? 1) * 100) / 100;
+  const base = Math.round((firstWatch()?.scale ?? 1) * (engine.frameScale ?? 1) * 100) / 100;
+  for (const result of engine.results.values()) if (result.wantScale) foundSize = { scale: result.wantScale, base };
+  if (foundSize && foundSize.base !== base) foundSize = null;
+  const wanted = () => foundSize?.scale ?? Math.round((firstWatch()?.scale ?? 1) * (engine.frameScale ?? 1) * 100) / 100;
   if (lookTimer || wanted() === lookScale) return;
   lookTimer = setTimeout(() => { // not for every step of a slider that is being dragged
     lookTimer = null;
