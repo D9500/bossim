@@ -1,11 +1,23 @@
 // Run: node test/logic.test.mjs
 import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
 import { changeRatio, colorBox, hasNameTag, colorRatio, dilate, findBlobs, findMatches, shrink, toGray } from "../src/vision.js";
 import { TYPES, Tracker, gameScale, newDetector } from "../src/detectors.js";
 import { youtubeId } from "../src/song.js";
 import { ShotPlan, shotName } from "../src/shots.js";
 import { Notifier, discordBody, fill, validWebhook } from "../src/notify.js";
 import { MapData, indexMaps, matchMap, reference, similarity, spriteSize, worldOf } from "../src/mapinfo.js";
+import { ELSEWHERE, TOWNS, townOf } from "../src/towns.js";
+import { bossMaps, cast, compare, dims, limit, lineup, reach } from "../src/mapcard.js";
+import { LEARN, STAGES, stage, steps } from "../src/guide.js";
+import { dataDate, newsLine } from "../src/view.js";
+import { artUrl } from "../src/art.js";
+import { ICON_NAMES, iconMarkup } from "../src/icons.js";
+import { LANGUAGES, translator } from "../src/i18n.js";
+import english from "../src/lang/en.js";
+import { HOME, PAGES, SITE } from "../pages/content.mjs";
+import { build, pageTexts, stale } from "../tools/build-pages.mjs";
+import { HEBREW, pieces, texts } from "../tools/scan.mjs";
 
 let passed = 0;
 async function test(name, fn) { await fn(); passed += 1; console.log("ok  ", name); }
@@ -503,6 +515,407 @@ await test("players are ignored: a big one is no giant, and they are counted apa
   assert.equal(run(false).count, 1, "the same size without a tag: a giant");
   assert.equal(run(false).players, 0);
   assert.equal(run(true, false).count, 1, "with the option off, players count like anything else");
+});
+
+// ---------- Emblems, the map card, the guide, the site's own data snapshot ----------
+
+const atlas = JSON.parse(await readFile(new URL("../data/atlas.json", import.meta.url), "utf8"));
+
+await test("every town in the game data has an emblem, and an unknown one gets the compass", () => {
+  const marks = [...new Set(atlas.maps.map((m) => m.mark).filter(Boolean))];
+  assert.ok(marks.length >= 10, "the data names the towns");
+  for (const mark of marks) assert.ok(townOf(mark), `an emblem for ${mark}`);
+  for (const [mark, town] of Object.entries(TOWNS)) {
+    assert.ok(town.name && /^#[0-9a-f]{6}$/.test(town.color), `${mark} has a name and a colour`);
+    assert.ok(/^(<(path|circle|g)\b[^<>]*>|<\/g>)+$/.test(town.glyph), `${mark}'s emblem is a plain drawing`);
+  }
+  assert.equal(townOf("ANewTownAfterAnUpdate"), null);
+  assert.equal(townOf(undefined), null);
+  assert.equal(townOf("constructor"), null, "only the table's own rows");
+  assert.ok(ELSEWHERE.glyph && ELSEWHERE.color);
+  assert.ok(new Set(Object.values(TOWNS).map((t) => t.color)).size === Object.keys(TOWNS).length, "each town its own colour");
+});
+
+await test("a monster is compared with the map's regular size the way the detector counts", () => {
+  const ref = { w: 63, h: 58 }; // Zombie Mushroom
+  assert.deepEqual(limit(ref, 20), { w: 63 * 1.2, h: 58 * 1.2 });
+  assert.deepEqual(compare({ w: 119, h: 99 }, ref, 20), { wider: 89, taller: 71, least: 71, counted: true }, "Zombie Mushmom");
+  assert.equal(compare({ w: 130, h: 60 }, ref, 20).counted, false, "wide but not tall is not counted");
+  assert.equal(compare({ w: 63, h: 58 }, ref, 20).counted, false);
+  assert.equal(compare({ w: 76, h: 70 }, ref, 20).counted, true, "just over the limit, both ways");
+  assert.equal(compare({ w: 119, h: 99 }, ref, 100).counted, false, "a higher percent raises the limit");
+  assert.equal(compare({ w: 0, h: 0 }, ref, 20), null, "no size, no verdict");
+  assert.equal(compare({ w: 5, h: 5 }, null, 20), null);
+  assert.ok(Math.abs(reach({ w: 63, h: 58 }, ref, 20) - 1 / 1.2) < 1e-9);
+  assert.ok(reach({ w: 119, h: 99 }, ref, 20) > 1.4);
+  assert.equal(reach({ w: 1, h: 1 }, null, 20), null);
+  assert.equal(dims(63.4, 57.6), "\u206663×58\u2069", "a size keeps its order inside right-to-left text");
+});
+
+await test("the line-up shows the bosses and the biggest regular monsters at one scale", () => {
+  const mobs = [
+    { name: "Zombie Mushmom", w: 119, h: 99, boss: true },
+    { name: "Zombie Mushroom", w: 63, h: 58, boss: false },
+    { name: "Zombie Mushroom", w: 63, h: 58, boss: false },
+    { name: "Jr. Boogie 2", w: 45, h: 34, boss: false },
+    { name: "No size yet", w: 0, h: 0, boss: false },
+  ];
+  const { regular, bosses } = cast(mobs);
+  assert.deepEqual([regular.map((m) => m.name), bosses.map((m) => m.name)], [["Zombie Mushroom", "Jr. Boogie 2", "No size yet"], ["Zombie Mushmom"]]);
+  const row = lineup(mobs, { w: 63, h: 58 }, 20);
+  assert.deepEqual(row.items.map((i) => i.mob.name), ["Jr. Boogie 2", "Zombie Mushroom", "Zombie Mushmom"], "small to big, the boss last");
+  assert.ok(row.items.every((i) => Math.abs(i.w / i.mob.w - row.k) < 1e-9 && Math.abs(i.h / i.mob.h - row.k) < 1e-9), "one scale for all");
+  assert.ok(row.limit > row.regular && Math.abs(row.limit / row.regular - 1.2) < 1e-9);
+  assert.ok(row.items.reduce((sum, i) => sum + i.w, 0) + 12 * (row.items.length - 1) <= 330 + 1e-9, "fits the card's width");
+  assert.ok(Math.max(row.limit, ...row.items.map((i) => i.h)) <= 118 + 1e-9, "and its height");
+  const far = lineup(mobs, { w: 63, h: 58 }, 200);
+  assert.ok(far.limit <= 118 + 1e-9, "a far limit is still inside the picture");
+  const many = Array.from({ length: 12 }, (_, i) => ({ name: `M${i}`, w: 30 + i, h: 30 + i, boss: false }));
+  assert.equal(lineup(many, { w: 41, h: 41 }, 20).items.length, 6, "no more than six stand in it");
+  assert.equal(lineup([{ name: "x", w: 0, h: 0 }], null, 20), null);
+  assert.equal(lineup(mobs, null, 20).limit, null, "no regular size known: no lines");
+});
+
+await test("the bosses of the game come out of the data file", () => {
+  const list = bossMaps(atlas);
+  assert.ok(list.length >= 8, "the game has bosses");
+  assert.ok(list.every(({ map, boss }) => boss.boss && map.mobs[boss.id]));
+  assert.deepEqual(list.map((e) => e.boss.level ?? 0), list.map((e) => e.boss.level ?? 0).sort((a, b) => a - b), "weakest first");
+  const grave = list.find((e) => e.map.name === "The Grave of Mushmom");
+  assert.equal(grave?.boss.name, "Zombie Mushmom");
+  assert.deepEqual(bossMaps(null), []);
+  assert.equal(artUrl(6300005), "https://maplestory.io/api/GMS/83/mob/6300005/icon");
+  assert.equal(artUrl(6300005, true), "https://maplestory.io/api/GMS/83/mob/6300005/render/stand");
+});
+
+await test("the guide knows where things stand and what comes next", async () => {
+  const detectors = await readFile(new URL("../src/detectors.js", import.meta.url), "utf8");
+  assert.ok(detectors.includes(`const LEARN = ${LEARN};`), "the guide and the detector agree on how much is learned first");
+  const base = { sharing: false, demo: false, picking: false, map: null, mark: null, mapAuto: true, mapWarn: false, outliers: 0, others: 0, seen: 0, need: LEARN, bar: null, alert: false };
+  const states = (f) => steps(f).map((s) => s.state).join(" ");
+  assert.equal(stage(base), "idle");
+  assert.equal(states(base), "now todo todo todo");
+  assert.equal(steps(base)[0].action, "share");
+
+  const shared = { ...base, sharing: true };
+  assert.equal(stage(shared), "mark");
+  assert.equal(states(shared), "done busy now todo", "the map is being read while the area waits to be marked");
+  assert.equal(steps(shared)[2].action, "mark");
+  assert.equal(steps({ ...shared, picking: true })[2].action, undefined, "while drawing, the picture itself is the next step");
+  assert.deepEqual([steps({ ...shared, mapWarn: true })[1].state, steps({ ...shared, mapWarn: true })[1].action], ["warn", "pick"]);
+  assert.deepEqual([steps({ ...shared, mapAuto: false })[1].state, steps({ ...shared, mapAuto: false })[1].action], ["warn", "pick"]);
+  assert.equal(steps({ ...shared, demo: true })[0].title, "מסך ההדגמה פועל");
+
+  const learning = { ...shared, map: "Henesys Hunting Ground I", mark: "Henesys", outliers: 1, seen: 12 };
+  assert.equal(stage(learning), "learning");
+  assert.equal(states(learning), "done done done busy");
+  assert.deepEqual(steps(learning)[3].progress, [12, LEARN]);
+  assert.equal(steps(learning)[1].mark, "Henesys", "a known map carries its town's emblem");
+  assert.equal(steps({ ...learning, mark: null })[1].mark, "", "a map without a town still gets one (the compass)");
+  assert.equal(steps(shared)[1].mark, undefined);
+
+  const watching = { ...learning, seen: LEARN, bar: { w: 76, h: 70 } };
+  assert.equal(stage(watching), "watching");
+  assert.equal(states(watching), "done done done done");
+  assert.ok(steps(watching)[3].help.includes(dims(76, 70)));
+  assert.equal(stage({ ...shared, others: 1 }), "watching", "another kind of detector alone also watches");
+  assert.equal(stage({ ...watching, alert: true }), "alert");
+  assert.equal(stage({ ...base, alert: true }), "alert", "an alert outlives the sharing for a moment");
+  for (const name of ["idle", "mark", "learning", "watching", "alert"]) assert.ok(STAGES[name].text && STAGES[name].tone);
+  for (const name of ["screen", "pin", "ruler", "eye", "check", "warn", "plus", "crown", "bell", "camera", "chat", "music", "monster", "spark", "trash", "mute", "user"]) assert.ok(ICON_NAMES.includes(name), `icon ${name}`);
+});
+
+await test("the game update's changes are told in one line, with the date of the data", () => {
+  assert.equal(dataDate("1.1.0.0-20261217"), "17.12.2026");
+  assert.equal(dataDate("1.1.0.0-20261217", "en-GB"), "17 December 2026", "in English the month is written out");
+  assert.equal(dataDate("1.1.0.0-20260605", "en-GB"), "5 June 2026");
+  assert.equal(dataDate("something else"), "");
+  assert.equal(dataDate(undefined), "");
+  const map = (n) => Array.from({ length: n }, (_, i) => ({ id: String(i), name: `M${i}`, street: "S" }));
+  const changes = (newMaps, changedSpawns, newMobs) => ({ version: "1.1.0.0-20261217", changes: { from: "1.1.0.0-20261209", newMaps: map(newMaps), removedMaps: [], renamedMaps: [], changedSpawns: map(changedSpawns), newMobs: map(newMobs) } });
+  assert.equal(newsLine(changes(1, 8, 0)), "מפה חדשה אחת, שינוי מפלצות ב-8 מפות");
+  assert.equal(newsLine(changes(3, 1, 2)), "3 מפות חדשות, שינוי מפלצות במפה אחת, 2 מפלצות חדשות");
+  assert.equal(newsLine(changes(0, 0, 0)), "");
+  assert.equal(newsLine({ version: "x" }), "", "a first data file has nothing to compare with");
+  assert.equal(newsLine(null), "");
+  assert.equal(typeof newsLine(atlas), "string");
+});
+
+await test("the site's own data file is used when it is current, the game dump when the dump is newer", async () => {
+  const box = (w, h) => ({ _canvas: true, lt: { _x: -w / 2, _y: -h }, rb: { _x: w / 2, _y: 0 } });
+  const snapshot = (version) => ({
+    format: 1, version,
+    mobs: {
+      "0000010": { name: "Snail", level: 1, w: 36, h: 26, art: 100100 },
+      "0000030": { name: "Mano", level: 20, boss: true, w: 200, h: 180, art: 2220000 },
+      "0000050": { name: "Brand New", level: 9, w: 40, h: 40 },
+    },
+    maps: [
+      { id: "010000007", name: "Test Map", street: "Street", mark: "Henesys", mobs: { "0000010": 2, "0000030": 1 } },
+      { id: "010000008", name: "Quiet Map", street: "Street" },
+    ],
+  });
+  const dumpFiles = {
+    "String/Map.img.json": { Victoria: { "010000007": { streetName: "Street", mapName: "Test Map Renamed" }, "010000099": { streetName: "New Street", mapName: "A Map Added By The Update" } } },
+    "String/Mob.img.json": { 10: { name: "Snail" }, 30: { name: "Mano" }, 60: { name: "Newcomer" } },
+    "Map/Map/Map0/010000007.img.json": { info: { mapMark: "Perion" }, life: { 0: { type: "m", id: "0000010" }, 1: { type: "m", id: "0000060" } } },
+    "Map/Map/Map0/010000099.img.json": { info: { mapMark: "None" }, life: { 0: { type: "m", id: "0000030" } } },
+    "Mob/0000010.img.json": { info: { level: "1" }, stand: { 0: box(36, 26) } },
+    "Mob/0000030.img.json": { info: { level: "20", boss: 1 }, stand: { 0: box(200, 180) } },
+    "Mob/0000060.img.json": { info: { level: "12" }, stand: { 0: box(50, 44) } },
+  };
+  const site = (snapVersion, dumpVersion, { listFails = false, atlasFails = false, body = null } = {}) => {
+    const calls = [];
+    const data = new MapData({
+      raw: "r", versions: "v/", atlas: "atlas.json",
+      fetchJson: async (url) => {
+        calls.push(url);
+        if (url === "atlas.json") { if (atlasFails) throw new Error("404"); return body ?? snapshot(snapVersion); }
+        if (url === "v/") { if (listFails) throw new Error("403 rate limit"); return [{ type: "dir", name: "1.1.0.0-20261209" }, { type: "dir", name: dumpVersion }]; }
+        const key = url.replace(`r/${dumpVersion}/`, "");
+        if (!(key in dumpFiles)) throw new Error("404 " + url);
+        return dumpFiles[key];
+      },
+    });
+    return { data, calls };
+  };
+
+  // The data file was built from the newest dump: nothing else is asked for.
+  const now = site("1.1.0.0-20261217", "1.1.0.0-20261217");
+  assert.deepEqual((await now.data.maps()).map((m) => [m.id, m.name, m.street, m.mark]), [["010000007", "Test Map", "Street", "Henesys"], ["010000008", "Quiet Map", "Street", undefined]]);
+  const info = await now.data.load("010000007");
+  assert.deepEqual(info.mobs.map((m) => [m.id, m.name, m.count, m.w, m.h, m.level, m.boss, m.art]),
+    [["0000030", "Mano", 1, 200, 180, 20, true, 2220000], ["0000010", "Snail", 2, 36, 26, 1, false, 100100]]);
+  assert.deepEqual([info.name, info.street, info.mark, info.version], ["Test Map", "Street", "Henesys", "1.1.0.0-20261217"]);
+  assert.deepEqual(info.ref, { w: 36, h: 26, name: "Snail" }, "the boss is not the bar here either");
+  const quiet = await now.data.load("010000008");
+  assert.deepEqual([quiet.mobs, quiet.ref, quiet.mark], [[], null, null]);
+  assert.deepEqual([...new Set(now.calls)].sort(), ["atlas.json", "v/"], "no request for the dump's own files");
+  assert.equal(now.calls.length, 2, "and each of the two is asked once");
+
+  // The game was updated and the data file has not caught up: the dump is read, as before.
+  const ahead = site("1.1.0.0-20261217", "1.1.0.0-20270105");
+  assert.deepEqual((await ahead.data.maps()).map((m) => m.name), ["Test Map Renamed", "A Map Added By The Update"]);
+  const live = await ahead.data.load("010000007");
+  assert.deepEqual(live.mobs.map((m) => [m.name, m.count, m.w, m.h, m.art]), [["Newcomer", 1, 50, 44, undefined], ["Snail", 1, 36, 26, 100100]], "pictures are matched by name; a new monster has none yet");
+  assert.deepEqual([live.name, live.mark, live.version], ["Test Map Renamed", "Perion", "1.1.0.0-20270105"], "the town comes from the map's own file");
+  const added = await ahead.data.load("010000099");
+  assert.deepEqual([added.name, added.mark, added.mobs.map((m) => [m.name, m.boss, m.art])], ["A Map Added By The Update", null, [["Mano", true, 2220000]]], "a map the data file has never seen still loads");
+
+  // The list of dumps cannot be read (GitHub's limit, say): the data file is trusted.
+  const blind = site("1.1.0.0-20261217", "1.1.0.0-20270105", { listFails: true });
+  assert.equal(await blind.data.version(), "1.1.0.0-20261217");
+  assert.equal((await blind.data.load("010000007")).mobs.length, 2);
+
+  // No data file, or one in a form this code does not know: everything works from the dump.
+  for (const broken of [{ atlasFails: true }, { body: { format: 2, maps: [], mobs: {} } }, { body: "<html>" }]) {
+    const none = site("1.1.0.0-20261217", "1.1.0.0-20261217", broken);
+    assert.equal(await none.data.snapshot(), null);
+    assert.deepEqual((await none.data.maps()).map((m) => m.name), ["Test Map Renamed", "A Map Added By The Update"]);
+    const plain = await none.data.load("010000007");
+    assert.deepEqual([plain.mobs.map((m) => m.name), plain.mark], [["Newcomer", "Snail"], "Perion"]);
+  }
+  const offline = new MapData({ versions: "v/", atlas: "atlas.json", fetchJson: async () => { throw new Error("offline"); } });
+  assert.equal(await offline.version(), "1.1.0.0-20261217", "with nothing reachable, a known dump is named");
+});
+
+await test("the repository's data file answers for a real boss map", async () => {
+  const data = new MapData({
+    versions: "v/", atlas: "atlas.json",
+    fetchJson: async (url) => {
+      if (url === "atlas.json") return atlas;
+      if (url === "v/") return [{ type: "dir", name: atlas.version }];
+      throw new Error("unexpected " + url);
+    },
+  });
+  const maps = await data.maps();
+  const hit = matchMap(["Dungeon", "The Grave of Mushmom"], maps);
+  assert.equal(hit?.map.name, "The Grave of Mushmom");
+  const info = await data.load(hit.map.id);
+  const boss = info.mobs.find((m) => m.boss);
+  assert.equal(boss?.name, "Zombie Mushmom");
+  assert.ok(Number.isInteger(boss.art), "with a picture");
+  assert.ok(townOf(info.mark), "and a town emblem");
+  assert.equal(compare(boss, info.ref, TYPES.outlier.defaults.percent).counted, true, "by the data, its size is over the default limit");
+  assert.ok(info.mobs.every((m) => m.w && m.h), "every monster on it has a size");
+});
+
+// ---------- Languages, and the pages made for people and for search engines ----------
+
+const blanks = (text) => (text.match(/\{\w+\}/g) ?? []).sort().join(" ");
+const scripts = (await readdir(new URL("../src/", import.meta.url))).filter((name) => name.endsWith(".js") && name !== "i18n.js");
+const scriptTexts = new Map(); // text -> where it is written
+for (const name of scripts) {
+  for (const { text, line } of texts(await readFile(new URL(`../src/${name}`, import.meta.url), "utf8"))) scriptTexts.set(text, `${name}:${line}`);
+}
+const appSource = await readFile(new URL("../pages/app.html", import.meta.url), "utf8");
+
+await test("the translator leaves Hebrew as written and puts values where the other language wants them", () => {
+  const hebrew = translator(null);
+  assert.equal(hebrew("עצור"), "עצור");
+  assert.equal(hebrew`שלב ${2} מתוך ${4}`, "שלב 2 מתוך 4");
+  const en = translator(english);
+  assert.equal(en("עצור"), "Stop");
+  assert.equal(en`שלב ${2} מתוך ${4}`, "Step 2 of 4");
+  assert.equal(en("טקסט שאין לו תרגום"), "טקסט שאין לו תרגום", "a text with no translation is shown as written, never an empty space");
+  const turned = translator({ "{0} מתוך {1}": "of {1}: {0}" });
+  assert.equal(turned`${3} מתוך ${9}`, "of 9: 3", "a sentence may put its values in another order");
+  assert.deepEqual(Object.keys(LANGUAGES), SITE.languages);
+  assert.equal(LANGUAGES.he.dir, "rtl");
+  assert.equal(LANGUAGES.en.dir, "ltr");
+});
+
+await test("every text the page shows has its English, with the same blanks, and nothing in the table is left over", () => {
+  assert.ok(scriptTexts.size > 200, "the scripts' texts are found");
+  for (const [text, where] of scriptTexts) {
+    assert.ok(text in english, `no English for ${JSON.stringify(text)} (${where})`);
+    assert.equal(blanks(english[text]), blanks(text), `the blanks of ${JSON.stringify(text)} (${where})`);
+  }
+  const fromPage = pageTexts(appSource);
+  assert.ok(fromPage.length > 60, "the page's texts are found");
+  for (const text of fromPage) assert.ok(text in english, `no English for ${JSON.stringify(text)} (pages/app.html)`);
+  const used = new Set([...scriptTexts.keys(), ...fromPage]);
+  for (const text of Object.keys(english)) {
+    assert.ok(used.has(text), `src/lang/en.js still has ${JSON.stringify(text)}, which nothing shows`);
+    assert.ok(!HEBREW.test(english[text]), `Hebrew in the English for ${JSON.stringify(text)}`);
+  }
+});
+
+const made = await build();
+const htmlPages = [...made].filter(([name]) => name.endsWith(".html") && name !== "404.html");
+const attribute = (tag, name) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+const tags = (html, name) => html.match(new RegExp(`<${name}\\b[^>]*>`, "g")) ?? [];
+const canonical = (html) => attribute(tags(html, "link").find((tag) => tag.includes('rel="canonical"')), "href");
+
+await test("the pages people open are up to date with their sources", async () => {
+  assert.deepEqual(await stale(made), [], "run: node tools/build-pages.mjs");
+  assert.equal(htmlPages.length, SITE.languages.length * (1 + Object.keys(PAGES).length));
+});
+
+await test("an English page has no Hebrew, apart from the way to the Hebrew page", () => {
+  for (const [name, html] of htmlPages.filter(([name]) => name.startsWith("en/"))) {
+    const rest = html
+      .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, "")
+      .replace(/<(\w+)\b[^>]*\slang="he"[^>]*>[\s\S]*?<\/\1>/g, "");
+    const found = /[^\n]{0,40}[\u0590-\u05FF][^\n]{0,40}/.exec(rest);
+    assert.equal(found, null, `${name}: ${found?.[0]}`);
+  }
+});
+
+await test("each page says what it is, where it lives and where its other language is", () => {
+  const seen = { title: new Set(), description: new Set(), address: new Set() };
+  for (const [name, html] of htmlPages) {
+    const lang = name.startsWith("en/") ? "en" : "he";
+    assert.ok(html.includes(`<html lang="${lang}" dir="${LANGUAGES[lang].dir}"`), `${name}: its language and direction`);
+    const title = /<title>([^<]+)<\/title>/.exec(html)[1];
+    const description = attribute(tags(html, "meta").find((tag) => tag.includes('name="description"')), "content");
+    assert.ok(title.length >= 15 && title.length <= 60, `${name}: a title of ${title.length} characters`);
+    assert.ok(description.length >= 70 && description.length <= 160, `${name}: a description of ${description.length} characters`);
+    for (const [kind, value] of [["title", title], ["description", description], ["address", canonical(html)]]) {
+      assert.ok(!seen[kind].has(value), `${name}: its ${kind} is also another page's`);
+      seen[kind].add(value);
+    }
+    assert.ok(canonical(html).startsWith(`${SITE.origin}${SITE.base}`), `${name}: a whole address`);
+    assert.equal(tags(html, "h1").length, 1, `${name}: one main heading`);
+    assert.ok(/<body>\s*<a class="skip" href="#main">/.test(html) && html.includes('<main id="main"'), `${name}: a way past the header`);
+    assert.equal(/<meta name="robots" content="([^"]*)"/.exec(html)[1].includes("noindex"), SITE.preview > 0, `${name}: only a preview is kept out of search engines`);
+    assert.equal(html.match(/<meta name="robots"/g).length, 1, `${name}: one robots tag, not the source file's own as well`);
+    for (const kind of ["og:title", "og:description", "og:image", "og:url", "og:locale"]) assert.ok(html.includes(`property="${kind}"`), `${name}: ${kind}`);
+
+    // The other language's page points back here: without that, search engines ignore both pointers.
+    const alternates = Object.fromEntries(tags(html, "link").filter((tag) => tag.includes('rel="alternate"')).map((tag) => [attribute(tag, "hreflang"), attribute(tag, "href")]));
+    assert.deepEqual(Object.keys(alternates).sort(), [...SITE.languages, "x-default"].sort(), `${name}: every language is pointed at`);
+    assert.equal(alternates[lang], canonical(html), `${name}: points at itself`);
+    assert.equal(alternates["x-default"], alternates[SITE.fallback]);
+    for (const other of SITE.languages.filter((one) => one !== lang)) {
+      const twin = made.get(lang === SITE.home ? `${other}/${name}` : name.replace(`${lang}/`, other === SITE.home ? "" : `${other}/`));
+      assert.equal(canonical(twin), alternates[other], `${name}: its ${other} page lives where it says`);
+    }
+  }
+});
+
+await test("what search engines are told matches what a reader sees", () => {
+  for (const [name, html] of htmlPages) {
+    const lang = name.startsWith("en/") ? "en" : "he";
+    const graph = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1])["@graph"];
+    const kinds = graph.map((one) => one["@type"]);
+    assert.ok(kinds.includes("WebSite") && kinds.includes("WebPage") && kinds.includes("Person"), name);
+    assert.equal(graph.find((one) => one["@type"] === "WebPage").url, canonical(html));
+    if (!name.endsWith("index.html")) {
+      assert.ok(kinds.includes("BreadcrumbList"), `${name}: its place in the site`);
+      continue;
+    }
+    const app = graph.find((one) => one["@type"] === "WebApplication");
+    assert.equal(app.offers.price, "0");
+    assert.equal(app.inLanguage, lang);
+    assert.ok(!("aggregateRating" in app) && !("review" in app), "no ratings are claimed: there are none");
+    const visible = html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+    const asked = graph.find((one) => one["@type"] === "FAQPage").mainEntity;
+    assert.equal(asked.length, HOME[lang].faq.length);
+    for (const { name: question, acceptedAnswer } of asked) {
+      assert.ok(visible.includes(question), `${name}: the question is on the page: ${question}`);
+      assert.ok(visible.includes(acceptedAnswer.text), `${name}: and so is its answer: ${question}`);
+      assert.ok(!/\{\w+\}/.test(acceptedAnswer.text), "every blank of the answer is filled");
+    }
+    assert.ok(visible.includes(HOME[lang].about.lead.slice(0, 60)), `${name}: opens its words by saying what the tool is`);
+    for (const boss of bossMaps(atlas)) assert.ok(html.includes(`>${boss.boss.name}</th>`), `${name}: ${boss.boss.name} is in the boss table`);
+  }
+  const listed = [...made.get("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.deepEqual(listed.sort(), htmlPages.map(([, html]) => canonical(html)).sort(), "the sitemap lists every page once");
+  for (const lang of SITE.languages) {
+    const manifest = JSON.parse(made.get(`${lang === SITE.home ? "" : `${lang}/`}site.webmanifest`));
+    assert.equal(manifest.lang, lang);
+    assert.ok(manifest.icons.some((icon) => icon.sizes === "512x512"));
+  }
+  assert.ok(made.get("llms.txt").startsWith(`# ${SITE.name}\n`));
+});
+
+await test("what the page shows before its script starts is what the script then draws, so nothing jumps", async () => {
+  // The guide: written in pages/app.html as it stands before anything is shared.
+  const idle = steps({ sharing: false, demo: false, picking: false, map: null, outliers: 0, others: 0, seen: 0, need: LEARN });
+  const guide = /<ol id="guide"[^>]*>([\s\S]*?)<\/ol>/.exec(appSource)[1];
+  const written = [...guide.matchAll(/<li class="step (\w+)" data-step="(\w+)"[^>]*>[\s\S]*?<b>([^<]*)<\/b><span>([^<]*)<\/span>/g)].map(([, state, key, title, help]) => ({ key, state, title, help }));
+  assert.deepEqual(written, idle.map(({ key, state, title, help }) => ({ key, state, title, help })));
+  assert.equal(guide.match(/<button\b/g).length, idle.filter((step) => step.action).length, "a button for each step that has one");
+
+  // The map card before a map is known, and the main button of the detectors.
+  const mapcard = await readFile(new URL("../src/mapcard.js", import.meta.url), "utf8");
+  const head = /<div id="mapHead">[\s\S]*?<b>([^<]*)<\/b><span>([^<]*)<\/span>/.exec(appSource);
+  for (const text of [head[1], head[2]]) assert.ok(mapcard.includes(`t(${JSON.stringify(text)})`), `mapcard.js draws ${JSON.stringify(text)} too`);
+  assert.ok(appSource.includes(`>${TYPES.outlier.label}</button></div>`), "the main button of the detectors");
+
+  // Icons are drawn into the built pages, each once, and the same as the script's.
+  for (const name of ["index.html", "en/index.html"]) {
+    const html = made.get(name);
+    const marked = tags(html, "button").concat(tags(html, "h2"), tags(html, "span")).filter((tag) => tag.includes("data-icon="));
+    assert.ok(marked.length > 25, `${name}: the marked elements are found`);
+    for (const tag of marked) {
+      const icon = iconMarkup(attribute(tag, "data-icon"), Number(attribute(tag, "data-icon-size")) || 18);
+      assert.ok(html.includes(tag + icon), `${name}: ${tag.slice(0, 60)} comes with its icon`);
+    }
+  }
+});
+
+await test("every control of the page has a name a screen reader can say", () => {
+  // The page's source, tag by tag: a field needs a label around it or a name of its own, a button needs words or a name.
+  let label = 0;
+  let button = null; // { tag, words } while inside one
+  const unnamed = [];
+  for (const piece of pieces(appSource)) {
+    if (piece.kind === "text") { if (button && piece.text.trim()) button.words = true; continue; }
+    if (piece.kind !== "tag") continue;
+    const tag = piece.text;
+    if (/^<label\b/.test(tag)) label += 1;
+    else if (/^<\/label>/.test(tag)) label -= 1;
+    else if (/^<(input|select)\b/.test(tag) && !label && !/\saria-label="[^"]+"/.test(tag)) unnamed.push(tag);
+    else if (/^<button\b/.test(tag)) button = { tag, words: /\saria-label="[^"]+"/.test(tag) };
+    else if (/^<\/button>/.test(tag)) { if (!button.words) unnamed.push(button.tag); button = null; }
+    else if (/^<img\b/.test(tag) && !/\salt="/.test(tag)) unnamed.push(tag);
+    else if (/^<canvas\b/.test(tag) && !/\saria-label="[^"]+"/.test(tag)) unnamed.push(tag);
+  }
+  assert.deepEqual(unnamed, []);
+  assert.ok(!/\stabindex="[1-9]/.test(appSource), "the keyboard follows the order of the page");
+  assert.ok(!/<input[^>]*type="file"[^>]*\shidden/.test(appSource), "choosing a file can be reached with the keyboard");
 });
 
 console.log(`\n${passed} tests passed`);

@@ -21,6 +21,10 @@
 | `src/vision.js` | פונקציות תמונה טהורות: התאמת תבנית, אחוז צבע, שינוי |
 | `src/app.js` | הדף: סימון אזורים, כרטיסי גלאים, יומן וייצוא |
 | `src/demo.js` | מסך משחק מדומה לבדיקות |
+| `src/mapcard.js`, `src/guide.js`, `src/view.js` | כרטיס המפה, ארבעת השלבים, ההתראה והיומן |
+| `src/i18n.js`, `src/lang/en.js` | האנגלית של כל טקסט בדף |
+| `pages/app.html`, `pages/content.mjs` | מקור הדף והמילים שלו. את `index.html` לא עורכים ביד |
+| `tools/build-pages.mjs` | בונה מהם את הדפים, בעברית ובאנגלית: `npm run build` |
 
 גלאי חדש הוא רשומה אחת ב-`TYPES` שבקובץ `detectors.js`, עם `run` שמחזיר מספר ו-`key` שקובע מה נספר.
 
@@ -28,7 +32,7 @@
 
     npm test
 
-(הדף החי, כלי נתוני המשחק, והגרסה הבאה שבתיקייה `next/`.)
+(הדף וכלי נתוני המשחק.)
 
 ## Map awareness (size outliers by percent)
 
@@ -54,9 +58,11 @@
   for 8 checks in a row (1.6 seconds) is counted too. This needs the game's
   enlargement on screen to be known first (worked out from the regular
   monsters). The detector's status line says from which size the boss counts.
-- Each boss in the monster list has a tick box, "לספור כחריג גודל", ticked by
-  default. Unticked, that boss is one more regular monster of its map: it
-  raises the bar and no longer alerts. The choice is kept in the browser.
+- Each boss has a tick box on the map card ("לספור כחריג גודל", "Count as a
+  size outlier"), ticked by default. Unticked, that boss is one more regular
+  monster of its map: it raises the bar and no longer alerts. The card says
+  so, the two lines of the line-up move up to its size, and the alert banner
+  no longer shows its picture. The choice is kept in the browser.
 - The map can also be typed by hand; automatic reading then stays off until
   it is switched back on.
 
@@ -101,8 +107,9 @@ computer (File System Access), or to the browser's Downloads folder otherwise.
   player: it is never a giant and never "regular". A ping sounds when the
   number of players on screen goes up, a puff when it goes down.
 - The header shows the release number. It is also in the address of every
-  file (`?v=N` in index.html), so a refresh always loads the new code: raise
-  the number in index.html with every change.
+  file (`?v=N`), so a refresh always loads the new code. The number is
+  `release` in `pages/content.mjs`: raise it with every change (a fix between
+  releases gets a point number, such as 11.1) and build the pages.
 
 ## Game data atlas and the update routine
 
@@ -110,23 +117,24 @@ computer (File System Access), or to the browser's Downloads folder otherwise.
   data: every map with its town mark and its monsters, and every monster with
   its level, its size, whether it is a boss, and the number of its picture.
   `tools/update-data.mjs` builds it from the newest dump (`npm run update-data`).
-- The workflow "Update game data" (`.github/workflows/update-data.yml`) looks
-  for a newer dump every hour. When the game was updated it rebuilds the atlas,
-  runs the tests, commits `data/atlas.json` and publishes the site. The atlas
+- The workflow "Update game data" (`.github/workflows/update-data.yml`) is
+  scheduled to look for a newer dump every hour (GitHub runs a schedule when it
+  has room, and skips some hours). When the game was updated it rebuilds the
+  atlas and the pages that quote it, runs the tests, commits and publishes the
+  site. The atlas
   also records what the update changed (new maps, changed monsters). Nothing
   is committed when there is nothing new. It can be run by hand, or switched
   off, in the repository's Actions tab.
 - A page that finds a dump newer than the atlas reads the dump itself, so a
   new map works even before the routine has run.
 
-## The next version (preview)
+## Release 11: the redesign
 
-`next/` holds release 11: a redesign of the page only. The files that read the
-screen are the same as the live ones, and a test checks that. It is published
-beside the live page, at https://d9500.github.io/screen-vision/next/, and
-shares the live page's saved settings.
+Release 11 redesigned the page. How the screen is read did not change. It was
+previewed in a folder named `next/`, beside the live page, and took the live
+page's place on 19.12.2026.
 
-New there: a colour system with dark and light themes, a status line with a
+New in it: a colour system with dark and light themes, a status line with a
 mascot, a four-step guide, an alert banner, a typed event log, a map card with
 the town's emblem, the map's boss and a to-scale line-up of its monsters, a
 list of the game's boss maps, and what the game's last update changed.
@@ -137,30 +145,30 @@ repository, and they can be switched off on the page. The font (Rubik) comes
 from Google Fonts. Game data and pictures are NEXON's; this is an unofficial
 fan tool.
 
-### Previews 3 and 4: two languages, accessibility, and what search engines need
+### Two languages, accessibility, and what search engines need
 
 - **Two languages.** The page is written in Hebrew, in the scripts and in
-  `next/pages/app.html`. `next/src/lang/en.js` holds the English of every text,
-  looked up by the Hebrew text; `t("…")` and ``t`…` `` in the scripts do the
-  looking up. A page has one language, set by its `<html lang>`: Hebrew at the
-  site's address, English under `en/`. The link in the header opens the same
-  page in the other language and remembers the choice. Nobody is moved by their
+  `pages/app.html`. `src/lang/en.js` holds the English of every text, looked up
+  by the Hebrew text; `t("…")` and ``t`…` `` in the scripts do the looking up.
+  A page has one language, set by its `<html lang>`: Hebrew at the site's
+  address, English under `en/`. The link in the header opens the same page in
+  the other language and remembers the choice. Nobody is moved by their
   browser's language alone; a reader whose browser asks for the other language
   gets a one-line hint.
-- **The pages are built, not written.** `node next/tools/build-pages.mjs` makes
-  `index.html`, `en/index.html`, the privacy, terms and accessibility pages in
-  both languages, `sitemap.xml`, the web manifests, `llms.txt` and `404.html`
-  out of `next/pages/app.html`, `next/pages/content.mjs` and the game data.
-  Change the sources, run the tool, commit both. The tests fail when a text has
-  no English, when a built page is out of date, and when what search engines
-  are told differs from what is on the page. The update routine runs the tool
-  too, because the pages quote the game data (the boss table, the counts).
+- **The pages are built, not written.** `node tools/build-pages.mjs` (or
+  `npm run build`) makes `index.html`, `en/index.html`, the privacy, terms and
+  accessibility pages in both languages, `sitemap.xml`, the web manifests,
+  `llms.txt` and `404.html` out of `pages/app.html`, `pages/content.mjs` and
+  the game data. Change the sources, run the tool, commit both. The tests fail
+  when a text has no English, when a built page is out of date, and when what
+  search engines are told differs from what is on the page. The update routine
+  runs the tool too, because the pages quote the game data (the boss table,
+  the counts).
 - **For search engines and answer engines:** a title and a description for each
   page, canonical addresses, `hreflang` pairs, link-preview pictures, JSON-LD
   (WebSite, WebApplication, FAQPage, BreadcrumbList), and a block of plain
   words under the tool, in the HTML itself: what it is, how it works, the boss
-  table, questions and answers. While `preview` in `content.mjs` is not 0,
-  every page says `noindex`.
+  table, questions and answers.
 - **Accessibility** (the aim is WCAG 2.1 AA, which the Israeli standard 5568
   follows): a skip link, a solid focus line, marking an area with the keyboard
   or with two clicks instead of a drag, a name for every control, and contrast
@@ -169,21 +177,20 @@ fan tool.
   script would draw first: the four steps of the guide, the map card before a
   map is known, and the icons of its buttons. A test keeps the two the same.
   The two controls that wait for the game data keep their room meanwhile.
-- **The map's boss, as in release 10.1.** The rule that counts a map's boss by
-  its own size is the live code. Its tick box ("לספור כחריג גודל", "Count as a
-  size outlier") sits on the boss card. Unticked, the boss is one more regular
-  monster: the card says so, the two lines of the line-up move up to its size,
-  and the alert banner no longer shows its picture.
-- The pictures in `next/` (icons, link previews, the screenshot of the tool at
-  work) are screenshots of `next/pages/art.html` and of the demo screen.
+- The pictures (icons, link previews, the screenshot of the tool at work) are
+  screenshots of `pages/art.html` and of the demo screen.
 - A project page cannot have a `robots.txt` of its own: search engines read
-  only the one at the root of `d9500.github.io`. Nothing is blocked, and the
+  only the one at the root of `d9500.github.io`. Nothing is blocked. The
   sitemap is handed in by hand, in Google Search Console and Bing Webmaster
-  Tools, after the release.
+  Tools.
 
-To make it the live page: move the files of `next/` over the root ones (its
-`tools/`, `pages/`, `src/`, `test/` and the pictures), set `preview: 0` in
-`pages/content.mjs`, and run `node tools/build-pages.mjs`: it then writes the
-released addresses and the path to the game data, and drops `noindex`. Then fix
-the path to `data/atlas.json` in the test file, point `npm test` at it, and
-drop the test that compares the two copies.
+### Previewing a bigger change
+
+`next/` holds two small pages that send the old preview address on to the live
+page. To preview a bigger change beside the live page again, put a copy of the
+site there instead (`pages/`, `src/`, `tools/`, `test/`, `styles.css` and the
+pictures), set `preview` to a number in the copy's `pages/content.mjs`, and
+build it with `node next/tools/build-pages.mjs`. The copy is then served at
+https://d9500.github.io/screen-vision/next/, says `noindex`, reads the game
+data from the folder above, and shares the live page's saved settings. Its test
+file reads `data/atlas.json` one folder further up.

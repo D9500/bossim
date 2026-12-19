@@ -6,11 +6,11 @@ Screen Vision is a free tool that runs in the browser, for players of MapleStory
 
 ## Pages
 
-- [קורא מסך (Screen Vision): התראת בוס ל-MapleStory](https://d9500.github.io/screen-vision/next/): the tool, how it works, the boss table, questions and answers (עברית)
-- [Screen Vision: boss alert for MapleStory Classic World](https://d9500.github.io/screen-vision/next/en/): the tool, how it works, the boss table, questions and answers (English)
-- [Privacy](https://d9500.github.io/screen-vision/next/en/privacy.html): Screen Vision collects no personal data: no account, no tracking, and your screen is analysed on your own computer. What the browser keeps, and who it contacts.
-- [Terms of use](https://d9500.github.io/screen-vision/next/en/terms.html): Screen Vision is a free, unofficial fan tool for MapleStory Classic World. You use it at your own risk; it is provided as is, with no warranty.
-- [Accessibility statement](https://d9500.github.io/screen-vision/next/en/accessibility.html): The accessibility statement of Screen Vision: what was done to meet WCAG 2.1 level AA, the known limits, and how to report a problem.
+- [קורא מסך (Screen Vision): התראת בוס ל-MapleStory](https://d9500.github.io/screen-vision/): the tool, how it works, the boss table, questions and answers (עברית)
+- [Screen Vision: boss alert for MapleStory Classic World](https://d9500.github.io/screen-vision/en/): the tool, how it works, the boss table, questions and answers (English)
+- [Privacy](https://d9500.github.io/screen-vision/en/privacy.html): Screen Vision collects no personal data: no account, no tracking, and your screen is analysed on your own computer. What the browser keeps, and who it contacts.
+- [Terms of use](https://d9500.github.io/screen-vision/en/terms.html): Screen Vision is a free, unofficial fan tool for MapleStory Classic World. You use it at your own risk; it is provided as is, with no warranty.
+- [Accessibility statement](https://d9500.github.io/screen-vision/en/accessibility.html): The accessibility statement of Screen Vision: what was done to meet WCAG 2.1 level AA, the known limits, and how to report a problem.
 - [Source code](https://github.com/D9500/screen-vision)
 
 ## Key facts
@@ -52,7 +52,7 @@ No. The tool is free, with no account, no installation, no ads and no tracking. 
 
 ### Where does the map and monster data come from, and how current is it?
 
-From the game's own files, through a public repository called maplestory-wz-dumps. An automatic check runs once an hour, and when the game is updated the data is rebuilt. The data belongs to NEXON.
+From the game's own files, through a public repository called maplestory-wz-dumps. An automatic check is scheduled every hour, and when the game is updated the data is rebuilt. The data belongs to NEXON.
 
 ### Is this an official NEXON tool?
 

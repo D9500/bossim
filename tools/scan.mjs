@@ -107,27 +107,6 @@ export function texts(src) {
 
 export const HEBREW = /[\u0590-\u05FF]/;
 
-/**
- * Takes the translator's wrapping off: t("…") becomes "…" and t`…` becomes `…`,
- * and the line that imports the translator goes. What is left is the code as it
- * was before it learned a second language.
- */
-export function unwrapped(src) {
-  const cuts = []; // [from, to] stretches to drop; a literal may sit inside another one's expression
-  for (const token of literals(src)) {
-    if (!translated(src, token)) continue;
-    if (token.kind === "template") cuts.push([token.start - 1, token.start]); // the "t" tag
-    else cuts.push([token.start - 2, token.start], [token.end, token.end + 1]); // "t(" and ")"
-  }
-  let out = "";
-  let at = 0;
-  for (const [from, to] of cuts.sort((a, b) => a[0] - b[0])) {
-    out += src.slice(at, from);
-    at = to;
-  }
-  return (out + src.slice(at)).replace(/^import \{ t \} from "\.\/i18n\.js";\r?\n/m, "");
-}
-
 /** Attributes of the page whose value is read by people. */
 export const WORD_ATTRIBUTES = ["aria-label", "title", "placeholder", "alt", "content", "data-empty", "data-tip"];
 

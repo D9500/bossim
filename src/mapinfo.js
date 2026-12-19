@@ -4,8 +4,13 @@
 //
 // Data: JSON dumps of the MapleStory Classic World client files, kept in a
 // public GitHub repository and updated after each game patch. Every dump is a
-// folder named <client version>-<date>; the newest one is used. The files are
-// read straight from GitHub (no key; browser calls are allowed).
+// folder named <client version>-<date>; the newest one is used.
+// This site keeps its own small snapshot of the newest dump (data/atlas.json:
+// every map with its town mark and monsters, every monster with its size),
+// rebuilt by tools/update-data.mjs after each game update. The snapshot is
+// used when it is as new as the newest dump; otherwise the dump's own files
+// are read straight from GitHub (no key; browser calls are allowed), so a game
+// update shows up at once, before the snapshot catches up.
 // The game data itself belongs to NEXON; the repository is unofficial.
 
 export const REPO = "jaydieudigne-cmyk/maplestory-wz-dumps";
@@ -36,7 +41,7 @@ export function similarity(a, b) {
 export function indexMaps(list) {
   return list
     .filter((m) => m.name)
-    .map((m) => ({ id: m.id, name: m.name, street: m.streetName ?? "", n: norm(m.name), s: norm(m.streetName ?? "") }))
+    .map((m) => ({ id: m.id, name: m.name, street: m.streetName ?? "", n: norm(m.name), s: norm(m.streetName ?? ""), ...(m.mark ? { mark: m.mark } : {}) }))
     .filter((m) => m.n.length >= 3);
 }
 
@@ -88,8 +93,8 @@ export function reference(mobs) {
  * What the detectors are told about a map: the size that "regular" means
  * there, its regular monsters (how much the game is enlarged on screen is
  * worked out from them), and the bosses to count as soon as one shows up.
- * A boss is counted unless its id is in `off` (the user unticked it in the
- * monster list): then it is one more regular monster, and it raises the bar.
+ * A boss is counted unless its id is in `off` (the user unticked it on the
+ * map card): then it is one more regular monster, and it raises the bar.
  * On a map with no regular monster to compare with, the boss is the bar.
  */
 export function worldOf(info, off = new Set()) {
@@ -126,17 +131,44 @@ export function spriteSize(mob) {
 export class MapData {
   /**
    * fetchJson(url) -> parsed JSON;
-   * store: { get(key), set(key, value) } for results that are worth keeping.
+   * store: { get(key), set(key, value) } for results that are worth keeping;
+   * atlas: the address of the site's own snapshot (data/atlas.json), or null
+   * to read everything from the dump.
    */
-  constructor({ fetchJson, store = null, raw = RAW, versions = VERSIONS }) {
-    Object.assign(this, { fetchJson, store, raw, versions });
+  constructor({ fetchJson, store = null, raw = RAW, versions = VERSIONS, atlas = null }) {
+    Object.assign(this, { fetchJson, store, raw, versions, atlas });
+  }
+
+  /** The snapshot, or null when there is none or it cannot be read. Asked once per visit. */
+  snapshot() {
+    this.snap ??= !this.atlas ? Promise.resolve(null)
+      : this.fetchJson(this.atlas).then((a) => (a?.format === 1 && Array.isArray(a.maps) && a.mobs ? a : null)).catch(() => null);
+    return this.snap;
+  }
+
+  /** The snapshot when it was built from the newest dump; null when the dump is newer (or there is no snapshot). */
+  async fresh() {
+    const snap = await this.snapshot();
+    return snap && snap.version === (await this.version()) ? snap : null;
+  }
+
+  /** Adds what only the snapshot knows (the town mark, which picture is whose) to a map read from the dump. */
+  async dress(info) {
+    const snap = await this.snapshot();
+    if (!snap) return info;
+    const art = new Map(Object.values(snap.mobs).filter((m) => m.art).map((m) => [m.name, m.art]));
+    return {
+      ...info,
+      mark: info.mark ?? snap.maps.find((m) => m.id === info.id)?.mark ?? null,
+      mobs: info.mobs.map((m) => (m.art || !art.has(m.name) ? m : { ...m, art: art.get(m.name) })),
+    };
   }
 
   /** The newest dump folder, e.g. "1.1.0.0-20261217". Asked once per visit. */
   version() {
     this.newest ??= this.fetchJson(this.versions)
       .then((list) => list.filter((e) => e.type === "dir").map((e) => e.name).sort((a, b) => a.slice(-8).localeCompare(b.slice(-8))).pop() ?? FALLBACK_VERSION)
-      .catch(() => FALLBACK_VERSION);
+      .catch(async () => (await this.snapshot())?.version ?? FALLBACK_VERSION); // the list cannot be read: what the snapshot was built from
     return this.newest;
   }
 
@@ -146,9 +178,11 @@ export class MapData {
 
   /** All maps, ready for matchMap. One request, then kept for the visit. */
   maps() {
-    this.mapList ??= this.file("String/Map.img.json")
-      .then((areas) => indexMaps(Object.values(areas).flatMap((area) =>
-        Object.entries(area ?? {}).map(([id, m]) => ({ id, name: m.mapName, streetName: m.streetName })))))
+    this.mapList ??= this.fresh()
+      .then((snap) => (snap
+        ? indexMaps(snap.maps.map((m) => ({ id: m.id, name: m.name, streetName: m.street, mark: m.mark })))
+        : this.file("String/Map.img.json").then((areas) => indexMaps(Object.values(areas).flatMap((area) =>
+          Object.entries(area ?? {}).map(([id, m]) => ({ id, name: m.mapName, streetName: m.streetName })))))))
       .catch((err) => { this.mapList = null; throw err; });
     return this.mapList;
   }
@@ -168,12 +202,31 @@ export class MapData {
     return { level: Number(info.level) || null, boss: Boolean(Number(info.boss)), ...(size ?? { w: 0, h: 0 }) };
   }
 
-  /** The monsters of one map with their sprite sizes: { id, name, street, version, mobs, ref }. */
+  /** A map out of the snapshot, in the same shape as one read from the dump; null if the snapshot does not have it. */
+  static fromSnapshot(snap, mapId) {
+    const entry = snap.maps.find((m) => m.id === mapId);
+    if (!entry) return null;
+    const mobs = Object.entries(entry.mobs ?? {}).map(([id, count]) => {
+      const m = snap.mobs[id] ?? {};
+      return { id, name: m.name ?? `#${id}`, count, level: m.level ?? null, boss: Boolean(m.boss), w: m.w ?? 0, h: m.h ?? 0, ...(m.art ? { art: m.art } : {}) };
+    });
+    mobs.sort((a, b) => b.h * b.w - a.h * a.w);
+    return { id: mapId, name: entry.name, street: entry.street ?? "", mark: entry.mark ?? null, version: snap.version, mobs, ref: reference(mobs) };
+  }
+
+  /**
+   * The monsters of one map with their sprite sizes:
+   * { id, name, street, mark, version, mobs, ref }. A monster may carry `art`,
+   * the number of its picture.
+   */
   async load(mapId) {
+    const snap = await this.fresh();
+    const quick = snap && MapData.fromSnapshot(snap, mapId);
+    if (quick) return quick; // no requests at all
     const version = await this.version();
     const key = `map.${version}.${mapId}`;
     const saved = this.store?.get(key);
-    if (saved) return saved;
+    if (saved) return this.dress(saved);
     // A few maps have a name in the game's text but no map file (13 of 410 in
     // the 2026-12-17 dump). They load as a map with no monsters, not as an error.
     const mapFile = this.file(`Map/Map/Map${mapId[0]}/${mapId}.img.json`).catch((err) => {
@@ -192,8 +245,9 @@ export class MapData {
     for (const mob of mobs) Object.assign(mob, await this.mob(mob.id).catch(() => ({ level: null, boss: false, w: 0, h: 0 })));
     mobs.sort((a, b) => b.h * b.w - a.h * a.w);
     const entry = maps.find((m) => m.id === mapId);
-    const info = { id: mapId, name: entry?.name ?? mapId, street: entry?.street ?? "", version, mobs, ref: reference(mobs) };
+    const mark = String(map.info?.mapMark ?? "");
+    const info = { id: mapId, name: entry?.name ?? mapId, street: entry?.street ?? "", version, mobs, ref: reference(mobs), ...(/^[A-Za-z0-9]{1,30}$/.test(mark) && mark !== "None" ? { mark } : {}) };
     if (mobs.every((m) => m.w)) this.store?.set(key, info);
-    return info;
+    return this.dress(info);
   }
 }
