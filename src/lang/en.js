@@ -66,16 +66,12 @@ export const SCRIPT = {
     "Counting threshold",
   "נגן את השיר כשנספר":
     "Play the song when counted",
-  "לומד את הגודל הרגיל: {0} מתוך {1} דברים שזזים. עד אז לא נספר דבר.":
-    "Learning the regular size: {0} of {1} moving things. Nothing is counted until then.",
   "לומד את הרקע מחדש":
     "Learning the background again",
   "המשחק מוגדל פי {0}":
     "The game is drawn {0}× bigger",
   "גודל רגיל על המסך: {0}":
     "Regular size on screen: {0}",
-  "נספר מ-{0}":
-    "Counted from {0}",
   "שחקנים על המסך: {0}":
     "Players on screen: {0}",
   "חריג":
@@ -100,18 +96,6 @@ export const SCRIPT = {
     "The monsters here changed in the game's latest update",
   "יש {0} מפות בשם הזה. ":
     "There are {0} maps with this name. ",
-  "לא נמצאו גדלים למפלצות.":
-    "No monster sizes were found.",
-  "יש כאן רק בוס, והוא קנה המידה: {0} פיקסלים.":
-    "There is only a boss here, and it is the yardstick: {0} pixels.",
-  "הגדולה מבין הרגילות: {0} פיקסלים.":
-    "The biggest regular monster: {0} pixels.",
-  "ייספר כחריג גודל כשיופיע על המסך: {0}.":
-    "Counted as a size outlier when it shows up on screen: {0}.",
-  "נחשב מפלצת רגילה, לפי בחירתך: {0}.":
-    "A regular monster, by your choice: {0}.",
-  "אין מפלצות במפה הזאת לפי הנתונים, לכן הגודל הרגיל נלמד מהמסך.":
-    "The data lists no monsters on this map, so the regular size is learned from the screen.",
   "מפה: {0}":
     "Map: {0}",
   "מחפש את שם המפה על המסך…":
@@ -238,8 +222,6 @@ export const SCRIPT = {
     "YouTube: {0}",
   "יוטיוב החזיר שגיאה {0}.":
     "YouTube returned error {0}.",
-  "נספר חריג, אבל עוד לא נבחר שיר להתראה.":
-    "An outlier was counted, but no alert song has been chosen yet.",
   "הדפדפן חסם את השמע. לחץ פעם אחת על כפתור הנגינה כדי לאפשר אותו.":
     "The browser blocked the sound. Press the play button once to allow it.",
   "לא זוהה סרטון יוטיוב בקישור הזה.":
@@ -256,12 +238,6 @@ export const SCRIPT = {
     "Change",
   "מודד כמה מהאזור השתנה מאז הבדיקה הקודמת":
     "Measures how much of the area changed since the last check",
-  "חריג גודל":
-    "Size outlier",
-  "סופר כל דבר זז שגדול מהמפלצות הרגילות במפה באחוז שנקבע":
-    "Counts every moving thing that is bigger than the map's regular monsters by the set percentage",
-  "חריגים שנספרו":
-    "Outliers counted",
   "לומד את הרקע":
     "Learning the background",
   "המסך זז, לומד את הרקע מחדש":
@@ -274,16 +250,12 @@ export const SCRIPT = {
     "by what is seen on screen",
   "המשחק מוגדל פי {0} על המסך. ":
     "The game is drawn {0}× bigger on screen. ",
-  "גודל רגיל: {0} פיקסלים, {1}. חריג מ-{2}{3}":
-    "Regular size: {0} pixels, {1}. Outlier from {2}{3}",
   ". הבוס {0} נספר מגודל {1}":
     ". The boss {0} counts from {1}",
   ". הבוס {0} קרוב בגודלו למפלצות הרגילות, ולכן נספר רק כשהוא גדול מהרגיל באחוז שנקבע":
     ". The boss {0} is close in size to the regular monsters, so it counts only when it is bigger than regular by the set percent",
   ". הבוס של המפה ייספר לפי גודלו כשיתברר בכמה המשחק מוגדל על המסך":
     ". The map's boss will count by its own size once it is known how much bigger the game is drawn on screen",
-  "לומד מה הגודל הרגיל ({0}/{1}). עד אז לא נספר דבר":
-    "Learning the regular size ({0}/{1}). Nothing is counted until then",
   "המסך לא משותף":
     "No screen shared",
   "מחכה לסימון אזור":
@@ -316,8 +288,6 @@ export const SCRIPT = {
     "Pick a map by hand, or turn recognition back on in the map card.",
   "המפה לא זוהתה":
     "The map was not recognised",
-  "אפשר לבחור אותה ידנית. גם בלי מפה, הגודל הרגיל נלמד מהמסך.":
-    "You can pick it by hand. Even without a map, the regular size is learned from the screen.",
   "מזהה את המפה…":
     "Recognising the map…",
   "קורא את השם מהפינה השמאלית העליונה.":
@@ -336,18 +306,12 @@ export const SCRIPT = {
     "Mark the area where the monsters appear. Esc cancels.",
   "סמן את אזור הציד":
     "Mark the hunting area",
-  "לימוד ושמירה":
-    "Learning and watching",
-  "קודם נלמד הגודל הרגיל, ואז מתחילה השמירה.":
-    "First the regular size is learned, then the watch begins.",
   "שומר":
     "Watching",
   "נספר כל מה שגדול מ-{0} פיקסלים על המסך.":
     "Anything bigger than {0} pixels on screen is counted.",
   "חריג גודל ייספר ברגע שיופיע.":
     "A size outlier is counted as soon as it appears.",
-  "עד שהלימוד מסתיים לא נספר דבר.":
-    "Nothing is counted until learning is done.",
   "שתף מסך":
     "Share screen",
   "בחר מפה":
@@ -362,16 +326,8 @@ export const SCRIPT = {
     "No map recognised yet",
   "השם נקרא מהמסך המשותף":
     "The name is read off the shared screen",
-  "אין בוס קבוע במפה הזאת לפי נתוני המשחק. כל מה שגדול מהרגיל ב-{0}% ומעלה ייספר.":
-    "The game data lists no regular boss on this map. Anything bigger than regular by {0}% or more is counted.",
-  "אין במפה מפלצות רגילות, לכן הבוס עצמו משמש קנה מידה: לפי הגודל בלבד הוא לא ייספר":
-    "The map has no regular monsters, so the boss itself is the yardstick: by size alone it will not be counted",
   "גודל הבוס לא ידוע":
     "The boss's size is unknown",
-  "גדול מהרגילות ב-{0}% לפחות, מעל הסף של {1}%":
-    "At least {0}% bigger than the regular ones, over the {1}% threshold",
-  "גדול מהרגילות רק ב-{0}%, מתחת לסף של {1}%":
-    "Only {0}% bigger than the regular ones, under the {1}% threshold",
   "הבוס של המפה":
     "The map's boss",
   "רמה {0}":
@@ -380,24 +336,12 @@ export const SCRIPT = {
     "{0} pixels",
   "גודל רגיל":
     "Regular size",
-  "נספר מכאן (\u2066+{0}%\u2069)":
-    "Counted from here (\u2066+{0}%\u2069)",
-  "המפלצות של המפה ביחס הגודל האמיתי ביניהן. מה שעובר את הקו העליון, ברוחב ובגובה, נספר.":
-    "The map's monsters at their true size relative to each other. Whatever passes the top line, in width and in height, is counted.",
   "{0}% מהגודל שממנו נספר":
     "{0}% of the size counting starts from",
   "בוס":
     "Boss",
   "גודל לא ידוע":
     "size unknown",
-  "בוס, קנה המידה במפה הזאת":
-    "boss, the yardstick on this map",
-  "בוס, נחשב רגיל לפי בחירתך":
-    "boss, regular by your choice",
-  "נחשב מפלצת רגילה לפי בחירתך: הופעתו לא תפעיל התראה":
-    "A regular monster by your choice: it will not set off an alert when it shows up",
-  "לספור כחריג גודל":
-    "Count as a size outlier",
   "{0} במפה":
     "{0} on the map",
   "בחר את המפה {0}":
@@ -418,8 +362,6 @@ export const SCRIPT = {
     "Loading the map's data failed: {0}",
   "לא נמצאה מפה בשם \"{0}\".":
     "No map named \"{0}\" was found.",
-  "🚨 {name}: מפלצת גדולה הופיעה ב-{map}!":
-    "🚨 {name}: a big monster appeared in {map}!",
   "סמל {0}":
     "{0} emblem",
   "סמל מפה":
@@ -498,6 +440,170 @@ export const SCRIPT = {
     "Changing language reopens the page and stops the screen share. Your settings are kept. Continue?",
   "he-IL":
     "en-GB",
+  "מכין את מסך ההדגמה…":
+    "Preparing the demo screen…",
+  "להתריע גם לפי גודל בלבד, בלי אימות לפי תמונה (פחות מדויק)":
+    "Also alert by size alone, without checking the picture (less accurate)",
+  "נגן את השיר בהתראה":
+    "Play the song on an alert",
+  "לומד את הגודל הרגיל: {0} מתוך {1} דברים שזזים. עד אז לא נספר דבר לפי גודל.":
+    "Learning the regular size: {0} of {1} moving things. Nothing is counted by size until then.",
+  "מחפש לפי התמונה: {0}":
+    "Looking by picture for: {0}",
+  "טוען את תמונות הבוס":
+    "Loading the boss's pictures",
+  "אין בוס לחפש לפי תמונה":
+    "No boss to look for by picture",
+  "מפלצת רגילה: {0}":
+    "Regular monster: {0}",
+  "הזיהוי לפי תמונה אומת על המסך הזה":
+    "Recognition by picture is confirmed on this screen",
+  "לפי גודל נספר מ-{0}":
+    "By size, counted from {0}",
+  "הצגת התמונות כבויה, ולכן הבוס לא יזוהה. אפשר להפעיל אותה בהגדרות התצוגה.":
+    "Pictures are switched off, so the boss will not be recognised. You can switch them on in the display settings.",
+  "תמונות הבוס לא נטענו מ-maplestory.io. הדף ינסה שוב בעוד חצי דקה.":
+    "The boss's pictures did not load from maplestory.io. The page will try again in half a minute.",
+  "לבוס של המפה אין תמונה במאגר, ולכן אי אפשר לאמת אותו. אפשר לסמן כאן התראה לפי גודל.":
+    "The map's boss has no picture in the data, so it cannot be verified. You can tick the alert by size here.",
+  "הבוס של המפה: {0}. ההתראה מופעלת כשהוא מזוהה על המסך לפי התמונה שלו.":
+    "The map's boss: {0}. The alert goes off when it is recognised on screen by its picture.",
+  "ההתראה כבויה, לפי בחירתך: {0}.":
+    "The alert is off, by your choice: {0}.",
+  "אין בוס במפה הזאת לפי נתוני המשחק, ולכן לא תופעל כאן התראה.":
+    "The game data lists no boss on this map, so no alert will go off here.",
+  "אין מפלצות במפה הזאת לפי נתוני המשחק.":
+    "The game data lists no monsters on this map.",
+  "בוס לדוגמה":
+    "Sample boss",
+  "הבוס הופיע, מאומת לפי התמונה: {0}":
+    "The boss appeared, verified by its picture: {0}",
+  "הבוס כבר לא על המסך":
+    "The boss is no longer on screen",
+  "הופעלה התראה, אבל עוד לא נבחר לה שיר.":
+    "An alert went off, but no song has been chosen for it yet.",
+  "התראת בוס":
+    "Boss alert",
+  "מתריע כשהבוס של המפה מופיע, אחרי אימות לפי התמונה שלו. מפלצות רגילות מזוהות ולא מפעילות התראה":
+    "Alerts when the map's boss appears, after verifying it by its picture. Regular monsters are recognised and do not set off an alert",
+  "התראות שנספרו":
+    "Alerts counted",
+  "על המסך עכשיו, מאומת לפי התמונה: {0}":
+    "On screen now, verified by its picture: {0}",
+  "טוען את התמונות של {0}":
+    "Loading the pictures of {0}",
+  "הצגת התמונות כבויה בהגדרות התצוגה, ולכן אין זיהוי לפי תמונה":
+    "Pictures are switched off in the display settings, so nothing is recognised by picture",
+  "אין תמונה של {0}, הוא נספר לפי גודל בלבד":
+    "There is no picture of {0}; it is counted by size alone",
+  "אין תמונה של {0}, ולכן אין עליו התראה":
+    "There is no picture of {0}, so there is no alert for it",
+  "המפה לא ידועה, ולכן אין בוס לחפש":
+    "The map is not known, so there is no boss to look for",
+  "ההתראה על {0} כבויה לפי בחירתך":
+    "The alert for {0} is off by your choice",
+  "אין בוס במפה הזאת לפי נתוני המשחק, ולכן אין על מה להתריע":
+    "The game data lists no boss on this map, so there is nothing to alert about",
+  "מפלצות רגילות שזוהו עכשיו: {0}":
+    "Regular monsters recognised now: {0}",
+  "אף מפלצת לא זוהתה כאן לפי תמונה. אם יש מפלצות על המסך, המשחק כנראה מוצג בגודל אחר, ואז גם הבוס לא יזוהה":
+    "No monster was recognised here by its picture. If there are monsters on screen, the game is probably shown at another size, and then the boss will not be recognised either",
+  "לפי גודל: גודל רגיל {0} פיקסלים, {1}. נספר מ-{2}{3}":
+    "By size: regular size {0} pixels, {1}. Counted from {2}{3}",
+  "לומד מה הגודל הרגיל ({0}/{1}). עד אז לא נספר דבר לפי גודל":
+    "Learning the regular size ({0}/{1}). Nothing is counted by size until then",
+  "אין מפה, אין בוס לחפש":
+    "No map, no boss to look for",
+  "המפה לא ידועה":
+    "The map is not known",
+  "בלי מפה אין בוס לחפש. בחר אותה ידנית בכרטיס המפה.":
+    "Without a map there is no boss to look for. Pick it by hand in the map card.",
+  "אין בוס במפה הזאת":
+    "No boss on this map",
+  "לפי נתוני המשחק אין כאן בוס, ולכן לא תופעל כאן התראה.":
+    "The game data lists no boss here, so no alert will go off here.",
+  "ההתראה על הבוס כבויה":
+    "The boss alert is off",
+  "כך סימנת בכרטיס המפה. סמן שם שוב כדי לקבל התראה.":
+    "That is what you chose in the map card. Tick it there again to get an alert.",
+  "התמונות כבויות, אין זיהוי בוס":
+    "Pictures are off: no boss recognition",
+  "הצגת התמונות כבויה":
+    "Pictures are switched off",
+  "הבוס מזוהה לפי התמונה שלו. הפעל את התמונות בהגדרות התצוגה.":
+    "The boss is recognised by its picture. Switch pictures on in the display settings.",
+  "אין תמונה של הבוס":
+    "No picture of the boss",
+  "בלי תמונה אי אפשר לאמת אותו. אפשר להפעיל התראה לפי גודל בכרטיס הגלאי.":
+    "Without a picture it cannot be verified. You can switch on the alert by size in the detector's card.",
+  "אין על מה להתריע":
+    "Nothing to alert about",
+  "הבוס הופיע!":
+    "The boss appeared!",
+  "מזהה את המפה":
+    "Recognising the map",
+  "שמירה על המפה":
+    "Watching the map",
+  "הבוס מזוהה לפי התמונה שלו. מפלצות רגילות לא מפעילות התראה.":
+    "The boss is recognised by its picture. Regular monsters do not set off an alert.",
+  "עד שהלימוד מסתיים לא נספר דבר לפי גודל.":
+    "Nothing is counted by size until learning is done.",
+  "מחכה לזיהוי המפה":
+    "Waiting for the map to be recognised",
+  "הבוס שמחפשים נקבע לפי המפה.":
+    "The boss to look for depends on the map.",
+  "התמונות נטענות מ-maplestory.io.":
+    "The pictures are loaded from maplestory.io.",
+  "שומר לפי גודל":
+    "Watching by size",
+  "מחפש את \u2066{0}\u2069 לפי התמונה שלו. מפלצות רגילות לא מפעילות התראה.":
+    "Looking for \u2066{0}\u2069 by its picture. Regular monsters do not set off an alert.",
+  "מפלצות רגילות לא מפעילות התראה.":
+    "Regular monsters do not set off an alert.",
+  "בחר אותה ידנית: בלי מפה אין בוס לחפש.":
+    "Pick it by hand: without a map there is no boss to look for.",
+  "אין בוס קבוע במפה הזאת לפי נתוני המשחק. לפי גודל, כל מה שגדול מהרגיל ב-{0}% ומעלה ייספר.":
+    "The game data lists no regular boss on this map. By size, anything bigger than regular by {0}% or more is counted.",
+  "אין בוס קבוע במפה הזאת לפי נתוני המשחק, ולכן לא תופעל כאן התראה.":
+    "The game data lists no regular boss on this map, so no alert will go off here.",
+  "ההתראה עליו כבויה לפי בחירתך: הופעתו לא תפעיל התראה":
+    "Its alert is off by your choice: it will not set off an alert when it shows up",
+  "ההתראה מופעלת כשהוא מזוהה על המסך לפי התמונה שלו":
+    "The alert goes off when it is recognised on screen by its picture",
+  "אין לו תמונה במאגר: ייספר לפי גודל בלבד":
+    "It has no picture in the data: it is counted by size alone",
+  "אין לו תמונה במאגר, ולכן אי אפשר לאמת אותו. אפשר להפעיל התראה לפי גודל בכרטיס הגלאי":
+    "It has no picture in the data, so it cannot be verified. You can switch on the alert by size in the detector's card",
+  "אין במפה מפלצות רגילות, לכן לפי הגודל בלבד הוא לא ייספר":
+    "The map has no regular monsters, so by size alone it will not be counted",
+  "לפי גודל: גדול מהרגילות ב-{0}% לפחות, מעל הסף של {1}%":
+    "By size: at least {0}% bigger than the regular ones, over the {1}% threshold",
+  "לפי גודל: גדול מהרגילות רק ב-{0}%, מתחת לסף של {1}%":
+    "By size: only {0}% bigger than the regular ones, under the {1}% threshold",
+  "להתריע כשהוא מופיע":
+    "Alert when it appears",
+  "לפי גודל נספר מכאן (\u2066+{0}%\u2069)":
+    "By size, counted from here (\u2066+{0}%\u2069)",
+  "המפלצות של המפה ביחס הגודל האמיתי ביניהן. לפי גודל, מה שעובר את הקו העליון ברוחב ובגובה נספר.":
+    "The map's monsters at their true size relative to each other. By size, whatever passes the top line in width and in height is counted.",
+  "המפלצות של המפה ביחס הגודל האמיתי ביניהן.":
+    "The map's monsters at their true size relative to each other.",
+  "בוס, ההתראה עליו כבויה":
+    "boss, its alert is off",
+  "🚨 {boss} הופיע ב-{map}!":
+    "🚨 {boss} appeared in {map}!",
+  "משהו גדול":
+    "Something big",
+  "הבוס הופיע! ({0} פעמים)":
+    "The boss appeared! ({0} times)",
+  "אומת לפי התמונה":
+    "Verified by its picture",
+  "אף מפלצת לא זוהתה לפי תמונה":
+    "No monster recognised by picture",
+  "אף מפלצת לא זוהתה כאן לפי תמונה. אם יש מפלצות על המסך, שתף את חלון המשחק עצמו, בגודלו המקורי, או כוון את תיקון ההגדלה בכיוונון העדין.":
+    "No monster was recognised here by its picture. If there are monsters on screen, share the game window itself, at its original size, or set the zoom fix under Fine tuning.",
+  "אם יש מפלצות על המסך, שתף את חלון המשחק עצמו, בגודלו המקורי.":
+    "If there are monsters on screen, share the game window itself, at its original size.",
 };
 
 // ----- Texts of the page's source alone (a text the scripts use too is above) -----
@@ -522,16 +628,10 @@ export const PAGE = {
     "Setup steps",
   "עוד אין תמונה":
     "No picture yet",
-  "שתף את חלון המשחק, והדף יתריע כשמופיעה במפה מפלצת גדולה בהרבה מהאחרות.":
-    "Share the game window, and the page will alert you when a monster much bigger than the rest appears on the map.",
   "נסה במסך הדגמה":
     "Try the demo screen",
   "מקרא המסגרות על התמונה":
     "Key to the frames on the picture",
-  "דבר שזז באזור":
-    "Something moving in the area",
-  "חריג שנספר":
-    "A counted outlier",
   "שחקן, לא נספר":
     "A player, not counted",
   "יומן אירועים":
@@ -564,8 +664,6 @@ export const PAGE = {
     "Detectors",
   "גלאים נוספים":
     "More detectors",
-  "מה קורה כשנספר חריג":
-    "What happens when an outlier is counted",
   "שיר":
     "Song",
   "עוד לא נבחר שיר.":
@@ -594,10 +692,6 @@ export const PAGE = {
     "Discord message",
   "צילומי מסך בזמן התראה":
     "Screenshots during an alert",
-  "ברגע שנספר חריג נשמר צילום של המסך המשותף, ואחריו צילום נוסף בכל מרווח, עד סוף זמן הפעולה.":
-    "The moment an outlier is counted a screenshot of the shared screen is saved, then another at every interval, until the running time ends.",
-  "לצלם כשנספר חריג":
-    "Take screenshots when an outlier is counted",
   "צילום כל":
     "A screenshot every",
   "שניות":
@@ -626,18 +720,10 @@ export const PAGE = {
     "Take one now as a test",
   "הודעה לחברים ב-Discord":
     "A message to friends on Discord",
-  "כשנספר חריג, תישלח הודעה לערוץ. צור webhook בהגדרות הערוץ (Integrations) והדבק כאן את הכתובת. היא נשמרת רק בדפדפן הזה.":
-    "When an outlier is counted, a message is sent to the channel. Create a webhook in the channel's settings (Integrations) and paste its address here. It is kept in this browser only.",
   "כתובת ה-webhook":
     "Webhook address",
   "נוסח ההודעה":
     "Message text",
-  "אפשר להשתמש ב-{name}, {map}, {count}, {time}":
-    "You can use {name}, {map}, {count}, {time}",
-  "אפשר לשלב: {name}, {map}, {count}, {time}":
-    "You can include: {name}, {map}, {count}, {time}",
-  "לשלוח הודעה כשנספר חריג":
-    "Send a message when an outlier is counted",
   "לתייג את מי שמחובר (@here)":
     "Mention whoever is online (@here)",
   "לצרף כל צילום מסך כהודעה (לפי מרווחי הצילום)":
@@ -658,8 +744,6 @@ export const PAGE = {
     "Light",
   "בדיקות בשנייה":
     "Checks a second",
-  "להציג תמונות של המפלצות (נטענות מ-maplestory.io)":
-    "Show pictures of the monsters (loaded from maplestory.io)",
   "עד שהשמירה מתחילה":
     "Until the watch begins",
   "מוצג תמיד":
@@ -670,6 +754,30 @@ export const PAGE = {
     "Town emblems",
   "הבוסים של המשחק לפי נתוני המשחק העדכניים. לחיצה על בוס בוחרת את המפה שלו, כמו בחירה ידנית.":
     "The game's bosses, by the latest game data. Clicking a boss picks its map, the same as picking by hand.",
+  "שתף את חלון המשחק, והדף יתריע כשהבוס של המפה מופיע.":
+    "Share the game window, and the page will alert you when the map's boss appears.",
+  "דבר שזז, לא מזוהה":
+    "Something moving, not recognised",
+  "מפלצת רגילה, מזוהה לפי תמונה":
+    "A regular monster, recognised by its picture",
+  "בוס מאומת: מפעיל התראה":
+    "A verified boss: sets off the alert",
+  "מה קורה בהתראה":
+    "What happens on an alert",
+  "ברגע שמופעלת התראה נשמר צילום של המסך המשותף, ואחריו צילום נוסף בכל מרווח, עד סוף זמן הפעולה.":
+    "The moment an alert goes off a screenshot of the shared screen is saved, then another at every interval, until the running time ends.",
+  "לצלם בהתראה":
+    "Take screenshots on an alert",
+  "כשמופעלת התראה, תישלח הודעה לערוץ. צור webhook בהגדרות הערוץ (Integrations) והדבק כאן את הכתובת. היא נשמרת רק בדפדפן הזה.":
+    "When an alert goes off, a message is sent to the channel. Create a webhook in the channel's settings (Integrations) and paste its address here. It is kept in this browser only.",
+  "אפשר להשתמש ב-{boss}, {map}, {name}, {count}, {time}":
+    "You can use {boss}, {map}, {name}, {count}, {time}",
+  "אפשר לשלב: {boss} (שם הבוס), {map}, {name}, {count}, {time}":
+    "You can include: {boss} (the boss's name), {map}, {name}, {count}, {time}",
+  "לשלוח הודעה בהתראה":
+    "Send a message on an alert",
+  "תמונות המפלצות: להציג אותן ולזהות לפיהן את הבוס (נטענות מ-maplestory.io)":
+    "Monster pictures: show them and recognise the boss by them (loaded from maplestory.io)",
 };
 
 export default { ...SCRIPT, ...PAGE };

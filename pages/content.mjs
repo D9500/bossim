@@ -15,7 +15,7 @@ export const SITE = {
   repo: "https://github.com/D9500/screen-vision",
   issues: "https://github.com/D9500/screen-vision/issues",
   author: { name: "D9500", url: "https://github.com/D9500" },
-  release: 11,
+  release: 11.1,
   preview: 0, // 0 for the released version; a preview is served from a folder named next/
   updated: "2026-12-19", // the day these words last changed
   languages: ["he", "en"],
@@ -86,18 +86,18 @@ export const HOME = {
     title: "קורא מסך (Screen Vision): התראת בוס ל-MapleStory",
     description: "כלי חינמי בדפדפן לשחקני MapleStory Classic World: משתפים את חלון המשחק ומקבלים שיר, הודעת Discord וצילומי מסך כשמופיע בוס. התמונה נשארת במחשב שלך.",
     requirements: "דפדפן Chrome או Edge במחשב, עם JavaScript ושיתוף מסך.",
-    features: ["זיהוי אוטומטי של המפה מתוך המסך", "התראה בשיר כשמופיעה מפלצת גדולה", "הודעה וצילומי מסך ל-Discord", "שמירת צילומי מסך במחשב", "התעלמות משחקנים אחרים", "נתוני מפות ובוסים שמתעדכנים לבד"],
+    features: ["זיהוי אוטומטי של המפה מתוך המסך", "התראה בשיר כשהבוס של המפה מופיע", "אימות הבוס לפי התמונה שלו, בלי התראות על מפלצות רגילות", "הודעה וצילומי מסך ל-Discord", "שמירת צילומי מסך במחשב", "התעלמות משחקנים אחרים", "נתוני מפות ובוסים שמתעדכנים לבד"],
     about: {
       heading: "מה זה קורא מסך (Screen Vision)?",
-      lead: "קורא מסך (Screen Vision) הוא כלי חינמי שרץ בדפדפן, לשחקני MapleStory Classic World. משתפים איתו את חלון המשחק, והוא מזהה לבד באיזו מפה נמצאים, לומד מה הגודל הרגיל של המפלצות בה, ומתריע בשיר, בהודעת Discord ובצילומי מסך ברגע שמופיעה מפלצת גדולה בהרבה מהאחרות, למשל בוס. התמונה מנותחת במחשב שלך בלבד ואינה נשלחת לשום שרת.",
-      shotAlt: "קורא מסך בזמן התראה: בתמונת המסך המשותף מסגרת אדומה סביב מפלצת גדולה, בראש הדף ההודעה \"מפלצת גדולה הופיעה!\", ולצידה כרטיס המפה עם המפלצות והגדלים שלהן.",
-      shotCaption: "קורא מסך על מסך ההדגמה שלו, ברגע שמופיעה מפלצת גדולה.",
+      lead: "קורא מסך (Screen Vision) הוא כלי חינמי שרץ בדפדפן, לשחקני MapleStory Classic World. משתפים איתו את חלון המשחק, והוא מזהה לבד באיזו מפה נמצאים, מחפש על המסך את הבוס של המפה לפי התמונה שלו, ומתריע בשיר, בהודעת Discord ובצילומי מסך ברגע שהבוס מופיע. מפלצות רגילות מזוהות ואינן מפעילות התראה. התמונה מנותחת במחשב שלך בלבד ואינה נשלחת לשום שרת.",
+      shotAlt: "קורא מסך בזמן התראה: בתמונת המסך המשותף מסגרת אדומה עם שם הבוס סביב הבוס ומסגרות ירוקות סביב המפלצות הרגילות, בראש הדף ההודעה \"הבוס הופיע!\", ולצידה כרטיס המפה עם הבוס והמפלצות.",
+      shotCaption: "קורא מסך על מסך ההדגמה שלו, ברגע שהבוס מופיע.",
       how: "איך זה עובד",
       steps: [
         ["משתפים את חלון המשחק.", "לוחצים על \"שתף מסך\" ב-Chrome או ב-Edge במחשב ובוחרים את חלון המשחק. אפשר לנסות קודם את מסך ההדגמה, בלי משחק."],
         ["המפה מזוהה לבד.", "שם המפה נקרא מהפינה השמאלית העליונה של המשחק, והמפלצות שלה עם הגדלים שלהן נטענות מנתוני המשחק: {maps} מפות ו-{mobs} מפלצות."],
         ["מסמנים את אזור הציד.", "מלבן סביב המקום שבו המפלצות מופיעות: בגרירה, בשתי לחיצות או במקלדת."],
-        ["הדף לומד, ואז שומר.", "אחרי {learn} דברים שזזים הוא יודע מה הגודל הרגיל על המסך. מאותו רגע כל מה שגדול ממנו ב-{percent}% לפחות, ברוחב ובגובה, נספר ומפעיל התראה."],
+        ["הדף שומר על המפה.", "התמונות של הבוס ושל המפלצות של המפה נטענות, והדף מחפש אותן על המסך. בוס שנמצא לפי התמונה שלו פעמיים ברצף מפעיל התראה. מפלצות רגילות מקבלות מסגרת ירוקה ואינן מפעילות התראה."],
       ],
       factsHeading: "בקצרה",
       facts: [
@@ -118,7 +118,7 @@ export const HOME = {
       ["האם תמונת המסך שלי נשלחת לאנשהו?", "לא. התמונה מנותחת בתוך הדפדפן, במחשב שלך, ואינה נשלחת לשום שרת. רק אם הגדרת בעצמך כתובת webhook של Discord, נשלחים לערוץ שבחרת נוסח ההתראה, שם המפה וצילומי המסך של ההתראה."],
       ["האם הכלי נוגע במשחק, והאם הוא בוט?", "לא. הכלי רק מסתכל על התמונה שאתה משתף, כמו צופה בשידור. הוא לא קורא את זיכרון המשחק, לא משנה קבצים ולא שולח הקשות או לחיצות. עם זאת זה כלי מעריצים לא רשמי, והשימוש בו באחריותך ובכפוף לתנאי השימוש של המשחק."],
       ["באילו דפדפנים ומכשירים זה עובד?", "הכלי נבנה ונבדק ב-Chrome וב-Edge במחשב. דפדפנים אחרים במחשב שיודעים לשתף מסך עשויים לעבוד, אבל לא נבדקו, ושמירת צילומים לתיקייה דורשת Chrome או Edge. בטלפון זה לא עובד, כי דפדפן בטלפון לא יכול לשתף את המסך של משחק אחר."],
-      ["איך הכלי יודע מה נחשב מפלצת גדולה?", "לכל מפה יש בנתוני המשחק רשימת מפלצות עם הגדלים שלהן. הגדולה מבין המפלצות הרגילות היא קנה המידה, מותאם לגודל שבו המשחק מוצג על המסך שלך, ובנוסף הכלי לומד מ-{learn} הדברים הראשונים שזזים. כל מה שגדול מקנה המידה ב-{percent}% לפחות, ברוחב ובגובה, נספר. בוס של המפה שגדול בבירור מהמפלצות הרגילות נספר גם לפי הגודל שרשום לו בנתוני המשחק, ובכרטיס המפה אפשר לבטל את הסימון שלו כדי שייחשב מפלצת רגילה. שחקנים אחרים לא נספרים: הם מזוהים לפי תג השם שמתחתם."],
+      ["איך הכלי יודע שהופיע בוס?", "לכל מפה יש בנתוני המשחק רשימת מפלצות, ומי מהן בוס. הכלי טוען את התמונות של הבוס (עמידה, הליכה, קפיצה, פגיעה והתקפה, לשני הכיוונים) ומחפש אותן על המסך המשותף כמה פעמים בשנייה. רק כשתמונה של הבוס נמצאת פעמיים ברצף מופעלת התראה. גודל לבדו לא מפעיל התראה: כמה מפלצות רגילות צמודות, עם מספרי נזק מעליהן, גדולות כמו בוס. גם המפלצות הרגילות מזוהות לפי התמונות שלהן ומקבלות מסגרת, בלי התראה, וכך רואים שהזיהוי עובד על המסך שלך. לבוס שאין לו תמונה אפשר להפעיל בכרטיס הגלאי התראה לפי גודל: כל מה שגדול מהמפלצות הרגילות ב-{percent}% לפחות, ברוחב ובגובה, אחרי לימוד של {learn} דברים שזזים. בכרטיס המפה אפשר לכבות את ההתראה על בוס מסוים. שחקנים אחרים לא נספרים: הם מזוהים לפי תג השם שמתחתם."],
       ["מה קורה כשמופיע בוס?", "מתנגן השיר שבחרת (קישור ליוטיוב או קובץ שמע), מופיעה התראה בראש הדף, נשלחת הודעה ל-Discord אם הגדרת, ונשמרים צילומי מסך: אחד מיד, ואחר כך אחד כל {every} שניות במשך {duration} שניות, לפי ברירת המחדל. הכול נרשם ביומן האירועים."],
       ["האם זה עולה כסף או דורש הרשמה?", "לא. הכלי חינמי, בלי הרשמה, בלי התקנה, בלי פרסומות ובלי מעקב. ההגדרות נשמרות בדפדפן שלך בלבד."],
       ["מאיפה נתוני המפות והמפלצות, וכמה הם מעודכנים?", "מקובצי המשחק עצמם, דרך מאגר ציבורי בשם maplestory-wz-dumps. בדיקה אוטומטית מתוזמנת לכל שעה, וכשהמשחק מתעדכן הנתונים נבנים מחדש. הנתונים שייכים ל-NEXON."],
@@ -129,18 +129,18 @@ export const HOME = {
     title: "Screen Vision: boss alert for MapleStory Classic World",
     description: "Free browser tool for MapleStory Classic World: share the game window, get a song, a Discord ping and screenshots when a boss appears. Nothing is uploaded.",
     requirements: "Chrome or Edge on a computer, with JavaScript and screen sharing.",
-    features: ["Recognises the map from the screen", "Plays a song when a big monster appears", "Posts a message and screenshots to Discord", "Saves screenshots on your computer", "Ignores other players", "Map and boss data that updates itself"],
+    features: ["Recognises the map from the screen", "Plays a song when the map's boss appears", "Verifies the boss by its own picture, with no alerts for regular monsters", "Posts a message and screenshots to Discord", "Saves screenshots on your computer", "Ignores other players", "Map and boss data that updates itself"],
     about: {
       heading: "What is Screen Vision?",
-      lead: "Screen Vision is a free tool that runs in the browser, for players of MapleStory Classic World. You share the game window with it, and it works out which map you are on, learns the regular size of that map's monsters, and alerts you with a song, a Discord message and screenshots the moment a monster much bigger than the rest appears, such as a boss. The picture is analysed on your own computer and is never sent to a server.",
-      shotAlt: "Screen Vision during an alert: on the picture of the shared screen a red frame surrounds a big monster, the message \"A big monster appeared!\" is at the top of the page, and beside it is the map card with the monsters and their sizes.",
-      shotCaption: "Screen Vision on its own demo screen, the moment a big monster appears.",
+      lead: "Screen Vision is a free tool that runs in the browser, for players of MapleStory Classic World. You share the game window with it, and it works out which map you are on, looks for that map's boss on the screen by the boss's own picture, and alerts you with a song, a Discord message and screenshots the moment the boss appears. Regular monsters are recognised and do not set off an alert. The picture is analysed on your own computer and is never sent to a server.",
+      shotAlt: "Screen Vision during an alert: on the picture of the shared screen a red frame with the boss's name surrounds the boss and green frames surround the regular monsters, the message \"The boss appeared!\" is at the top of the page, and beside it is the map card with the boss and the monsters.",
+      shotCaption: "Screen Vision on its own demo screen, the moment the boss appears.",
       how: "How it works",
       steps: [
         ["Share the game window.", "Press \"Share screen\" in Chrome or Edge on a computer and choose the game window. You can try the demo screen first, with no game."],
         ["The map is recognised for you.", "The map's name is read from the top-left corner of the game, and its monsters and their sizes are loaded from the game data: {maps} maps and {mobs} monsters."],
         ["Mark the hunting area.", "A rectangle around the place where the monsters appear: drag it, click two corners, or use the keyboard."],
-        ["The page learns, then watches.", "After {learn} moving things it knows the regular size on your screen. From then on anything at least {percent}% bigger, in width and in height, is counted and sets off the alert."],
+        ["The page watches the map.", "The pictures of the map's boss and monsters are loaded, and the page looks for them on the screen. A boss found by its picture twice in a row sets off the alert. Regular monsters get a green frame and do not set off an alert."],
       ],
       factsHeading: "In short",
       facts: [
@@ -161,7 +161,7 @@ export const HOME = {
       ["Is my screen picture sent anywhere?", "No. The picture is analysed inside the browser, on your computer, and is not sent to any server. Only if you yourself set a Discord webhook address are the alert text, the map's name and the alert's screenshots sent to the channel you chose."],
       ["Does the tool touch the game, and is it a bot?", "No. The tool only looks at the picture you share, like a viewer of a stream. It does not read the game's memory, change its files or send key presses or clicks. It is still an unofficial fan tool, and using it is your responsibility, under the game's terms of service."],
       ["Which browsers and devices does it work on?", "The tool is built for and tested on Chrome and Edge on a computer. Other desktop browsers that can share a screen may work but are untested, and saving screenshots to a folder needs Chrome or Edge. It does not work on a phone, because a phone's browser cannot share the screen of another game."],
-      ["How does the tool decide what counts as a big monster?", "The game data lists every map's monsters with their sizes. The biggest regular monster is the yardstick, adjusted to how large the game is drawn on your screen, and the tool also learns from the first {learn} things that move. Anything at least {percent}% bigger than the yardstick, in width and in height, is counted. A map's boss that is clearly bigger than the regular monsters is also counted by the size the game data lists for it, and on the map card you can untick it so that it is treated as a regular monster. Other players are not counted: they are recognised by the name tag under them."],
+      ["How does the tool know a boss has appeared?", "The game data lists every map's monsters, and which of them is a boss. The tool loads the boss's pictures (standing, walking, jumping, being hit and attacking, facing both ways) and looks for them on the shared screen several times a second. Only when a picture of the boss is found twice in a row does the alert go off. Size alone does not set off an alert: a few regular monsters close together, with damage numbers over them, are as big as a boss. The regular monsters are recognised by their pictures too and get a frame, with no alert, which shows that recognition works on your screen. For a boss that has no picture you can switch on an alert by size in the detector's card: anything at least {percent}% bigger than the regular monsters, in width and in height, after {learn} moving things have been learned. On the map card you can switch off the alert for a particular boss. Other players are not counted: they are recognised by the name tag under them."],
       ["What happens when a boss appears?", "The song you chose plays (a YouTube link or an audio file), an alert shows at the top of the page, a message goes to Discord if you set that up, and screenshots are saved: one at once, then one every {every} seconds for {duration} seconds by default. Everything is written to the event log."],
       ["Does it cost money or need an account?", "No. The tool is free, with no account, no installation, no ads and no tracking. Your settings are kept in your own browser only."],
       ["Where does the map and monster data come from, and how current is it?", "From the game's own files, through a public repository called maplestory-wz-dumps. An automatic check is scheduled every hour, and when the game is updated the data is rebuilt. The data belongs to NEXON."],
@@ -199,7 +199,7 @@ export const PAGES = {
     <tr><th scope="row">GitHub Pages</th><td>תמיד. זה האחסון של האתר ושל נתוני המשחק שלו.</td><td>כתובת ה-IP ופרטי הדפדפן, כמו בכל אתר.</td></tr>
     <tr><th scope="row">GitHub</th><td>כשהדף בודק אם יש נתוני משחק חדשים יותר.</td><td>כתובת ה-IP.</td></tr>
     <tr><th scope="row">jsDelivr</th><td>כשמתחיל זיהוי שם המפה: משם יורד מנוע זיהוי הטקסט.</td><td>כתובת ה-IP. התמונה עצמה אינה נשלחת: הזיהוי רץ בדפדפן.</td></tr>
-    <tr><th scope="row">maplestory.io</th><td>כשמוצגות תמונות המפלצות. אפשר לכבות בהגדרות התצוגה.</td><td>כתובת ה-IP, ואיזו תמונה התבקשה.</td></tr>
+    <tr><th scope="row">maplestory.io</th><td>כשתמונות המפלצות פועלות: להצגה בדף, ולזיהוי הבוס והמפלצות על המסך (הזיהוי עצמו נעשה במחשב שלך). אפשר לכבות בהגדרות התצוגה, ואז אין זיהוי לפי תמונה.</td><td>כתובת ה-IP, ואיזו תמונה התבקשה.</td></tr>
     {fontRow}
     <tr><th scope="row">YouTube</th><td>רק אם חיברת שיר מיוטיוב.</td><td>כתובת ה-IP. הנגן של YouTube עשוי לשמור קובצי Cookie משלו.</td></tr>
     <tr><th scope="row">Discord</th><td>רק אם הגדרת כתובת webhook.</td><td>נוסח ההתראה, שם המפה, השעה וצילומי המסך.</td></tr>
@@ -246,7 +246,7 @@ export const PAGES = {
     <tr><th scope="row">GitHub Pages</th><td>Always. It hosts the site and its game data.</td><td>Your IP address and browser details, as with any website.</td></tr>
     <tr><th scope="row">GitHub</th><td>When the page checks whether newer game data exists.</td><td>Your IP address.</td></tr>
     <tr><th scope="row">jsDelivr</th><td>When map recognition starts: the text recognition engine is downloaded from there.</td><td>Your IP address. The picture itself is not sent: recognition runs in the browser.</td></tr>
-    <tr><th scope="row">maplestory.io</th><td>When monster pictures are shown. You can turn them off in the display settings.</td><td>Your IP address, and which picture was asked for.</td></tr>
+    <tr><th scope="row">maplestory.io</th><td>When monster pictures are on: to show them on the page, and to recognise the boss and the monsters on the screen (the recognising itself happens on your computer). You can turn them off in the display settings; then nothing is recognised by picture.</td><td>Your IP address, and which picture was asked for.</td></tr>
     {fontRow}
     <tr><th scope="row">YouTube</th><td>Only if you connected a song from YouTube.</td><td>Your IP address. YouTube's player may set cookies of its own.</td></tr>
     <tr><th scope="row">Discord</th><td>Only if you set a webhook address.</td><td>The alert text, the map's name, the time and the screenshots.</td></tr>
@@ -285,7 +285,7 @@ export const PAGES = {
 <p>הכלי רק מסתכל על תמונת המסך שאתה משתף. הוא לא קורא את זיכרון המשחק, לא משנה את קבציו ולא שולח הקשות או לחיצות. עם זאת, האחריות לוודא שהשימוש בכלי תואם את תנאי השימוש של המשחק היא שלך.</p>
 
 <h2>תוכן של אחרים</h2>
-<p>נתוני המפות והמפלצות מגיעים מקובצי המשחק, דרך המאגר הציבורי maplestory-wz-dumps. תמונות המפלצות מוצגות ישירות מהאתר maplestory.io ואינן מאוחסנות כאן. בעל זכויות שמבקש להסיר תוכן מוזמן <a href="{issues}">לפנות דרך מאגר הקוד</a>, והבקשה תטופל.</p>
+<p>נתוני המפות והמפלצות מגיעים מקובצי המשחק, דרך המאגר הציבורי maplestory-wz-dumps. תמונות המפלצות נטענות ישירות מהאתר maplestory.io, להצגה ולזיהוי על המסך, ואינן מאוחסנות כאן. בעל זכויות שמבקש להסיר תוכן מוזמן <a href="{issues}">לפנות דרך מאגר הקוד</a>, והבקשה תטופל.</p>
 
 <h2>השיר וההודעות שלך</h2>
 <p>את השיר, את כתובת ה-webhook ואת נוסח ההודעה אתה בוחר. האחריות לזכויות בשיר ולתוכן ההודעות שנשלחות לערוץ שלך היא שלך.</p>
@@ -314,7 +314,7 @@ export const PAGES = {
 <p>The tool only looks at the screen picture you share. It does not read the game's memory, change its files or send key presses or clicks. Making sure that using the tool fits the game's terms of service is still your responsibility.</p>
 
 <h2>Other people's content</h2>
-<p>The map and monster data comes from the game's files, through the public repository maplestory-wz-dumps. Monster pictures are shown straight from maplestory.io and are not stored here. A rights holder who wants content removed is welcome to <a href="{issues}">ask through the code repository</a>, and the request will be handled.</p>
+<p>The map and monster data comes from the game's files, through the public repository maplestory-wz-dumps. Monster pictures are loaded straight from maplestory.io, to show them and to recognise them on the screen, and are not stored here. A rights holder who wants content removed is welcome to <a href="{issues}">ask through the code repository</a>, and the request will be handled.</p>
 
 <h2>Your song and your messages</h2>
 <p>You choose the song, the webhook address and the message text. The rights in the song, and the content of the messages sent to your channel, are your responsibility.</p>

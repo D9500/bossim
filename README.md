@@ -18,9 +18,10 @@
 |---|---|
 | `src/engine.js` | לכידת המסך, ובכל בדיקה הרצת הגלאים על האזורים שלהם |
 | `src/detectors.js` | סוגי הגלאים וכללי הספירה. כאן מוסיפים סוג חדש |
-| `src/vision.js` | פונקציות תמונה טהורות: התאמת תבנית, אחוז צבע, שינוי |
+| `src/vision.js` | פונקציות תמונה טהורות: התאמת תבנית, אחוז צבע, שינוי, חיפוש תמונה של מפלצת |
+| `src/looks.js` | תמונות המפלצות לזיהוי: אילו תמונות לטעון מ-maplestory.io, והכנתן לחיפוש |
 | `src/app.js` | הדף: סימון אזורים, כרטיסי גלאים, יומן וייצוא |
-| `src/demo.js` | מסך משחק מדומה לבדיקות |
+| `src/demo.js` | מסך משחק מדומה לבדיקות: מפת בוס, עם תמונות המפלצות מ-maplestory.io, או עם דמויות מצוירות משלו כשהתמונות כבויות או לא זמינות |
 | `src/mapcard.js`, `src/guide.js`, `src/view.js` | כרטיס המפה, ארבעת השלבים, ההתראה והיומן |
 | `src/i18n.js`, `src/lang/en.js` | האנגלית של כל טקסט בדף |
 | `pages/app.html`, `pages/content.mjs` | מקור הדף והמילים שלו. את `index.html` לא עורכים ביד |
@@ -34,7 +35,7 @@
 
 (הדף וכלי נתוני המשחק.)
 
-## Map awareness (size outliers by percent)
+## Map awareness and the boss watch
 
 - Every 4 seconds the page reads the map name from the top-left of the shared
   screen (the minimap title) with Tesseract.js, loaded from jsDelivr on first use.
@@ -44,36 +45,58 @@
   (JSON made from the game's own files, updated after each patch; unofficial,
   game data is NEXON's). The monsters of that map and the size of each one's
   sprite are then loaded and kept in the browser.
-- The size-outlier detector counts a moving thing that is bigger than the
-  largest regular (non-boss) monster of the map by N% or more, in both width
-  and height. N is 20 by default; it is a slider on the detector card.
-- If what is usually seen on screen is bigger than the map data (the player's
-  own character, for example), the bigger of the two is the bar.
-- **A boss the map is known to have is counted by its own size as well**
-  (release 10.1). Regular monsters walk side by side all the time; those pairs
-  raise the "seen" width, and on a crowded map the rule above then stops
-  counting a boss that is less than twice as wide as they are (found on The
-  Grave of Mushmom: Zombie Mushmom 119×99 among Zombie Mushrooms 63×58). So a
-  thing that reaches 85% of a boss's size on screen, in width and in height,
-  for 8 checks in a row (1.6 seconds) is counted too. This needs the game's
-  enlargement on screen to be known first (worked out from the regular
-  monsters). The detector's status line says from which size the boss counts.
-- Each boss has a tick box on the map card ("לספור כחריג גודל", "Count as a
-  size outlier"), ticked by default. Unticked, that boss is one more regular
-  monster of its map: it raises the bar and no longer alerts. The card says
-  so, the two lines of the line-up move up to its size, and the alert banner
-  no longer shows its picture. The choice is kept in the browser.
+- **The alert goes off for one thing only: a boss of the current map whose own
+  picture is found on the shared screen** (release 11.1). The boss's animation
+  frames (standing, walking, jumping, being hit, attacking; each also mirrored)
+  are loaded from maplestory.io when the map is known, and looked for in the
+  whole shared picture on every check: `findSprite` in `src/vision.js`,
+  `seekBosses` in `src/detectors.js`, the loading in `src/looks.js`. A boss
+  counts from its second sighting in a row, and once per appearance.
+- Regular monsters are recognised by their pictures in the same way, inside
+  the marked area, and get a green frame. They never alert. Finding them is
+  also how the page knows that the pictures fit this screen: when monster-sized
+  things keep showing up and none of them is a monster by its picture, the
+  page says that the game is probably drawn at another size.
+- Why not size: until release 11 the alert went off for anything bigger than
+  the regular monsters by N%. On a crowded map (found on The Grave of Mushmom)
+  a few Zombie Mushrooms close together, with damage numbers over them, are as
+  big as Zombie Mushmom, and the alert kept going off.
+- The size rule is still there as an option on the detector card ("להתריע גם
+  לפי גודל בלבד", "Also alert by size alone"), off by default, for a boss that
+  has no picture. It counts a moving thing bigger than the largest regular
+  monster of the map by N% or more (20 by default), in both width and height,
+  and a boss the map is known to have by its own size: a thing that reaches
+  85% of the boss's size on screen for 8 checks in a row.
+- Each boss has a tick box on the map card ("להתריע כשהוא מופיע", "Alert when
+  it appears"), ticked by default. Unticked, that boss no longer alerts. The
+  choice is kept in the browser.
+- Without pictures nothing is verified: when pictures are switched off in the
+  display settings, or maplestory.io does not answer, the page says so and
+  does not alert (unless the size rule is switched on).
+- The demo screen is the exception: with pictures switched off, or when
+  maplestory.io does not answer, it draws figures of its own and hands them to
+  the watch as the pictures to look for (`looks` in `src/demo.js`), so the
+  demo works either way. The site's own screenshots are made that way, with
+  none of the game's art in them.
+- A check has a time budget: 9 ms to look for bosses over the whole picture
+  (the pictures take turns over a few checks), 8 ms to follow the regular
+  monsters it already knows, 6 ms to ask about new moving things. The result
+  of a check says what each part took (`cost`). On the 960×540 demo screen a
+  check of the watch takes about 22 ms (median) at 5 checks a second.
 - The map can also be typed by hand; automatic reading then stays off until
   it is switched back on.
 
-Not yet checked against the real game: reading the real minimap font, and how
-often skill effects or the player's character cross the bar.
+Not yet checked against the real game: how well the pictures match a real
+capture of the game, and how long a check takes on a full-size game window. It
+was checked with the game's real pictures drawn into a page and read back as a
+video stream (the demo screen: three visits of the boss, three alerts, none
+without a boss), and through simulated video colours.
 MeowDB (NiaDB) is not used: its reuse policy asks for permission before any
 automated use of its data.
 
 ## Telling friends (Discord)
 
-When something is counted, the page can post a message to a Discord channel.
+When an alert goes off, the page can post a message to a Discord channel.
 Create a webhook in the channel settings (Integrations), paste its address into
 the page, and press "send a test message". The address is kept only in that
 browser; it is never in this repository. Only Discord webhook addresses are
@@ -81,12 +104,12 @@ accepted. Messages are at least 30 seconds apart by default, and ping nobody
 unless "@here" is ticked.
 
 To connect a bot or anything else, listen on the page for the
-`screen-vision:count` event (`detail`: name, map, count, time), or add a
+`screen-vision:count` event (`detail`: name, boss, map, count, time), or add a
 channel in `src/notify.js`.
 
 ## Screenshots around an alert
 
-When something is counted, a picture of the shared screen is saved at once and
+When an alert goes off, a picture of the shared screen is saved at once and
 then every N seconds for T seconds (5 and 20 by default; "Settings" next to
 "Screenshots"). Pictures go to a folder picked once in Chrome or Edge on a
 computer (File System Access), or to the browser's Downloads folder otherwise.

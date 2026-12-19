@@ -47,7 +47,7 @@
         <li class="step now" data-step="share" aria-current="step"><span class="step-badge" data-icon="screen" data-icon-size="16"></span><div class="step-text"><b>שתף את חלון המשחק</b><span>התמונה נקראת במחשב הזה בלבד, דבר לא נשלח.</span></div><button type="button" class="primary small" data-icon="screen" data-icon-size="15">שתף מסך</button></li>
         <li class="step todo" data-step="map" aria-current="false"><span class="step-badge" data-icon="pin" data-icon-size="16"></span><div class="step-text"><b>זיהוי המפה</b><span>שם המפה נקרא מהמסך.</span></div></li>
         <li class="step todo" data-step="mark" aria-current="false"><span class="step-badge" data-icon="ruler" data-icon-size="16"></span><div class="step-text"><b>סימון אזור הציד</b><span>מלבן סביב המקום שבו המפלצות מופיעות.</span></div></li>
-        <li class="step todo" data-step="learn" aria-current="false"><span class="step-badge" data-icon="eye" data-icon-size="16"></span><div class="step-text"><b>לימוד ושמירה</b><span>קודם נלמד הגודל הרגיל, ואז מתחילה השמירה.</span></div></li>
+        <li class="step todo" data-step="watch" aria-current="false"><span class="step-badge" data-icon="eye" data-icon-size="16"></span><div class="step-text"><b>שמירה על המפה</b><span>הבוס מזוהה לפי התמונה שלו. מפלצות רגילות לא מפעילות התראה.</span></div></li>
       </ol>
       <p id="hint" class="hint" role="status"></p>
       <div class="canvas-wrap">
@@ -70,7 +70,7 @@
             <g class="ea-note"><circle cx="196" cy="29" r="11"/><path d="M196 23v7.5M196 34.3v.4"/></g>
           </svg>
           <b>עוד אין תמונה</b>
-          <span>שתף את חלון המשחק, והדף יתריע כשמופיעה במפה מפלצת גדולה בהרבה מהאחרות.</span>
+          <span>שתף את חלון המשחק, והדף יתריע כשהבוס של המפה מופיע.</span>
           <div class="add">
             <button id="emptyShare" class="primary" data-icon="screen">שתף מסך</button>
             <button id="emptyDemo" data-icon="play">נסה במסך הדגמה</button>
@@ -79,8 +79,9 @@
       </div>
       <div class="under">
         <ul id="legend" class="legend" hidden aria-label="מקרא המסגרות על התמונה">
-          <li><i class="lg thing"></i>דבר שזז באזור</li>
-          <li><i class="lg counted"></i>חריג שנספר</li>
+          <li><i class="lg thing"></i>דבר שזז, לא מזוהה</li>
+          <li><i class="lg regular"></i>מפלצת רגילה, מזוהה לפי תמונה</li>
+          <li><i class="lg counted"></i>בוס מאומת: מפעיל התראה</li>
           <li><i class="lg player"></i>שחקן, לא נספר</li>
         </ul>
         <p id="stats" class="stats"></p>
@@ -123,7 +124,7 @@
 
       <section class="card" aria-labelledby="detTitle">
         <div class="card-head"><h2 id="detTitle" data-icon="eye">גלאים</h2></div>
-        <div id="add" class="add"><button type="button" class="primary" data-icon="plus" data-icon-size="16">חריג גודל</button></div>
+        <div id="add" class="add"><button type="button" class="primary" data-icon="plus" data-icon-size="16">התראת בוס</button></div>
         <details class="fold more">
           <summary>גלאים נוספים</summary>
           <div id="addMore" class="add"></div>
@@ -132,7 +133,7 @@
       <div id="detectors"></div>
 
       <section class="card alerts" aria-labelledby="alertsTitle">
-        <div class="card-head"><h2 id="alertsTitle" data-icon="bell">מה קורה כשנספר חריג</h2></div>
+        <div class="card-head"><h2 id="alertsTitle" data-icon="bell">מה קורה בהתראה</h2></div>
         <div class="act">
           <span class="tile song" data-icon="music"></span>
           <div class="act-main"><b>שיר</b><p id="songName" class="note">עוד לא נבחר שיר.</p></div>
@@ -168,8 +169,8 @@
 
   <dialog id="shotDialog" aria-labelledby="shotTitle">
     <div class="dialog-head"><h2 id="shotTitle" data-icon="camera">צילומי מסך בזמן התראה</h2><button class="icon quiet" data-close aria-label="סגור" data-icon="close"></button></div>
-    <p class="note">ברגע שנספר חריג נשמר צילום של המסך המשותף, ואחריו צילום נוסף בכל מרווח, עד סוף זמן הפעולה.</p>
-    <label class="check"><input id="shotOn" type="checkbox">לצלם כשנספר חריג</label>
+    <p class="note">ברגע שמופעלת התראה נשמר צילום של המסך המשותף, ואחריו צילום נוסף בכל מרווח, עד סוף זמן הפעולה.</p>
+    <label class="check"><input id="shotOn" type="checkbox">לצלם בהתראה</label>
     <label class="field">צילום כל<input id="shotEvery" type="number" min="1" max="600" step="1"><span>שניות</span></label>
     <label class="field">למשך<input id="shotDuration" type="number" min="0" max="3600" step="5"><span>שניות</span></label>
     <label class="field">סוג הקובץ<select id="shotFormat"><option value="jpeg">JPEG (קטן)</option><option value="png">PNG (חד)</option></select><span></span></label>
@@ -190,10 +191,10 @@
 
   <dialog id="hookDialog" class="notify" aria-labelledby="hookTitle">
     <div class="dialog-head"><h2 id="hookTitle" data-icon="chat">הודעה לחברים ב-Discord</h2><button class="icon quiet" data-close aria-label="סגור" data-icon="close"></button></div>
-    <p class="note">כשנספר חריג, תישלח הודעה לערוץ. צור webhook בהגדרות הערוץ (Integrations) והדבק כאן את הכתובת. היא נשמרת רק בדפדפן הזה.</p>
+    <p class="note">כשמופעלת התראה, תישלח הודעה לערוץ. צור webhook בהגדרות הערוץ (Integrations) והדבק כאן את הכתובת. היא נשמרת רק בדפדפן הזה.</p>
     <label class="stack">כתובת ה-webhook<input id="hookUrl" type="password" placeholder="https://discord.com/api/webhooks/…" dir="ltr" autocomplete="off"></label>
-    <label class="stack">נוסח ההודעה<input id="hookText" type="text" title="אפשר להשתמש ב-{name}, {map}, {count}, {time}"><small>אפשר לשלב: {name}, {map}, {count}, {time}</small></label>
-    <label class="check"><input id="hookOn" type="checkbox">לשלוח הודעה כשנספר חריג</label>
+    <label class="stack">נוסח ההודעה<input id="hookText" type="text" title="אפשר להשתמש ב-{boss}, {map}, {name}, {count}, {time}"><small>אפשר לשלב: {boss} (שם הבוס), {map}, {name}, {count}, {time}</small></label>
+    <label class="check"><input id="hookOn" type="checkbox">לשלוח הודעה בהתראה</label>
     <label class="check"><input id="hookHere" type="checkbox">לתייג את מי שמחובר (@here)</label>
     <label class="check"><input id="hookShots" type="checkbox">לצרף כל צילום מסך כהודעה (לפי מרווחי הצילום)</label>
     <label class="check"><input id="hookDemo" type="checkbox">לשלוח גם כשרץ מסך ההדגמה (לבדיקות בלבד; כבוי: ההדגמה לא מטרידה את החברים)</label>
@@ -208,7 +209,7 @@
     <div class="dialog-head"><h2 id="viewTitle" data-icon="sliders">הגדרות תצוגה</h2><button class="icon quiet" data-close aria-label="סגור" data-icon="close"></button></div>
     <label class="field">ערכת צבעים<select id="theme"><option value="auto">לפי המחשב</option><option value="dark">כהה</option><option value="light">בהירה</option></select><span></span></label>
     <label class="field">בדיקות בשנייה<select id="fps"><option>2</option><option selected>5</option><option>10</option><option>15</option></select><span></span></label>
-    <label class="check"><input id="artOn" type="checkbox">להציג תמונות של המפלצות (נטענות מ-maplestory.io)</label>
+    <label class="check"><input id="artOn" type="checkbox">תמונות המפלצות: להציג אותן ולזהות לפיהן את הבוס (נטענות מ-maplestory.io)</label>
     <label class="field">מדריך השלבים<select id="guideMode"><option value="auto">עד שהשמירה מתחילה</option><option value="on">מוצג תמיד</option><option value="off">מוסתר</option></select><span></span></label>
     <details class="fold">
       <summary>סמלי הערים</summary>

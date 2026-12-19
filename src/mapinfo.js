@@ -92,10 +92,11 @@ export function reference(mobs) {
 /**
  * What the detectors are told about a map: the size that "regular" means
  * there, its regular monsters (how much the game is enlarged on screen is
- * worked out from them), and the bosses to count as soon as one shows up.
- * A boss is counted unless its id is in `off` (the user unticked it on the
- * map card): then it is one more regular monster, and it raises the bar.
- * On a map with no regular monster to compare with, the boss is the bar.
+ * worked out from them, and they are told apart by their pictures), and the
+ * bosses to alert on. A boss is alerted on unless its id is in `off` (the
+ * user unticked it on the map card): then it is one more regular monster,
+ * named in `muted`. On a map with no regular monster to compare with, the
+ * boss is the size that "regular" means; its picture still tells it apart.
  */
 export function worldOf(info, off = new Set()) {
   const mobs = info.mobs.map((m) => ({ ...m, boss: Boolean(m.boss) && !off.has(m.id) }));
@@ -105,8 +106,9 @@ export function worldOf(info, off = new Set()) {
   const regular = sized.filter((m) => !m.boss);
   return {
     ref: { w: ref.w, h: ref.h }, refName: ref.name, mapId: info.id,
-    mobs: regular.map(({ w, h }) => ({ w, h })),
-    bosses: regular.length ? sized.filter((m) => m.boss).map(({ id, name, w, h }) => ({ id, name, w, h })) : [],
+    mobs: regular.map(({ id, name, w, h }) => ({ id, name, w, h })),
+    bosses: sized.filter((m) => m.boss).map(({ id, name, w, h }) => ({ id, name, w, h })),
+    muted: info.mobs.filter((m) => m.boss && off.has(m.id)).map((m) => m.name),
   };
 }
 

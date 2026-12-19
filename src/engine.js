@@ -96,6 +96,7 @@ export class Engine extends EventTarget {
   process(source, width, height) {
     const started = performance.now();
     const scale = Math.min(1, MAX_WIDTH / width);
+    this.frameScale = scale; // how much smaller than the shared picture the frame is read
     const W = Math.round(width * scale);
     const H = Math.round(height * scale);
     if (this.canvas.width !== W || this.canvas.height !== H) {
@@ -103,6 +104,8 @@ export class Engine extends EventTarget {
       this.canvas.height = H;
     }
     this.ctx.drawImage(source, 0, 0, W, H);
+    let whole = null; // the whole frame's pixels, read once, and only when a detector asks
+    const frame = () => (whole ??= this.ctx.getImageData(0, 0, W, H));
 
     for (const det of this.detectors) {
       const t0 = performance.now();
@@ -110,11 +113,11 @@ export class Engine extends EventTarget {
       const img = this.ctx.getImageData(region.x, region.y, region.w, region.h);
       if (!this.memory.has(det.id)) this.memory.set(det.id, {});
       const type = TYPES[det.type];
-      const out = type.run(det, img, this.memory.get(det.id), Date.now(), this.world && { ...this.world, frameScale: scale });
+      const out = type.run(det, img, this.memory.get(det.id), Date.now(), this.world && { ...this.world, frameScale: scale, frame, at: { x: region.x, y: region.y } });
       const value = out.value;
       this.results.set(det.id, { ...out, region, ms: performance.now() - t0 });
 
-      if (!this.trackers.has(det.id)) this.trackers.set(det.id, new Tracker(type.stableFrames));
+      if (!this.trackers.has(det.id)) this.trackers.set(det.id, new Tracker(type.stableFrames, type.from ?? null));
       const change = this.trackers.get(det.id).push(type.key(det, value));
       if (change) {
         const entry = { time: new Date().toISOString(), id: det.id, name: det.name, type: det.type, sound: Boolean(det.sound), value, ...change };

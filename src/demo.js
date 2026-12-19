@@ -1,18 +1,108 @@
-// A made-up "game screen" for trying the system without a game: coins that
-// appear and disappear, a health bar that moves, and a moving distraction.
+// A made-up "game screen" for trying the page without a game. It shows a real
+// boss map of the game: the map's regular monsters walk about, and its boss
+// visits for 8 of every 24 seconds. The monsters are the game's own pictures,
+// loaded from maplestory.io like the other pictures of the page. When they
+// cannot be had (pictures are switched off, or the service does not answer),
+// the demo's own drawn figures stand in, and they are then also the pictures
+// the boss watch looks for (`looks`), so the demo works either way. Coins that
+// come and go and a health bar that moves are there for the general-purpose
+// detectors.
+import { spritesOf } from "./looks.js";
 
 export const COIN = { x0: 100, gap: 90, y: 200, r: 14, slots: 5 };
 export const BAR = { x: 40, y: 40, w: 300, h: 18 };
-export const MAP = { street: "Victoria Road", name: "Henesys Hunting Ground I" };
+export const MAP = { street: "Dungeon", name: "The Grave of Mushmom" };
+/** Who is on the demo screen: its number in the game data, the number of its pictures at the picture service, the frames of its walk. */
+export const CAST = {
+  regular: { id: "0000021", art: 2230101, frames: 4 }, // Zombie Mushroom
+  boss: { id: "0700002", art: 6300005, frames: 6 }, // Zombie Mushmom
+};
+// The demo's own figures: drawn here out of big square dots, in the demo's own
+// colours, about as big as the monsters they stand in for. They are not the
+// game's art. B body, E eye, L belly, F foot, H horn; the last row is the feet
+// of each of the two walking steps.
+const FIGURES = {
+  regular: {
+    dot: 5, colors: { B: "#b06cff", E: "#1a1030", L: "#e3ccff", F: "#6d3fb0" },
+    rows: ["....BBBB....", "..BBBBBBBB..", ".BBBBBBBBBB.", "BBBBBBBBBBBB", "BBEEBBBBEEBB", "BBEEBBBBEEBB", "BBBBLLLLBBBB", "BBBLLLLLLBBB", ".BBLLLLLLBB.", ".BBBBBBBBBB."],
+    feet: ["..FFF..FFF..", ".FFF....FFF."],
+  },
+  boss: {
+    dot: 9, colors: { B: "#ff5a3c", E: "#2a0d08", L: "#ffd0b8", F: "#a8321c", H: "#ffd84a" },
+    rows: [".H.........H.", ".HH.......HH.", "..BBBBBBBBB..", ".BBBBBBBBBBB.", "BBEEEBBBEEEBB", "BBEEEBBBEEEBB", "BBBBBBBBBBBBB", "BBBLLLLLLLBBB", "BBBLLLLLLLBBB", ".BBBBBBBBBBB."],
+    feet: ["..FFF...FFF..", ".FFF.....FFF."],
+  },
+};
+const BASE = "https://maplestory.io/api/GMS/83/mob";
 const COINS_SEQUENCE = [0, 1, 3, 2, 5, 4];
+const WAIT = 6000; // how long the pictures may take before the blocks stand in
 
-export function startDemo() {
+const loadImage = (src) => new Promise((done) => {
+  const img = new Image();
+  img.crossOrigin = "anonymous"; // the picture goes into a canvas that is read back
+  img.referrerPolicy = "no-referrer";
+  img.onload = () => done(img);
+  img.onerror = () => done(null);
+  img.src = src;
+});
+
+/** A figure's two walking steps, each drawn on a small canvas of its own. */
+function drawn({ dot, colors, rows, feet }) {
+  return feet.map((last) => {
+    const lines = [...rows, last];
+    const canvas = Object.assign(document.createElement("canvas"), { width: lines[0].length * dot, height: lines.length * dot });
+    const c = canvas.getContext("2d", { willReadFrequently: true });
+    lines.forEach((line, y) => [...line].forEach((mark, x) => {
+      if (mark === ".") return;
+      c.fillStyle = colors[mark];
+      c.fillRect(x * dot, y * dot, dot, dot);
+    }));
+    return canvas;
+  });
+}
+
+/** The frames of a monster's walk, or null when one of them cannot be had in time. */
+async function walk({ art, frames }) {
+  const all = Promise.all(Array.from({ length: frames }, (_, n) => loadImage(`${BASE}/${art}/render/move/${n}`)));
+  const list = await Promise.race([all, new Promise((done) => setTimeout(() => done(null), WAIT))]);
+  return list?.every(Boolean) ? list : null;
+}
+
+/**
+ * Starts the demo screen. `art`: whether the monsters' pictures may be loaded.
+ * Resolves to { stream, state, looks, stop }. `state.pictures` says whether
+ * the monsters are drawn with the game's pictures; when they are not, `looks`
+ * holds the demo's own figures as the pictures to look for, by monster
+ * ({ [id]: { state: "ready", sprites } }, as the boss watch takes them).
+ */
+export async function startDemo({ art = true } = {}) {
+  const loaded = art ? await Promise.all([walk(CAST.regular), walk(CAST.boss)]) : [null, null];
+  const pictures = Boolean(loaded[0] && loaded[1]);
+  const [regular, boss] = pictures ? loaded : [drawn(FIGURES.regular), drawn(FIGURES.boss)];
+  const looks = pictures ? null : Object.fromEntries([[CAST.regular.id, regular], [CAST.boss.id, boss]].map(([id, steps]) => [id, {
+    state: "ready",
+    sprites: spritesOf(steps.map((step, n) => ({ pose: `move${n}`, image: step.getContext("2d").getImageData(0, 0, step.width, step.height) }))),
+  }]));
   const canvas = document.createElement("canvas");
   canvas.width = 960;
   canvas.height = 540;
   const ctx = canvas.getContext("2d");
-  const state = { coins: 0, health: 1, step: 0, big: false, bigArrivals: 0 };
+  ctx.imageSmoothingEnabled = false; // the pictures are drawn pixel for pixel, as the game draws them
+  const state = { coins: 0, health: 1, step: 0, big: false, bigArrivals: 0, pictures };
   const began = Date.now();
+
+  /** A monster standing on `feet` with its middle at `x`, facing left unless `right`: frame `n` of its walk (a picture, or a drawn figure). */
+  function put(frames, n, x, feet, right) {
+    const img = frames[n % frames.length];
+    const w = img.naturalWidth ?? img.width, h = img.naturalHeight ?? img.height;
+    const left = Math.round(x - w / 2), top = feet - h;
+    if (!right) return void ctx.drawImage(img, left, top);
+    ctx.save();
+    ctx.translate(left + w, top);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
+  }
 
   function draw() {
     const t = (Date.now() - began) / 1000;
@@ -40,20 +130,18 @@ export function startDemo() {
       ctx.fillRect(x - 2, COIN.y - 6, 4, 12);
     }
 
-    // Monsters: four small ones walk all the time; a giant (110 a side) visits for 8 of every 24 seconds.
-    ctx.fillStyle = "#b06cff";
+    // Four regular monsters walk to and fro all the time, each on its own stretch of the ground.
+    const pace = Math.floor(t / (pictures ? 0.18 : 0.36)); // two drawn steps take as long as a few frames of the real walk
     for (let i = 0; i < 4; i++) {
-      const x = 80 + i * 210 + Math.round(70 * Math.sin(t * (0.9 + i * 0.3) + i));
-      ctx.fillRect(x, 410 + i * 26, 22, 22);
+      const swing = t * (0.5 + i * 0.13) + i;
+      put(regular, pace + i, 110 + i * 220 + Math.round(60 * Math.sin(swing)), [440, 500, 462, 522][i], Math.cos(swing) > 0);
     }
+    // The boss crosses the screen from right to left for 8 of every 24 seconds.
     const phase = t % 24;
     const big = phase >= 12 && phase < 20;
     if (big && !state.big) state.bigArrivals += 1;
     state.big = big;
-    if (big) {
-      ctx.fillStyle = "#ff5a3c";
-      ctx.fillRect(Math.round(860 - (phase - 12) * 90), 270, 110, 110);
-    }
+    if (big) put(boss, pace, Math.round(880 - (phase - 12) * 95), 378, false);
 
     // The minimap title, as the game shows it top left: street, then map name.
     ctx.fillStyle = "#101828";
@@ -64,7 +152,7 @@ export function startDemo() {
     ctx.fillText(MAP.name, 16, 114);
 
     ctx.fillStyle = "#5fa8ff"; // moves all the time: must not be counted as a coin
-    ctx.fillRect(600 + Math.round(120 * Math.sin(t)), 300, 40, 40);
+    ctx.fillRect(600 + Math.round(120 * Math.sin(t)), 220, 40, 40);
     ctx.fillStyle = "#9fb0c8";
     ctx.font = "20px sans-serif";
     ctx.fillText(`DEMO  coins: ${state.coins}`, 700, 56);
@@ -73,5 +161,5 @@ export function startDemo() {
   draw();
   const timer = setInterval(draw, 100);
   const stream = canvas.captureStream(10);
-  return { stream, state, stop: () => clearInterval(timer) };
+  return { stream, state, looks, stop: () => clearInterval(timer) };
 }

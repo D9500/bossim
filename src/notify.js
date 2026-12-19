@@ -1,22 +1,28 @@
-// Tells friends when something is counted: posts a message to a Discord
-import { t } from "./i18n.js";
+// Tells friends when an alert goes up: posts a message to a Discord
 // channel through a webhook. The webhook address is typed into the page by
 // the user and is kept only in this browser. No DOM here; `post` is passed in.
 //
 // To connect something else (a bot, another chat), listen on the page for the
 // "screen-vision:count" event, or add a channel next to `discordBody`.
+import { t } from "./i18n.js";
 
 const WEBHOOK = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
 
-export const DEFAULTS = { url: "", on: true, text: t("🚨 {name}: מפלצת גדולה הופיעה ב-{map}!"), here: false, quiet: 30, shots: true };
+export const DEFAULTS = { url: "", on: true, text: t("🚨 {boss} הופיע ב-{map}!"), here: false, quiet: 30, shots: true };
+/** The default text of earlier versions, in both languages: a saved copy of it gives way to today's default. */
+export const FORMER_TEXTS = ["🚨 {name}: מפלצת גדולה הופיעה ב-{map}!", "🚨 {name}: a big monster appeared in {map}!"];
 
 /** Only real Discord webhook addresses are accepted, so nothing is sent elsewhere. */
 export const validWebhook = (url) => WEBHOOK.test((url ?? "").trim());
 
-/** Fills {name}, {map}, {count}, {time} in the message text. */
+/**
+ * Fills {boss}, {name}, {map}, {count}, {time} in the message text. {boss} is
+ * the boss that was found by its picture; an alert by size alone has no name
+ * to give.
+ */
 export function fill(text, event) {
-  const values = { name: event.name, map: event.map || t("מפה לא מזוהה"), count: event.count, time: new Date(event.time).toLocaleTimeString(t("he-IL")) };
-  return text.replace(/\{(name|map|count|time)\}/g, (_, key) => String(values[key] ?? ""));
+  const values = { boss: event.boss || t("משהו גדול"), name: event.name, map: event.map || t("מפה לא מזוהה"), count: event.count, time: new Date(event.time).toLocaleTimeString(t("he-IL")) };
+  return text.replace(/\{(boss|name|map|count|time)\}/g, (_, key) => String(values[key] ?? ""));
 }
 
 export function discordBody(settings, event) {
@@ -33,7 +39,7 @@ export class Notifier {
   /** post(url, body, file?) -> { ok, status }. `file` is { blob, name } to attach, when there is one. */
   constructor(post, settings = {}) {
     this.post = post;
-    this.settings = { ...DEFAULTS, ...settings };
+    this.settings = { ...DEFAULTS, ...settings, ...(FORMER_TEXTS.includes(settings.text) ? { text: DEFAULTS.text } : {}) };
     this.last = -Infinity;
   }
 
