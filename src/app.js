@@ -1039,13 +1039,37 @@ async function saveShot(blob, name) {
 }
 
 /** Saves the newest frame of the shared screen as a picture file. */
+/**
+ * The shared picture, for a screenshot. The first picture of an alert also
+ * shows what was taken for the boss, framed, and how it was found and how
+ * well it fit: so an alert that was wrong can be told from the picture.
+ */
+function withBoss(alert) {
+  const boxes = !alert ? [] : engine.detectors.flatMap((d) => {
+    const r = engine.pixels(d.region);
+    return (engine.results.get(d.id)?.boxes ?? []).filter((b) => b.how).map((b) => ({ ...b, x: b.x + r.x, y: b.y + r.y }));
+  });
+  if (!boxes.length) return engine.canvas;
+  const copy = Object.assign(document.createElement("canvas"), { width: engine.canvas.width, height: engine.canvas.height }), g = copy.getContext("2d");
+  g.drawImage(engine.canvas, 0, 0);
+  g.lineWidth = 3; g.strokeStyle = "#ff3355"; g.font = "bold 15px Arial"; g.textBaseline = "bottom";
+  for (const b of boxes) {
+    g.strokeRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4);
+    const text = `${b.name} · ${b.how} · ${b.score.toFixed(2)}`, wide = g.measureText(text).width + 8;
+    const x = Math.max(0, Math.min(b.x - 2, copy.width - wide)), y = Math.max(18, b.y - 4); // all of it inside the picture
+    g.fillStyle = "#000a"; g.fillRect(x, y - 17, wide, 18);
+    g.fillStyle = "#fff"; g.fillText(text, x + 4, y);
+  }
+  return copy;
+}
+
 async function takeShot(index) {
   if (!engine.canvas.width) return ($("shotStatus").textContent = t("אין עדיין תמונה לצלם. שתף מסך קודם."));
   const format = plan.settings.format === "png" ? "png" : "jpeg";
   // Encoded on the spot: canvas.toBlob waits for the browser to be idle, which
   // takes seconds while the tab is behind the game, and the picture would be late.
   const taken = new Date();
-  const bytes = unpack(engine.canvas.toDataURL(`image/${format}`, 0.9).split(",")[1]);
+  const bytes = unpack(withBoss(index === 1).toDataURL(`image/${format}`, 0.9).split(",")[1]);
   const blob = new Blob([bytes], { type: `image/${format}` });
   const name = shotName(taken, mapName, index, format);
   shots.last = await saveShot(blob, name);

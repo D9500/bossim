@@ -162,7 +162,7 @@ TYPES.outlier = {
     return {
       value: held(), info, watch, why, fits, named, dark, wantScale, unit: made, cost,
       bosses: [...memory.seenBosses],
-      boxes: sure.map(({ x, y, w, h, name }) => here({ x, y, w, h, name })),
+      boxes: sure.map(({ x, y, w, h, name, how, score }) => here({ x, y, w, h, name, how, score })),
       here: sure.map(({ id, x, y, w, h }) => ({ id, x, y, w, h })),
       mobs: memory.mobs.map(({ x, y, w, h, name }) => here({ x, y, w, h, name })),
       marks: rest.filter((b) => !memory.mobs.some((m) => overlap(m, b))).map(here),

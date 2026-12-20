@@ -19,9 +19,11 @@ const NEAR_MS = 3000; // for this long after a sighting the boss is looked for a
 const TWICE_MS = 2000; // it counts once it was found twice within this long: one sighting could be a fluke
 const MOVING_MS = 4, SWEEP_MS = 8; // how long one check may spend on each of these looks
 
-// In a crowd. On the real cave nothing but the boss came above 0.34, and with
-// four players on it the boss still passes 0.37 in every third picture or so.
-const GLIMPSE = 0.37;
+// In a crowd. On the real cave nothing but the boss came above 0.34 in the
+// pictures measured, yet with 0.37 a heap of regular monsters there made a false
+// alert about every 15 minutes (2026-12-20). With 0.40 a boss under four players
+// is still caught (5 of 5 drawn fights); with 0.43 it is not (3 of 5).
+const GLIMPSE = 0.40;
 const KIN_GAP = 0.04; // …and it has to be this much better than what the map's regular monsters get for the boss's pictures
 const KIN = { need: 0.55, max: 3, places: 8 }; // a regular monster in the place of a glimpse: it is covered up, and what is left has to do
 const AGREE = { times: 3, within: 15000, over: 0.33, sum: 0.2 }; // glimpses that make a sighting: three good ones, or more of the poor ones
@@ -138,8 +140,8 @@ export function withoutKin(frame, hit, sprite, world) {
 }
 
 /**
- * Under a crowd. Returns the newest glimpse once enough of them agree on a
- * place (AGREE), or null. What is glimpsed twice in exactly the same way is a
+ * Under a crowd. Returns the newest glimpse once enough of them agree on a place (AGREE), or null.
+ * What is glimpsed twice in exactly the same way is a
  * part of the scenery: that place is left alone.
  */
 function crowd(frame, world, boss, sprites, state, memory, now) {
@@ -179,7 +181,8 @@ function crowd(frame, world, boss, sprites, state, memory, now) {
  * looks.js); `memory.busy` are the places where something moves, the biggest
  * first (see things.js).
  * Returns { found, watched }. `found`: the bosses seen in this check, each
- * { id, name, x, y, w, h, share, off, which, sure }; `sure` from the second
+ * { id, name, x, y, w, h, share, off, which, how, score }, `how` the look that
+ * found it (near, moving, sweep or crowd); `sure` from the second
  * sighting within TWICE_MS, or when enough glimpses agree. `watched`: the
  * bosses that have pictures to go by.
  */
@@ -191,16 +194,15 @@ export function seekBosses(frame, world, memory, now) {
     if (!sprites?.length) continue;
     watched.push(boss);
     const state = (memory.boss[boss.id] ??= { at: null, seen: [] });
-    const got = (state.at && now - state.at.time < NEAR_MS ? near(frame, sprites, state.at) : null)
-      ?? moving(frame, sprites, state, memory.busy ?? [])
-      ?? sweep(frame, sprites, state)
-      ?? crowd(frame, world, boss, sprites, state, memory, now);
+    const looks = { near: () => (state.at && now - state.at.time < NEAR_MS ? near(frame, sprites, state.at) : null), moving: () => moving(frame, sprites, state, memory.busy ?? []), sweep: () => sweep(frame, sprites, state), crowd: () => crowd(frame, world, boss, sprites, state, memory, now) };
+    let got = null, how = null;
+    for (const [name, look] of Object.entries(looks)) if ((got = look())) { how = name; break; }
     state.seen = state.seen.filter((time) => now - time < TWICE_MS);
     if (!got) continue;
     const { x, y, w, h, share, off } = got.hit, { which } = got;
     state.at = { x, y, w, h, which, time: now };
     state.seen.push(now);
-    found.push({ id: boss.id, name: boss.name ?? "", x, y, w, h, share, off, which, sure: Boolean(got.sure) || state.seen.length >= 2 });
+    found.push({ id: boss.id, name: boss.name ?? "", x, y, w, h, share, off, which, how, score: got.hit.score, sure: Boolean(got.sure) || state.seen.length >= 2 });
   }
   return { found, watched };
 }
