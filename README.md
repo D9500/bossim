@@ -207,7 +207,7 @@ computer (File System Access), or to the browser's Downloads folder otherwise.
   Regular monsters that are followed by their pictures are never players.
 - The players log (`src/playersui.js`) says who came, when, and when they left.
   The name is read by Tesseract (`src/ocr.js`, one reader for the map and the
-  names); it counts once two readings agree or one is very sure. Names stay in
+  names); it counts once two readings agree. Names stay in
   the page's memory only.
 - The header shows the release number. It is also in the address of every
   file (`?v=N`), so a refresh always loads the new code. The number is

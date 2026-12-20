@@ -910,7 +910,10 @@ await test("who came, who left and what they are called", () => {
   assert.ok(left.every((v) => v.gone !== null && v.gone >= v.at));
   const back = step(() => [tag(120)], 6).came[0];
   assert.ok(back && back.name === "");
-  roster.heard(roster.unread(now), "DivineBlow", 95);
+  const again = roster.unread(now);
+  assert.equal(roster.heard(again, "DwvineBlow", 95), false, "one reading alone may be wrong");
+  roster.heard(again, "DivineBlow", 90);
+  roster.heard(again, "DivineBlow", 90);
   assert.equal(roster.visits.length, 2, "the same name within a minute: the same visit goes on");
   assert.equal(roster.visits.find((v) => v.name === "DivineBlow").gone, null);
   assert.deepEqual(["Nigihayami : hello all", "abc", "x_Nab7_x", "You have gained"].map(asName), ["", "", "xNab7x", ""]);

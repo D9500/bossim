@@ -216,14 +216,17 @@ export class Roster {
     return this.people.filter((one) => !one.name && one.last === now && one.seen >= 2 && one.reads < READS).sort((a, b) => a.reads - b.reads)[0] ?? null;
   }
 
-  /** What was read under somebody. Two readings that agree, or a very sure one, make the name. Returns whether the name is known now. */
+  /** What was read under somebody. Two readings that agree make the name; when none do, the surest one does. Returns whether the name is known now. */
   heard(one, text, sure = 0) {
     one.reads += 1;
-    const name = asName(text);
-    if (!name || one.name) return false;
-    const votes = (one.votes.get(name) ?? 0) + (sure >= 88 ? 2 : 1);
-    one.votes.set(name, votes);
-    if (votes < 2) return false;
+    if (one.name) return false;
+    const read = asName(text);
+    if (read) {
+      const old = one.votes.get(read) ?? { n: 0, sure: 0 };
+      one.votes.set(read, { n: old.n + 1, sure: Math.max(old.sure, sure) });
+    }
+    const [name, best] = [...one.votes].sort((a, b) => b[1].n - a[1].n || b[1].sure - a[1].sure)[0] ?? [];
+    if (!name || (best.n < 2 && (one.reads < READS || best.sure < 80))) return false;
     one.name = name;
     const old = this.visits.find((v) => v !== one.visit && v.name === name && v.gone !== null && one.last - v.gone < BACK);
     if (old && one.visit) { // out of sight for a moment: the same visit goes on
