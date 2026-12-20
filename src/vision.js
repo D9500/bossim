@@ -550,8 +550,54 @@ function scoreOf({ share, even, solid, low }, changed) {
  * all, and `places` is how many of the most promising places are.
  */
 export function findSprite(img, sprite, { area = null, tolerance = 30, quick = 0.57, need = 0.5, max = 3, places = 6, top = false } = {}) {
-  const { width: W, height: H, data } = img;
-  const { w, h, step, pairs, safe, fine, thin, cells } = sprite;
+  const rough = roughly(img, sprite, { area, quick, top });
+  if (!rough.length) return [];
+  rough.sort((a, b) => a.miss - b.miss);
+  return closely(img, sprite, rough.slice(0, places), { tolerance, need }).slice(0, max);
+}
+
+/**
+ * The same for a thing of which only one of many pictures (`sprites`) is on
+ * screen, and that may be mostly hidden. The quick pass is another one here:
+ * with most of it hidden, too few pairs of points are left to go by, but the
+ * safe points that do show still have their own colour. So for every picture,
+ * at every place in its `area` (a function: sprite -> where), it is counted
+ * how many do; the `places` with the most are looked at closely. Returns the
+ * best as { hit, which }, or null. Only in its own colours: with changed ones
+ * (see scoreOf) so little of it would never be enough.
+ */
+export function findAny(img, sprites, { area, tolerance = 30, need = 0.4, places = 40, least = 0.25 }) {
+  const { width: W, height: H, data } = img, all = [];
+  sprites.forEach(({ w, h, step, safe: { n, xy, rgb } }, which) => {
+    const box = area(sprites[which]), aside = Math.floor(w * 0.48);
+    const x0 = Math.max(-aside, Math.floor(box.x0)), x1 = Math.min(W - w + aside, Math.ceil(box.x1));
+    const y0 = Math.max(0, Math.floor(box.y0)), y1 = Math.min(H - h, Math.ceil(box.y1));
+    const allow = n - Math.ceil(n * least);
+    for (let y = y0; y <= y1; y += step) {
+      for (let x = x0; x <= x1; x += step) {
+        let miss = 0;
+        for (let i = 0; i < n && miss <= allow; i++) {
+          const xx = x + xy[i * 2], p = ((y + xy[i * 2 + 1]) * W + xx) * 4;
+          if (xx < 0 || xx >= W || Math.abs(data[p] - rgb[i * 3]) > tolerance || Math.abs(data[p + 1] - rgb[i * 3 + 1]) > tolerance || Math.abs(data[p + 2] - rgb[i * 3 + 2]) > tolerance) miss += 1;
+        }
+        if (miss <= allow) all.push({ x, y, miss: miss / n, which });
+      }
+    }
+  });
+  all.sort((a, b) => a.miss - b.miss);
+  const bySprite = new Map();
+  for (const r of all.slice(0, places)) bySprite.set(r.which, [...(bySprite.get(r.which) ?? []), r]);
+  let best = null;
+  for (const [which, list] of bySprite) {
+    const hit = closely(img, sprites[which], list, { tolerance, need, tones: false })[0];
+    if (hit && (!best || hit.score > best.hit.score)) best = { hit, which };
+  }
+  return best;
+}
+
+/** The quick pass of findSprite: the places worth a closer look, { x, y, miss }. */
+function roughly(img, { w, h, step, pairs }, { area, quick, top }) {
+  const { width: W, height: H } = img;
   const gray = (img.gray ??= toGray(img)); // kept with the image: many sprites are looked for in one
   const aside = Math.floor(w * 0.48);
   const limit = { x0: Math.max(-aside, Math.floor(area?.x0 ?? -aside)), y0: Math.max(0, Math.floor(area?.y0 ?? 0)), x1: Math.min(W - w + aside, Math.ceil(area?.x1 ?? W)), y1: Math.min(H - h, Math.ceil(area?.y1 ?? H)) };
@@ -560,13 +606,17 @@ export function findSprite(img, sprite, { area = null, tolerance = 30, quick = 0
   if (limit.x0 < 0) scan(gray, pairs.right, step, limit.x0, limit.y0, Math.min(-1, limit.x1), limit.y1, quick + 0.13, rough);
   if (limit.x1 > W - w) scan(gray, pairs.left, step, Math.max(W - w + 1, limit.x0), limit.y0, limit.x1, limit.y1, quick + 0.13, rough);
   if (top) scan(gray, pairs.top, step, Math.max(0, limit.x0), limit.y0, Math.min(W - w, limit.x1), limit.y1, quick + 0.16, rough);
-  if (!rough.length) return [];
-  rough.sort((a, b) => a.miss - b.miss);
+  return rough;
+}
+
+/** The close look of findSprite at some places: the ones where the sprite is, best first. */
+function closely(img, { w, h, step, safe, fine, thin, cells }, places, { tolerance, need, tones = true }) {
+  const { width: W, height: H, data } = img;
   const reach = Math.ceil(step / 2) + 1;
   const found = [];
   // The most promising places are looked at closely. Neighbouring grid points
   // of one place are each looked at: the true place is near only one.
-  for (const r of rough.slice(0, places)) {
+  for (const r of places) {
     let best = null;
     const look = (x, y, tables) => {
       const share = shareAt(data, W, H, x, y, thin, tolerance, tables, best?.share ?? 0.25);
@@ -574,7 +624,7 @@ export function findSprite(img, sprite, { area = null, tolerance = 30, quick = 0
     };
     const around = (tables) => { for (let dy = 1 - reach; dy <= reach; dy += 2) for (let dx = 1 - reach; dx <= reach; dx += 2) look(r.x + dx, r.y + dy, tables); };
     around(AS_IS);
-    const tone = best?.share >= 0.6 ? null : toneAt(data, W, H, r.x, r.y, safe); // in its own colours it is hardly there: in others, perhaps
+    const tone = !tones || best?.share >= 0.6 ? null : toneAt(data, W, H, r.x, r.y, safe); // in its own colours it is hardly there: in others, perhaps
     if (tone) around(tone);
     if (!best) continue;
     const { tables } = best;
@@ -599,5 +649,5 @@ export function findSprite(img, sprite, { area = null, tolerance = 30, quick = 0
     if (same < 0) found.push(got);
     else if (got.score > found[same].score) found[same] = got;
   }
-  return found.sort((a, b) => b.score - a.score).slice(0, max);
+  return found.sort((a, b) => b.score - a.score);
 }

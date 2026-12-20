@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { changeRatio, colorBox, hasNameTag, colorRatio, dilate, findBlobs, findMatches, findSprite, flipImage, makeSprite, resizeImage, shrink, toGray } from "../src/vision.js";
-import { TYPES, Tracker, gameScale, newDetector } from "../src/detectors.js";
+import { TYPES, Tracker, gameScale, newDetector, withoutKin } from "../src/detectors.js";
 import { youtubeId } from "../src/song.js";
 import { ShotPlan, shotName } from "../src/shots.js";
 import { DEFAULTS as NOTIFY, FORMER_TEXTS, Notifier, discordBody, fill, validWebhook } from "../src/notify.js";
@@ -452,7 +452,9 @@ await test("only a boss found by its own picture alerts; regular monsters are re
   });
   assert.deepEqual([out.value, watch.counted, out.boxes.length, out.watch, out.why, out.fits], [0, 0, 0, "picture", null, true]);
   assert.deepEqual(out.named.map((m) => [m.name, m.count]).sort(), [["Other", 1], ["Small", 2]], "recognised by name");
-  assert.deepEqual(out.mobs.map((m) => [m.name, m.x, m.y]).sort(), [["Other", 560 - 59 * 4, 285], ["Small", 40 + 59 * 3, 280], ["Small", 440 + Math.round(40 * Math.sin(59 / 3)), 290]].sort(), "each framed at its place");
+  // On a busy computer a check may leave one monster for the next: its frame is then one step (at most 14 pixels) behind.
+  const places = [["Other", 560 - 59 * 4, 285], ["Small", 40 + 59 * 3, 280], ["Small", 440 + Math.round(40 * Math.sin(59 / 3)), 290]];
+  assert.ok(places.every(([name, x, y]) => out.mobs.filter((m) => m.name === name && Math.abs(m.x - x) <= 14 && m.y === y).length === 1) && out.mobs.length === 3, "each framed at its place");
   assert.equal(out.marks.length, 0, "and nothing is left unexplained");
   assert.match(out.info, /מחפש לפי התמונה: .*Boss/);
 
@@ -556,6 +558,44 @@ await test("the size the game is drawn at is found out, and a regular monster dr
   assert.ok(Math.abs(big.size - 2) < 0.06, `the pictures are asked for at that size: ${big.size}`);
   const visit = run(1, (frame) => paste(frame, BOSS, 300, 200), 12);
   assert.equal(visit.counted, 1, "a boss that is there from the start is told from its kin at once");
+});
+
+await test("a boss that players stand on is found by glimpses of it; the same crowd without it, and scenery like it, are not", () => {
+  const look = (image) => ({ state: "ready", sprites: spritesOf([{ pose: "stand0", image }]), images: [{ pose: "stand0", image }] });
+  const world = { ref: { w: 60, h: 50 }, refName: "Small", mapId: "m", mobs: [{ id: "s", name: "Small", w: 60, h: 50 }], bosses: [{ id: "b", name: "Boss", w: 120, h: 100 }], muted: [], lookScale: 1,
+    looks: { s: look(SMALL), b: look(BOSS) } };
+  const walk = (f, i) => { paste(f, SMALL, 20 + (i * 3) % 120, 290); paste(f, flipImage(SMALL), 560 - (i * 3) % 60, 60); };
+  // Three players, 34 wide and 62 high, who step about on it, and a number over them: at times a third of the boss shows, at times next to nothing.
+  const crowd = (f, i, x) => {
+    for (const [n, color] of [[0, [40, 60, 130]], [1, [130, 50, 60]], [2, [60, 110, 60]]]) rect(f, x + 8 + n * 36 + Math.round(13 * Math.sin(i / 2 + n * 2)), 250, 34, 62, color);
+    rect(f, x + 30, 205 + (i % 4) * 3, 60, 16, [255, 150, 40]);
+  };
+  const at = (i) => 300 + Math.round(i * 0.7);
+  const first = watchRun(world);
+  first.run(40, (f, i) => { if (i > 1) walk(f, i); });
+  const bare = cave(640, 360);
+  paste(bare, BOSS, at(5), 212);
+  crowd(bare, 5, at(5));
+  assert.ok((findSprite(bare, world.looks.b.sprites[0], { need: 0.1 })[0]?.score ?? 0) < 0.55, "too little of it shows for one look to be enough");
+  const out = first.run(60, (f, i) => { walk(f, i + 40); paste(f, BOSS, at(i), 212); crowd(f, i, at(i)); });
+  assert.equal(first.counted, 1, "a few glimpses at one place are the boss");
+  assert.equal(out.bosses[0]?.name, "Boss");
+
+  // A regular monster that looks like a part of the boss is covered up before a glimpse counts; one that stands in front of the boss hides only itself.
+  const frame = cave(640, 360), sprite = world.looks.b.sprites[0];
+  paste(frame, SMALL, 330, 262);
+  assert.ok(withoutKin(frame, { x: 300, y: 212, w: 120, h: 100, score: 0.4 }, sprite, world) < 0.2, "only a regular monster was there");
+  paste(frame, BOSS, 300, 212);
+  paste(frame, SMALL, 392, 270);
+  assert.ok(withoutKin(frame, { x: 300, y: 212, w: 120, h: 100, score: 0.7 }, sprite, world) > 0.4, "the boss behind it is still there");
+
+  const without = watchRun(world);
+  without.run(160, (f, i) => { if (i < 2) return; walk(f, i); paste(f, SMALL, at(i) + 30, 262); crowd(f, i, at(i)); });
+  assert.equal(without.counted, 0, "the same crowd around a regular monster");
+
+  const scenery = watchRun(world);
+  scenery.run(120, (f, i) => { if (i < 2) return; walk(f, i); if (i > 40) { paste(f, BOSS, 300, 212); crowd(f, 5, 300); } });
+  assert.equal(scenery.counted, 0, "what is glimpsed again in exactly the same way is a part of the scenery");
 });
 
 await test("text read from the screen finds the right map", () => {

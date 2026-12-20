@@ -15,7 +15,7 @@ export const SITE = {
   repo: "https://github.com/D9500/screen-vision",
   issues: "https://github.com/D9500/screen-vision/issues",
   author: { name: "D9500", url: "https://github.com/D9500" },
-  release: 11.3,
+  release: 11.4,
   preview: 0, // 0 for the released version; a preview is served from a folder named next/
   updated: "2026-12-19", // the day these words last changed
   languages: ["he", "en"],

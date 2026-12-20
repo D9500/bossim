@@ -60,6 +60,16 @@
   the screen's colours differ from the picture's. Up to half of the boss may be
   outside the side of the screen, and its lower part behind the bar at the
   bottom. With changed colours a higher score is asked for.
+- A boss under a crowd (release 11.4): players who stand on it leave little of
+  it to see, and never the same part for long. Where things move, anywhere in
+  the shared picture, all of the boss's pictures are looked for at once, and a
+  much weaker match is noted as a glimpse. Three good glimpses (or more poor
+  ones) that agree on one place within 15 seconds are the boss (`glimpse` in
+  `src/detectors.js`). A glimpse has to be clearly better than what the map's
+  regular monsters get for the boss's pictures (`kinScore`), it has to hold
+  with the regular monsters there covered up (`withoutKin`), and what is
+  glimpsed twice in exactly the same way is scenery and is left alone. This
+  waits until the size of the game is settled, about 3 seconds.
 - How big the game is drawn (release 11.3) is measured on the monsters
   themselves, from about 0.4 to 3 times the original size, and the pictures
   are prepared again at that size. Until it is settled, what looks like a boss
@@ -99,9 +109,10 @@
 - The map can also be typed by hand; automatic reading then stays off until
   it is switched back on.
 
-Not yet checked against the real game: how well the pictures match the game
-as the game itself draws it. It was checked with the game's real pictures
-drawn into a page: on the demo screen, and through Chrome's own screen sharing
+On the real game (The Grave of Mushmom, 2026-12-19, a 1372×842 window) the
+regular monsters were recognised by their pictures, and they are as big on
+screen as in them. Not yet seen there: the boss itself. That was checked with the game's
+real pictures drawn into a page: on the demo screen, and through Chrome's own screen sharing
 of a second tab at one pixel to one (frames arrive as I420 video, 1536×864).
 There (release 11.3) four visits of the boss gave four alerts, about 0.7 s
 after it came in, and none without a boss; its picture was found at 81% to
@@ -109,8 +120,11 @@ after it came in, and none without a boss; its picture was found at 81% to
 visits gave three alerts (about 50 ms). In a drawn scene of the cave the boss
 was also found on every visit when half of it was outside the screen, when its
 lower 40% was behind the bar, on a darker, brighter or tinted screen, and with
-the game drawn from 0.5 to 2.4 times its size. What still fails: players who
-stand on the boss and hide most of it.
+the game drawn from 0.5 to 2.4 times its size. With four players on the boss (release
+11.4), drawn into a picture of the real cave, all 12 visits of 20 seconds gave
+an alert, 2 to 3.5 seconds after the boss came in on average, and 1,400 checks of
+the same crowd without it gave none. What still fails: a boss that is there for
+about a second in the middle of a fight is caught half of the time.
 MeowDB (NiaDB) is not used: its reuse policy asks for permission before any
 automated use of its data.
 

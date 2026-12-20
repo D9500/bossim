@@ -1,7 +1,7 @@
 // Detector types and the counting rules. No DOM.
 // A detector looks at one region of the frame and returns one number.
 // To teach the system something new, add a type here: nothing else changes.
-import { changeRatio, colorRatio, dilate, findBlobs, findMatches, findSprite, flipImage, hasNameTag, makeSprite, resizeImage, shrink, toGray } from "./vision.js";
+import { changeRatio, colorRatio, dilate, findAny, findBlobs, findMatches, findSprite, flipImage, hasNameTag, makeSprite, resizeImage, shrink, toGray } from "./vision.js";
 import { t } from "./i18n.js";
 
 const LEARN = 40; // moving things to see before "usual size" is known, and before anything is counted by size
@@ -16,6 +16,17 @@ const AGAIN = { need: 0.45, quick: 0.45, max: 1 };
 // the game, the one most like it gets 0.49 (Axe Stump, for Stumpy).
 const FIRST = { need: 0.55, max: 1 };
 const MOB = { need: 0.5 }; // a regular monster
+// In a crowd little of the boss is left to see, and never the same part for
+// long. One such glimpse proves nothing; a few of them at one place do. On the
+// real cave nothing but the boss came above 0.34, and with four players
+// standing on it the boss still passes 0.37 in every third picture or so.
+const GLIMPSE = { need: 0.37 };
+const GLIMPSE_REST = 150; // a computer that needs more than this many milliseconds for a look into a crowd takes every other one, as long as nothing was glimpsed
+const KIN = { need: 0.55, max: 3, places: 8 }; // a regular monster in the place of a glimpse: it is covered up, and what is left has to do
+const GLIMPSES = 3; // glimpses that make a sighting, at least…
+const WORTH = { over: 0.33, sum: 0.2 }; // …and what they score above what anything in a cave may get has to add up to this: three good ones, or more of the poor ones
+const GLIMPSE_MS = 15000; // …when they come within this long
+const KIN_GAP = 0.04; // a glimpse has to be this much better than what the map's regular monsters get for the boss's pictures
 const SPOT_MS = 4; // how long one check may spend on the places where something big moves
 const SWEEP_MS = 8; // …and looking for bosses all over the picture
 const NAME_MS = 6; // …and asking which regular monsters stand in the moving things
@@ -28,6 +39,7 @@ const FIT_MS = 14; // how long one check may spend on finding out how big the ga
 const FIT_REST = 10000; // …and the pause after all sizes were tried in vain
 const LIKE = 18; // a size is believed only from a frame whose colours are this near to what is there: at the right size 3 to 18 were measured, at a wrong one 21 and more
 const SIZES = Array.from({ length: 54 }, (_, i) => 0.4 * 1.04 ** i); // the enlargements tried, 0.4 to 3.2: one of them is within 2% of any
+const PLAIN = 0.85; // a regular monster of which this much fits is in full view, and not a part of a bigger one
 const TRIED = 60; // things of a monster's size to try the pictures on, with none found, before saying so
 
 export const TYPES = {
@@ -98,6 +110,133 @@ const ltr = (text) => `\u2066${text}\u2069`;
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /**
+ * Where in the whole shared picture things move: memory.busy, boxes in the
+ * coordinates of `frame`, the biggest first. The marked area may be a strip
+ * at the bottom, and the boss may come on any platform. Nothing is noted
+ * while the whole picture moves (the camera scrolls).
+ */
+function watchMotion(frame, memory) {
+  const full = (frame.gray ??= toGray(frame));
+  const f = Math.max(1, Math.ceil(Math.max(full.w, full.h) / 320));
+  const g = shrink(full, f), n = g.data.length;
+  memory.busy = [];
+  if (memory.still?.length !== n) { memory.still = Float32Array.from(g.data); return; }
+  const still = memory.still, mask = new Uint8Array(n);
+  let moving = 0;
+  for (let i = 0; i < n; i++) if (Math.abs(g.data[i] - still[i]) > 28) { mask[i] = 1; moving++; }
+  const all = moving > n * 0.4;
+  for (let i = 0; i < n; i++) still[i] += (g.data[i] - still[i]) * (all ? 0.5 : mask[i] ? 0.003 : 0.05);
+  if (all) return;
+  memory.busy = findBlobs(dilate(dilate(mask, g.w, g.h), g.w, g.h), g.w, g.h, 20)
+    .map((b) => ({ x: b.x * f, y: b.y * f, w: b.w * f, h: b.h * f })).sort((a, b) => b.w * b.h - a.w * a.h);
+}
+
+/**
+ * How much like the boss the map's regular monsters are: the best score any of
+ * them gets for one of the boss's pictures, each standing alone. Glimpses have
+ * to be better than that. Spread over a few checks, like measuring.
+ */
+function* kinScore(world, boss) {
+  const ready = bothWays(framesOf(world, boss).slice(0, 8)).map(({ image, flip }) => makeSprite(flip ? flipImage(image) : image)).filter(Boolean);
+  let best = 0;
+  for (const m of (world.mobs ?? []).slice(0, 6)) {
+    for (const { image } of framesOf(world, m).slice(0, 5)) {
+      const w = Math.max(image.width, boss.w ?? 0) + 60, h = Math.max(image.height, boss.h ?? 0) + 60;
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (let i = 0; i < data.length; i += 4) { data[i] = data[i + 1] = data[i + 2] = 40; data[i + 3] = 255; }
+      const x0 = (w - image.width) >> 1, y0 = h - image.height - 20;
+      for (let y = 0; y < image.height; y++) {
+        for (let x = 0; x < image.width; x++) {
+          const p = (y * image.width + x) * 4;
+          if (image.data[p + 3] >= 128) data.set(image.data.subarray(p, p + 3), ((y + y0) * w + x + x0) * 4);
+        }
+      }
+      const alone = { width: w, height: h, data };
+      for (const sprite of ready) {
+        best = Math.max(best, findAny(alone, [sprite], { area: () => ({ x0: 0, y0: 0, x1: w, y1: h }), need: 0.2 })?.hit.score ?? 0);
+        yield;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * What is left of a glimpse at `hit` once the regular monsters there are
+ * covered up: the score of `sprite` again, 0 when nothing is. A small monster
+ * alone, in the right pose and before the right wall, is enough like a part
+ * of its big kin; one that merely stands in front of the boss is not all
+ * there is to see.
+ */
+export function withoutKin(frame, hit, sprite, world) {
+  const pad = 24, x0 = Math.max(0, Math.floor(hit.x) - pad), y0 = Math.max(0, Math.floor(hit.y) - pad);
+  const w = Math.min(frame.width, Math.ceil(hit.x + hit.w) + pad) - x0, h = Math.min(frame.height, Math.ceil(hit.y + hit.h) + pad) - y0;
+  const part = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+  for (let y = 0; y < h; y++) part.data.set(frame.data.subarray(((y + y0) * frame.width + x0) * 4, ((y + y0) * frame.width + x0 + w) * 4), y * w * 4);
+  const others = [];
+  for (const kind of kindsOf(world)) for (const one of kind.sprites) if (one.w <= w && one.h <= h) others.push(...findSprite(part, one, KIN));
+  for (const o of others) {
+    for (let y = Math.max(0, o.y); y < Math.min(h, o.y + o.h); y++) for (let x = Math.max(0, o.x); x < Math.min(w, o.x + o.w); x++) part.data.set([255, 0, 255], (y * w + x) * 4);
+  }
+  if (!others.length) return hit.score;
+  const x = hit.x - x0, y = hit.y - y0;
+  return findAny(part, [sprite], { area: () => ({ x0: x - 3, x1: x + 3, y0: y - 3, y1: y + 3 }), need: 0.1, least: 0.1 })?.hit.score ?? 0;
+}
+
+/**
+ * Looks for a boss that is mostly hidden: closely, in one of the places where
+ * something moves (or where it was glimpsed a moment ago), for what little of
+ * it can be seen. Returns the newest glimpse once enough of them agree on a
+ * place (GLIMPSES, WORTH), or null. What is glimpsed twice in exactly the same way is a part of
+ * the scenery: that place is left alone.
+ */
+function glimpse(frame, world, boss, sprites, state, memory, now) {
+  const kin = (memory.kinBars ??= new Map()), name = `${world.mapId ?? ""}:${boss.id}`;
+  if (!kin.has(name)) kin.set(name, { bar: null, work: kinScore(world, boss) });
+  const known = kin.get(name);
+  if (known.bar === null) {
+    for (const until = clock.now() + FIT_MS; known.bar === null && clock.now() < until;) {
+      const { done, value } = known.work.next();
+      if (done) known.bar = Math.max(GLIMPSE.need, value + KIN_GAP);
+    }
+    return null;
+  }
+  // Before the size is known, so little of a picture tells nothing. And a boss
+  // too much like the others is left to a good look.
+  if (!memory.pic?.settled || known.bar >= FIRST.need) return null;
+  state.glimpses = (state.glimpses ?? []).filter((g) => now - g.time < GLIMPSE_MS);
+  state.scenery = (state.scenery ?? []).filter((g) => now - g.time < 60000);
+  const last = state.glimpses.at(-1), { w, h } = sprites[0];
+  const busy = (memory.busy ?? []).filter((b) => b.w >= w * 0.4 && b.h >= h * 0.4).slice(0, 5);
+  if (state.rest) { state.rest = false; return null; }
+  const began = clock.now();
+  state.round = (state.round ?? 0) + 1;
+  const within = (b) => (s) => ({ x0: b.x - s.w * 0.4, x1: b.x + b.w - s.w * 0.6, y0: b.y - s.h * 0.4, y1: b.y + b.h - s.h * 0.6 });
+  const around = (g) => (s) => ({ x0: g.middle - s.w / 2 - 50, x1: g.middle - s.w / 2 + 50, y0: g.feet - s.h - 30, y1: g.feet - s.h + 30 });
+  // Around the last glimpse, or in the biggest crowd: on every check. The other places take turns, in every other one.
+  const areas = last && now - last.time < NEAR_MS ? [around(last)] : busy.slice(0, 1).map(within);
+  const others = last && now - last.time < NEAR_MS ? busy : busy.slice(1);
+  if (others.length && state.round % 2) areas.push(within(others[(state.round >> 1) % others.length]));
+  let got = null;
+  for (const area of areas) got ??= findAny(frame, sprites, { area, need: known.bar });
+  const plain = got && withoutKin(frame, got.hit, sprites[got.which], world) >= known.bar;
+  state.rest = clock.now() - began > GLIMPSE_REST && !state.glimpses.length;
+  if (!plain) return null;
+  const { hit, which } = got;
+  const one = { middle: hit.x + hit.w / 2, feet: hit.y + hit.h, score: hit.score, which, time: now };
+  const alike = (g) => g.which === which && Math.abs(g.middle - one.middle) < 2 && Math.abs(g.feet - one.feet) < 2 && Math.abs(g.score - one.score) < 0.012;
+  const near = (g, room) => Math.abs(g.middle - one.middle) < room && Math.abs(g.feet - one.feet) < room;
+  if (state.glimpses.some(alike)) state.scenery.push(one);
+  if (state.scenery.some((g) => near(g, 12))) {
+    state.glimpses = state.glimpses.filter((g) => !near(g, 12));
+    return null;
+  }
+  state.glimpses.push(one);
+  const agree = state.glimpses.filter((g) => near(g, Math.min(200, 60 + (now - g.time) * 0.03))); // it walks on meanwhile
+  return agree.length >= GLIMPSES && agree.reduce((sum, g) => sum + g.score - WORTH.over, 0) >= WORTH.sum ? { hit, which } : null;
+}
+
+/**
  * Looks for the map's bosses by their pictures, anywhere in `frame`: the whole
  * shared picture, not only the marked area (a boss is too important to miss
  * because a corner of it sticks out of the area).
@@ -106,7 +245,8 @@ const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h 
  * a moment ago, with every picture; where something big moved in the check
  * before (memory.spots), more closely, as it may be half hidden in a fight;
  * and all over the picture, a few of the pictures in every check, all of them
- * within a second or two.
+ * within a second or two. When all that finds nothing, it may be hidden in a
+ * crowd: see glimpse.
  * Returns { found, watched }. `found`: the bosses seen in this check, each
  * { id, name, x, y, w, h, share, sure }; `sure` from the second sighting
  * within TWICE_MS. `watched`: the bosses that have pictures to go by.
@@ -156,11 +296,16 @@ export function seekBosses(frame, world, memory, now) {
       const top = state.sweeps % 3 === 0; // now and then: is its lower half behind something?
       tryAll("next", 2, clock.now() + SWEEP_MS, (sprite) => findSprite(frame, sprite, { ...FIRST, top })[0]);
     }
+    let crowded = false;
+    if (!hit) {
+      const got = glimpse(frame, world, boss, sprites, state, memory, now);
+      if (got) [hit, which, crowded] = [got.hit, got.which, true];
+    }
     state.seen = state.seen.filter((time) => now - time < TWICE_MS);
     if (!hit) continue;
     state.at = { x: hit.x, y: hit.y, w: hit.w, h: hit.h, time: now, which };
     state.seen.push(now);
-    found.push({ id: boss.id, name: boss.name ?? "", x: hit.x, y: hit.y, w: hit.w, h: hit.h, share: hit.share, off: hit.off, which, sure: state.seen.length >= 2 });
+    found.push({ id: boss.id, name: boss.name ?? "", x: hit.x, y: hit.y, w: hit.w, h: hit.h, share: hit.share, off: hit.off, which, sure: crowded || state.seen.length >= 2 });
   }
   return { found, watched };
 }
@@ -210,7 +355,7 @@ function followMobs(frame, world, memory, now) {
     }
     if (hit) {
       if (which !== m.which) after[`${m.kind}:${m.which}`] = which;
-      kept.push({ kind: m.kind, name: m.name, x: hit.x, y: hit.y, w: hit.w, h: hit.h, which, time: now });
+      kept.push({ kind: m.kind, name: m.name, x: hit.x, y: hit.y, w: hit.w, h: hit.h, which, off: hit.off, share: hit.share, time: now });
     } else if (now - m.time < 1200 && !kept.some((o) => sameOne(o, m))) kept.push(m);
   }
   const waiting = list.slice(done).filter((m) => now - m.time < 1200 && kinds.some((k) => k.id === m.kind));
@@ -264,7 +409,7 @@ function askThings(frame, at, things, f, world, memory, now, made) {
         let more = 0;
         for (const hit of findSprite(frame, sprite, { area, ...MOB, max: 3, places: 4 })) {
           if (memory.mobs.some((m) => sameOne(m, hit))) continue;
-          memory.mobs.push({ kind: kind.id, name: kind.name, x: hit.x, y: hit.y, w: hit.w, h: hit.h, which, time: now });
+          memory.mobs.push({ kind: kind.id, name: kind.name, x: hit.x, y: hit.y, w: hit.w, h: hit.h, which, off: hit.off, share: hit.share, time: now });
           more += 1;
         }
         got += more;
@@ -338,16 +483,19 @@ function measure(...args) {
  * Takes note of a size the game seems to be drawn at. Once two of the last few
  * agree on the one the pictures were prepared for, the size is settled:
  * memory.pic.settled. When they agree on another, that is returned, for the
- * pictures to be prepared again; until then nothing is settled.
+ * pictures to be prepared again; until then nothing is settled. A pair that
+ * fits clearly worse than another one measured here is no proof: on a screen
+ * twice as big, a small monster fits somewhere inside a big one, more or less.
  */
 function noteSize({ size, off }, made, memory) {
   const { sizes } = memory.pic;
   if (off > LIKE) return null;
-  const other = sizes.find((o) => Math.abs(o / size - 1) < 0.02);
-  sizes.push(size);
-  if (sizes.length > 6) sizes.shift();
+  const other = sizes.find((o) => Math.abs(o.size / size - 1) < 0.02);
+  sizes.push({ size, off });
+  if (sizes.length > 6) sizes.splice(sizes.findIndex((o) => o.off === Math.max(...sizes.map((one) => one.off))), 1); // the worst one goes
   if (!other) return null;
-  const agreed = (other + size) / 2;
+  const agreed = (other.size + size) / 2, best = Math.min(other.off, off);
+  if (sizes.some((o) => o.off < best * 0.7 && Math.abs(o.size / agreed - 1) >= 0.03)) return null;
   if (Math.abs(agreed / made - 1) < 0.025) {
     memory.pic.settled = true;
     memory.sized = undefined; // not needed any more
@@ -461,11 +609,12 @@ TYPES.outlier = {
     const made = world?.lookScale ?? 1; // the enlargement the pictures were prepared for
     const mapId = world?.mapId ?? null;
     const size = `${frame.width}x${frame.height}`; // another size of picture: the game may be drawn at another size too
-    if (!memory.pic || memory.pic.scale !== made || memory.pic.map !== mapId || memory.pic.size !== size) Object.assign(memory, { pic: { scale: made, map: mapId, size, tried: 0, known: 0, busy: 0, settled: false, sizes: [], probes: 0, odd: 0, again: 0, work: null }, mobs: [], after: {}, asked: new Map(), spots: [], sizing: undefined, sized: undefined });
+    if (!memory.pic || memory.pic.scale !== made || memory.pic.map !== mapId || memory.pic.size !== size) Object.assign(memory, { pic: { scale: made, map: mapId, size, tried: 0, known: 0, busy: 0, settled: false, sizes: [], probes: 0, odd: 0, quick: 1, patience: 15, again: 0, work: null }, mobs: [], after: {}, asked: new Map(), spots: [], sizing: undefined, sized: undefined });
 
     // The bosses, by their pictures. Only one that was found twice in a row counts.
     const cost = { seek: clock.now(), follow: 0, ask: 0, size: 0 }; // milliseconds each part of this check took
     const { found, watched } = seekBosses(frame, world, memory, now);
+    if (watched.length) watchMotion(frame, memory);
     cost.seek = clock.now() - cost.seek;
     cost.follow = clock.now();
     followMobs(frame, world, memory, now);
@@ -633,15 +782,33 @@ TYPES.outlier = {
           const { done, value } = memory.pic.work.next();
           if (!done) continue;
           memory.pic.work = null;
+          if (memory.pic.short) { // it can only confirm the size the pictures have; anything else is for the long way to find out
+            if (value?.off <= LIKE && Math.abs(value.size / made - 1) < 0.025) note(value);
+            else memory.pic.quick = 0;
+            break;
+          }
           if (!value || value.off > LIKE) memory.pic.odd += 1; // it only looked like that monster
           note(value);
           break;
         }
       } else if (memory.mobs.length && now >= memory.pic.again && (memory.pic.odd < 2 || memory.pic.probes % 2)) {
-        const mob = memory.mobs[memory.pic.probes % memory.mobs.length], frames = framesOf(world, { id: mob.kind }).slice(0, 5);
-        memory.pic.probes += 1;
-        memory.pic.again = now + (memory.pic.probes > 20 ? FIT_REST : 400); // another one a little later, in another pose
-        if (frames.length) memory.pic.work = measuring(frame, { ...mob }, bothWays(frames), 0.75, 1.45, memory);
+        // The short way: one in full view that fits well just now, in the very pose it was recognised in, at sizes near that. It takes
+        // a moment. When there is none for a while, or it does not work out: any of them, in all its poses.
+        const best = memory.pic.quick > 0 ? memory.mobs.filter((m) => m.time === now && m.off <= LIKE && m.share >= PLAIN).sort((a, b) => a.off - b.off)[0] : null;
+        const wait = memory.pic.quick > 0 && !best && memory.pic.patience-- > 0; // none fits well at this moment; in the next one, perhaps
+        if (!wait) {
+          const mob = best ?? memory.mobs[memory.pic.probes % memory.mobs.length], frames = framesOf(world, { id: mob.kind });
+          const seen = kindsOf(world).find((kind) => kind.id === mob.kind)?.sprites[mob.which];
+          const same = best ? frames.filter((one) => one.pose === seen?.pose).map(({ image }) => ({ image, flip: Boolean(seen.flip) })) : [];
+          memory.pic.short = same.length > 0;
+          memory.pic.probes += 1;
+          memory.pic.again = now + (memory.pic.probes > 20 ? FIT_REST : 400); // another one a little later, in another pose
+          // One size fitted best so far, and the pictures have another: every other time, it is tried first.
+          const top = memory.pic.sizes.reduce((a, b) => (!a || b.off < a.off ? b : a), null), hint = top ? top.size / made : 1;
+          const [from, to] = Math.abs(hint - 1) >= 0.025 && memory.pic.probes % 2 ? [hint * 0.94, hint * 1.06] : [0.75, 1.45];
+          if (memory.pic.short) memory.pic.work = measuring(frame, { ...mob }, same, 0.86, 1.17, memory);
+          else if (frames.length) memory.pic.work = measuring(frame, { ...mob }, bothWays(frames.slice(0, 5)), from, to, memory);
+        }
       } else if (lost) {
         note(seekSize(frame, world, memory, now, auto));
         if (memory.pic.probes % 2 === 0) memory.pic.probes += now >= memory.pic.again ? 1 : 0; // in turns with the above
