@@ -395,6 +395,10 @@ dialog.wide { width: min(720px, calc(100vw - 32px)); }
 .about h3 { margin-top: 10px; font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.35; }
 .about p, .about li, .about dd { max-width: 78ch; color: var(--muted); font-size: 15px; line-height: 1.65; }
 .about .lead { color: var(--text); font-size: 16px; }
+.about-row { border-top: 1px solid var(--line); padding-top: 10px; }
+.about-row > summary h2 { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; }
+.about-row > summary:hover h2 { text-decoration: underline; text-underline-offset: 4px; }
+.about-row[open] { padding-bottom: 12px; }
 .shot { margin: 4px 0; display: grid; gap: 6px; }
 .shot img { display: block; width: 100%; max-width: 960px; height: auto; border: 1px solid var(--line-2); border-radius: var(--radius-s); }
 .shot figcaption { color: var(--faint); font-size: 13px; }
@@ -506,12 +510,13 @@ body.floating { min-height: 100vh; background: var(--bg); overflow: auto; } body
 .boss-log .fold #bossRows { margin-top: 8px; }
 
 /* The players log: opens and closes */
-.players-log > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; min-height: 32px; }
-.players-log > summary::-webkit-details-marker { display: none; }
-.players-log > summary::after { content: ""; width: 8px; height: 8px; margin-inline-start: auto; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); flex: none; }
-.players-log[open] > summary::after { transform: rotate(-135deg); }
+.players-log > summary, .about-row > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; min-height: 32px; }
+.players-log > summary::-webkit-details-marker, .about-row > summary::-webkit-details-marker { display: none; }
+.players-log > summary::after, .about-row > summary::after { content: ""; width: 8px; height: 8px; margin-inline-start: auto; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); flex: none; }
+.players-log[open] > summary::after, .about-row[open] > summary::after { transform: rotate(-135deg); }
+.about-row > summary { min-height: 44px; }
 .players-log > summary h2 { margin: 0; } .players-log > summary .note { margin: 0; }
-.players-log[open] > * + * { margin-top: 10px; }
+.players-log[open] > * + *, .about-row[open] > * + * { margin-top: 10px; }
 #playerRows { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; display: grid; gap: 6px; }
 #playerRows:empty::after { content: attr(data-empty); color: var(--faint); font-size: 13px; }
 .pr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; padding: 7px 10px; border-radius: 9px; background: var(--card-2); border-inline-start: 3px solid var(--line-2); font-size: 13.5px; }

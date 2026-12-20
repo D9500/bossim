@@ -226,7 +226,12 @@ function endScripts(lang, app) {
 
 // ---------- The tool's page ----------
 
-/** The block of words under the tool: what it is, how it works, the bosses, questions and answers. */
+/**
+ * The block of words under the tool: what it is, and in rows that open with a
+ * click, how it works, the bosses, questions and answers. The rows are closed
+ * to keep the page short; all their words are in the page itself, so search
+ * engines and language models read them without opening anything.
+ */
 function about(lang, facts, atlas) {
   const text = HOME[lang];
   const a = text.about;
@@ -236,37 +241,40 @@ function about(lang, facts, atlas) {
     `<td lang="en" dir="ltr">${esc(map.street ? `${map.street}: ${map.name}` : map.name)}</td>`,
     `<td dir="ltr">${boss.w && boss.h ? `${Math.round(boss.w)}×${Math.round(boss.h)}` : ""}</td>`,
   ].join(""));
+  const row = (id, icon, title, body) => [
+    `        <details class="about-row" id="${id}">`,
+    `          <summary><h2>${iconMarkup(icon, 18)}${title}</h2></summary>`,
+    ...body.map((line) => `    ${line}`),
+    "        </details>",
+  ];
   return [
     '    <div class="about" id="about">',
     '      <section aria-labelledby="aboutTitle">',
     `        <h2 id="aboutTitle">${a.heading}</h2>`,
     `        <p class="lead">${put(a.lead, facts)}</p>`,
-    '        <figure class="shot">',
-    `          <img src="${up(lang)}shot-${lang}.webp" width="${SITE.shot.width}" height="${SITE.shot.height}" loading="lazy" decoding="async" alt="${esc(a.shotAlt)}">`,
-    `          <figcaption>${a.shotCaption}</figcaption>`,
-    "        </figure>",
-    `        <h3>${a.how}</h3>`,
-    '        <ol class="how">',
-    ...a.steps.map(([title, body]) => `          <li><b>${title}</b> ${put(body, facts)}</li>`),
-    "        </ol>",
-    `        <h3>${a.factsHeading}</h3>`,
-    '        <dl class="short">',
-    ...a.facts.map(([name, value]) => `          <div><dt>${name}</dt><dd>${put(value, facts)}</dd></div>`),
-    "        </dl>",
-    "      </section>",
-    '      <section aria-labelledby="bossesTitle">',
-    `        <h2 id="bossesTitle">${a.bossesHeading}</h2>`,
-    `        <p>${a.bossesIntro}</p>`,
-    '        <table class="boss-table" aria-labelledby="bossesTitle">',
-    `          <thead><tr>${a.bossColumns.map((name) => `<th scope="col">${name}</th>`).join("")}</tr></thead>`,
-    "          <tbody>",
-    ...rows.map((row) => `            <tr>${row}</tr>`),
-    "          </tbody>",
-    "        </table>",
-    "      </section>",
-    '      <section aria-labelledby="faqTitle">',
-    `        <h2 id="faqTitle">${a.faqHeading}</h2>`,
-    ...text.faq.flatMap(([question, answer]) => [`        <h3>${question}</h3>`, `        <p>${put(answer, facts)}</p>`]),
+    ...row("how", "screen", a.how, [
+      '        <figure class="shot">',
+      `          <img src="${up(lang)}shot-${lang}.webp" width="${SITE.shot.width}" height="${SITE.shot.height}" loading="lazy" decoding="async" alt="${esc(a.shotAlt)}">`,
+      `          <figcaption>${a.shotCaption}</figcaption>`,
+      "        </figure>",
+      '        <ol class="how">',
+      ...a.steps.map(([title, body]) => `          <li><b>${title}</b> ${put(body, facts)}</li>`),
+      "        </ol>",
+      `        <h3>${a.factsHeading}</h3>`,
+      '        <dl class="short">',
+      ...a.facts.map(([name, value]) => `          <div><dt>${name}</dt><dd>${put(value, facts)}</dd></div>`),
+      "        </dl>",
+    ]),
+    ...row("bosses", "crown", a.bossesHeading, [
+      `        <p>${a.bossesIntro}</p>`,
+      `        <table class="boss-table" aria-label="${esc(a.bossesHeading)}">`,
+      `          <thead><tr>${a.bossColumns.map((name) => `<th scope="col">${name}</th>`).join("")}</tr></thead>`,
+      "          <tbody>",
+      ...rows.map((row) => `            <tr>${row}</tr>`),
+      "          </tbody>",
+      "        </table>",
+    ]),
+    ...row("faq", "help", a.faqHeading, text.faq.flatMap(([question, answer]) => [`        <h3>${question}</h3>`, `        <p>${put(answer, facts)}</p>`])),
     "      </section>",
     `      <p class="updated">${put(a.updated, { ...facts, updated: `<time datetime="${facts.modified}">${longDate(facts.modified, lang)}</time>` })}</p>`,
     "    </div>",

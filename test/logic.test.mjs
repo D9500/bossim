@@ -1314,6 +1314,9 @@ await test("what search engines are told matches what a reader sees", () => {
     }
     assert.ok(visible.includes(HOME[lang].about.lead.slice(0, 60)), `${name}: opens its words by saying what the tool is`);
     for (const boss of bossMaps(atlas)) assert.ok(html.includes(`>${boss.boss.name}</th>`), `${name}: ${boss.boss.name} is in the boss table`);
+    const block = html.slice(html.indexOf('id="about"'), html.indexOf("<footer"));
+    assert.ok(block.indexOf('class="lead"') < block.indexOf("<details"), `${name}: what the tool is stands open`);
+    assert.deepEqual([...block.matchAll(/<details class="about-row" id="(\w+)">/g)].map((m) => m[1]), ["how", "bosses", "faq"], `${name}: the rest is closed, in the page itself`);
   }
   const listed = [...made.get("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
   assert.deepEqual(listed.sort(), htmlPages.map(([, html]) => canonical(html)).sort(), "the sitemap lists every page once");

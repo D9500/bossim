@@ -217,66 +217,68 @@
       <section aria-labelledby="aboutTitle">
         <h2 id="aboutTitle">What is Screen Vision?</h2>
         <p class="lead">Screen Vision is a free tool that runs in the browser, for players of MapleStory Classic World. You share the game window with it, and it works out which map you are on, looks for that map's boss on the screen by the boss's own picture, and alerts you with a song, a Discord message and screenshots the moment the boss appears. Regular monsters are recognised and do not set off an alert. The picture is analysed on your own computer and is never sent to a server.</p>
-        <figure class="shot">
-          <img src="../shot-en.webp" width="1280" height="800" loading="lazy" decoding="async" alt="Screen Vision during an alert: on the picture of the shared screen a red frame with the boss's name surrounds the boss and green frames surround the regular monsters, the message &quot;The boss appeared!&quot; is at the top of the page, and beside it is the map card with the boss and the monsters.">
-          <figcaption>Screen Vision on its own demo screen, the moment the boss appears.</figcaption>
-        </figure>
-        <h3>How it works</h3>
-        <ol class="how">
-          <li><b>Share the game window.</b> Press "Share screen" in Chrome or Edge on a computer and choose the game window. You can try the demo screen first, with no game.</li>
-          <li><b>The map is recognised for you.</b> The map's name is read from the top-left corner of the game, and its monsters and their sizes are loaded from the game data: 410 maps and 108 monsters.</li>
-          <li><b>Mark the hunting area.</b> A rectangle around the place where the monsters appear: drag it, click two corners, or use the keyboard.</li>
-          <li><b>The page watches the map.</b> The pictures of the map's boss and monsters are loaded, and the page looks for them on the screen. A boss found by its picture twice in a row sets off the alert. Regular monsters get a green frame and do not set off an alert.</li>
-        </ol>
-        <h3>In short</h3>
-        <dl class="short">
-          <div><dt>Price</dt><dd>Free. No account, no installation, no ads.</dd></div>
-          <div><dt>Game</dt><dd>MapleStory Classic World.</dd></div>
-          <div><dt>Browser</dt><dd>Chrome or Edge on a computer. Not on a phone.</dd></div>
-          <div><dt>Privacy</dt><dd>The screen picture is analysed on your computer and is not sent anywhere.</dd></div>
-          <div><dt>Game data</dt><dd>410 maps and 108 monsters, current as of 17 December 2026.</dd></div>
-          <div><dt>Source code</dt><dd><a href="https://github.com/D9500/screen-vision">Open to read on GitHub</a>.</dd></div>
-        </dl>
-      </section>
-      <section aria-labelledby="bossesTitle">
-        <h2 id="bossesTitle">The bosses of Classic World and their maps</h2>
-        <p>The list is built from the game data and updates itself when the game is updated. Size is the size of the sprite in pixels, width by height.</p>
-        <table class="boss-table" aria-labelledby="bossesTitle">
-          <thead><tr><th scope="col">Boss</th><th scope="col">Level</th><th scope="col">Map</th><th scope="col">Size in pixels</th></tr></thead>
-          <tbody>
-            <tr><th scope="row" lang="en" dir="ltr">Mano</th><td>20</td><td lang="en" dir="ltr">Victoria Road: Thicket Around the Beach III</td><td dir="ltr">104×81</td></tr>
-            <tr><th scope="row" lang="en" dir="ltr">King Slime</th><td>32</td><td lang="en" dir="ltr">Hidden Street: 1st Accompaniment &lt;Last Stage&gt;</td><td dir="ltr">149×124</td></tr>
-            <tr><th scope="row" lang="en" dir="ltr">Stumpy</th><td>35</td><td lang="en" dir="ltr">Victoria Road: Parched Land</td><td dir="ltr">116×127</td></tr>
-            <tr><th scope="row" lang="en" dir="ltr">Mushmom</th><td>40</td><td lang="en" dir="ltr">Hidden Street: Someone Else's House</td><td dir="ltr">119×110</td></tr>
-            <tr><th scope="row" lang="en" dir="ltr">Shade</th><td>48</td><td lang="en" dir="ltr">Hidden Street: Cabin of the Forsaken</td><td dir="ltr">104×98</td></tr>
-            <tr><th scope="row" lang="en" dir="ltr">King Clang</th><td>50</td><td lang="en" dir="ltr">Hidden Street: The King's Sandbar</td><td dir="ltr">142×129</td></tr>
-            <tr><th scope="row" lang="en" dir="ltr">Darkwood</th><td>50</td><td lang="en" dir="ltr">Hidden Street: The Abandoned House</td><td dir="ltr">149×175</td></tr>
-            <tr><th scope="row" lang="en" dir="ltr">Zombie Mushmom</th><td>55</td><td lang="en" dir="ltr">Dungeon: The Grave of Mushmom</td><td dir="ltr">119×99</td></tr>
-            <tr><th scope="row" lang="en" dir="ltr">Rotten Mushmom</th><td>60</td><td lang="en" dir="ltr">Hidden Street: Someone Else's Grave</td><td dir="ltr">120×110</td></tr>
-            <tr><th scope="row" lang="en" dir="ltr">Jr. Balrog</th><td>80</td><td lang="en" dir="ltr">Dungeon: The Cursed Sanctuary</td><td dir="ltr">105×156</td></tr>
-          </tbody>
-        </table>
-      </section>
-      <section aria-labelledby="faqTitle">
-        <h2 id="faqTitle">Questions and answers</h2>
-        <h3>Is my screen picture sent anywhere?</h3>
-        <p>No. The picture is analysed inside the browser, on your computer, and is not sent to any server. Only if you yourself set a Discord webhook address are the alert text, the map's name and the alert's screenshots sent to the channel you chose.</p>
-        <h3>Does the tool touch the game, and is it a bot?</h3>
-        <p>No. The tool only looks at the picture you share, like a viewer of a stream. It does not read the game's memory, change its files or send key presses or clicks. It is still an unofficial fan tool, and using it is your responsibility, under the game's terms of service.</p>
-        <h3>Which browsers and devices does it work on?</h3>
-        <p>The tool is built for and tested on Chrome and Edge on a computer. Other desktop browsers that can share a screen may work but are untested, and saving screenshots to a folder needs Chrome or Edge. It does not work on a phone, because a phone's browser cannot share the screen of another game.</p>
-        <h3>How does the tool know a boss has appeared?</h3>
-        <p>The game data lists every map's monsters, and which of them is a boss. The tool loads the boss's pictures (standing, walking, jumping, being hit and attacking, facing both ways) and looks for them on the shared screen several times a second. Only when a picture of the boss is found twice in a row does the alert go off. Size alone does not set off an alert: a few regular monsters close together, with damage numbers over them, are as big as a boss. The regular monsters are recognised by their pictures too and get a frame, with no alert, which shows that recognition works on your screen. For a boss that has no picture you can switch on an alert by size in the detector's card: anything at least 20% bigger than the regular monsters, in width and in height, after 40 moving things have been learned. On the map card you can switch off the alert for a particular boss. Other players are not counted: they are recognised by the name tag under them, and are written to a separate players log with their name and when they came.</p>
-        <h3>What happens when a boss appears?</h3>
-        <p>The song you chose plays (a YouTube link or an audio file), an alert shows at the top of the page, the floating window over the game turns red and starts a timer, a message goes to Discord if you set that up, and screenshots are saved: one at once, then one every 5 seconds for 20 seconds by default. Everything is written to the event log, and the boss to the boss log, with its map, channel and waiting time. The tool reads the channel number from the game's channel window when you open it, and you can also type it.</p>
-        <h3>How is the damage to the boss worked out?</h3>
-        <p>Every boss's full HP is known from the game's files (66,640 for Zombie Mushmom, for example). The tool reads the damage numbers that jump up above the boss off the screen, and the small HP bar over its head when the game shows one. Your own share is an estimate: numbers that come up right after your MP went down count as yours, and the rest as others'. In a crowded fight some numbers are hidden, so this is an estimate, not an exact measurement.</p>
-        <h3>Does it cost money or need an account?</h3>
-        <p>No. The tool is free, with no account, no installation, no ads and no tracking. Your settings are kept in your own browser only.</p>
-        <h3>Where does the map and monster data come from, and how current is it?</h3>
-        <p>From the game's own files, through a public repository called maplestory-wz-dumps. An automatic check is scheduled every hour, and when the game is updated the data is rebuilt. The data belongs to NEXON.</p>
-        <h3>Is this an official NEXON tool?</h3>
-        <p>No. It is an independent, free fan tool that is not affiliated with or endorsed by NEXON. MapleStory and its data belong to NEXON.</p>
+        <details class="about-row" id="how">
+          <summary><h2><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ico" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M12 13V8M9.5 10.3 12 7.8l2.5 2.5"/></svg>How it works</h2></summary>
+            <figure class="shot">
+              <img src="../shot-en.webp" width="1280" height="800" loading="lazy" decoding="async" alt="Screen Vision during an alert: on the picture of the shared screen a red frame with the boss's name surrounds the boss and green frames surround the regular monsters, the message &quot;The boss appeared!&quot; is at the top of the page, and beside it is the map card with the boss and the monsters.">
+              <figcaption>Screen Vision on its own demo screen, the moment the boss appears.</figcaption>
+            </figure>
+            <ol class="how">
+              <li><b>Share the game window.</b> Press "Share screen" in Chrome or Edge on a computer and choose the game window. You can try the demo screen first, with no game.</li>
+              <li><b>The map is recognised for you.</b> The map's name is read from the top-left corner of the game, and its monsters and their sizes are loaded from the game data: 410 maps and 108 monsters.</li>
+              <li><b>Mark the hunting area.</b> A rectangle around the place where the monsters appear: drag it, click two corners, or use the keyboard.</li>
+              <li><b>The page watches the map.</b> The pictures of the map's boss and monsters are loaded, and the page looks for them on the screen. A boss found by its picture twice in a row sets off the alert. Regular monsters get a green frame and do not set off an alert.</li>
+            </ol>
+            <h3>In short</h3>
+            <dl class="short">
+              <div><dt>Price</dt><dd>Free. No account, no installation, no ads.</dd></div>
+              <div><dt>Game</dt><dd>MapleStory Classic World.</dd></div>
+              <div><dt>Browser</dt><dd>Chrome or Edge on a computer. Not on a phone.</dd></div>
+              <div><dt>Privacy</dt><dd>The screen picture is analysed on your computer and is not sent anywhere.</dd></div>
+              <div><dt>Game data</dt><dd>410 maps and 108 monsters, current as of 17 December 2026.</dd></div>
+              <div><dt>Source code</dt><dd><a href="https://github.com/D9500/screen-vision">Open to read on GitHub</a>.</dd></div>
+            </dl>
+        </details>
+        <details class="about-row" id="bosses">
+          <summary><h2><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ico" aria-hidden="true"><path d="M3.2 8.2 7.6 12 12 5l4.4 7 4.4-3.8-1.6 9.6a1 1 0 0 1-1 .8H5.8a1 1 0 0 1-1-.8z" fill="currentColor" stroke="none"/></svg>The bosses of Classic World and their maps</h2></summary>
+            <p>The list is built from the game data and updates itself when the game is updated. Size is the size of the sprite in pixels, width by height.</p>
+            <table class="boss-table" aria-label="The bosses of Classic World and their maps">
+              <thead><tr><th scope="col">Boss</th><th scope="col">Level</th><th scope="col">Map</th><th scope="col">Size in pixels</th></tr></thead>
+              <tbody>
+                <tr><th scope="row" lang="en" dir="ltr">Mano</th><td>20</td><td lang="en" dir="ltr">Victoria Road: Thicket Around the Beach III</td><td dir="ltr">104×81</td></tr>
+                <tr><th scope="row" lang="en" dir="ltr">King Slime</th><td>32</td><td lang="en" dir="ltr">Hidden Street: 1st Accompaniment &lt;Last Stage&gt;</td><td dir="ltr">149×124</td></tr>
+                <tr><th scope="row" lang="en" dir="ltr">Stumpy</th><td>35</td><td lang="en" dir="ltr">Victoria Road: Parched Land</td><td dir="ltr">116×127</td></tr>
+                <tr><th scope="row" lang="en" dir="ltr">Mushmom</th><td>40</td><td lang="en" dir="ltr">Hidden Street: Someone Else's House</td><td dir="ltr">119×110</td></tr>
+                <tr><th scope="row" lang="en" dir="ltr">Shade</th><td>48</td><td lang="en" dir="ltr">Hidden Street: Cabin of the Forsaken</td><td dir="ltr">104×98</td></tr>
+                <tr><th scope="row" lang="en" dir="ltr">King Clang</th><td>50</td><td lang="en" dir="ltr">Hidden Street: The King's Sandbar</td><td dir="ltr">142×129</td></tr>
+                <tr><th scope="row" lang="en" dir="ltr">Darkwood</th><td>50</td><td lang="en" dir="ltr">Hidden Street: The Abandoned House</td><td dir="ltr">149×175</td></tr>
+                <tr><th scope="row" lang="en" dir="ltr">Zombie Mushmom</th><td>55</td><td lang="en" dir="ltr">Dungeon: The Grave of Mushmom</td><td dir="ltr">119×99</td></tr>
+                <tr><th scope="row" lang="en" dir="ltr">Rotten Mushmom</th><td>60</td><td lang="en" dir="ltr">Hidden Street: Someone Else's Grave</td><td dir="ltr">120×110</td></tr>
+                <tr><th scope="row" lang="en" dir="ltr">Jr. Balrog</th><td>80</td><td lang="en" dir="ltr">Dungeon: The Cursed Sanctuary</td><td dir="ltr">105×156</td></tr>
+              </tbody>
+            </table>
+        </details>
+        <details class="about-row" id="faq">
+          <summary><h2><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ico" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9M12 16.6v.2"/></svg>Questions and answers</h2></summary>
+            <h3>Is my screen picture sent anywhere?</h3>
+            <p>No. The picture is analysed inside the browser, on your computer, and is not sent to any server. Only if you yourself set a Discord webhook address are the alert text, the map's name and the alert's screenshots sent to the channel you chose.</p>
+            <h3>Does the tool touch the game, and is it a bot?</h3>
+            <p>No. The tool only looks at the picture you share, like a viewer of a stream. It does not read the game's memory, change its files or send key presses or clicks. It is still an unofficial fan tool, and using it is your responsibility, under the game's terms of service.</p>
+            <h3>Which browsers and devices does it work on?</h3>
+            <p>The tool is built for and tested on Chrome and Edge on a computer. Other desktop browsers that can share a screen may work but are untested, and saving screenshots to a folder needs Chrome or Edge. It does not work on a phone, because a phone's browser cannot share the screen of another game.</p>
+            <h3>How does the tool know a boss has appeared?</h3>
+            <p>The game data lists every map's monsters, and which of them is a boss. The tool loads the boss's pictures (standing, walking, jumping, being hit and attacking, facing both ways) and looks for them on the shared screen several times a second. Only when a picture of the boss is found twice in a row does the alert go off. Size alone does not set off an alert: a few regular monsters close together, with damage numbers over them, are as big as a boss. The regular monsters are recognised by their pictures too and get a frame, with no alert, which shows that recognition works on your screen. For a boss that has no picture you can switch on an alert by size in the detector's card: anything at least 20% bigger than the regular monsters, in width and in height, after 40 moving things have been learned. On the map card you can switch off the alert for a particular boss. Other players are not counted: they are recognised by the name tag under them, and are written to a separate players log with their name and when they came.</p>
+            <h3>What happens when a boss appears?</h3>
+            <p>The song you chose plays (a YouTube link or an audio file), an alert shows at the top of the page, the floating window over the game turns red and starts a timer, a message goes to Discord if you set that up, and screenshots are saved: one at once, then one every 5 seconds for 20 seconds by default. Everything is written to the event log, and the boss to the boss log, with its map, channel and waiting time. The tool reads the channel number from the game's channel window when you open it, and you can also type it.</p>
+            <h3>How is the damage to the boss worked out?</h3>
+            <p>Every boss's full HP is known from the game's files (66,640 for Zombie Mushmom, for example). The tool reads the damage numbers that jump up above the boss off the screen, and the small HP bar over its head when the game shows one. Your own share is an estimate: numbers that come up right after your MP went down count as yours, and the rest as others'. In a crowded fight some numbers are hidden, so this is an estimate, not an exact measurement.</p>
+            <h3>Does it cost money or need an account?</h3>
+            <p>No. The tool is free, with no account, no installation, no ads and no tracking. Your settings are kept in your own browser only.</p>
+            <h3>Where does the map and monster data come from, and how current is it?</h3>
+            <p>From the game's own files, through a public repository called maplestory-wz-dumps. An automatic check is scheduled every hour, and when the game is updated the data is rebuilt. The data belongs to NEXON.</p>
+            <h3>Is this an official NEXON tool?</h3>
+            <p>No. It is an independent, free fan tool that is not affiliated with or endorsed by NEXON. MapleStory and its data belong to NEXON.</p>
+        </details>
       </section>
       <p class="updated">This page was updated on <time datetime="2026-12-20">20 December 2026</time>. The game data is current as of 17 December 2026.</p>
     </div>
