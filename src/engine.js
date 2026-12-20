@@ -1,8 +1,21 @@
 // Capture loop: takes a video stream (a shared screen), and a few times a
 // second runs every detector on its region of the newest frame.
 import { TYPES, Tracker } from "./detectors.js";
+import { toGray } from "./vision.js";
 
 const MAX_WIDTH = 1920;
+
+/** A part of a picture, as a picture of its own, with the gray one if that is known. */
+export function cut(img, { x, y, w, h }) {
+  const out = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+  if (img.gray) out.gray = { w, h, data: new Uint8Array(w * h) };
+  for (let row = 0; row < h; row++) {
+    const from = (y + row) * img.width + x;
+    out.data.set(img.data.subarray(from * 4, (from + w) * 4), row * w * 4);
+    if (img.gray) out.gray.data.set(img.gray.data.subarray(from, from + w), row * w);
+  }
+  return out;
+}
 
 export class Engine extends EventTarget {
   constructor() {
@@ -110,7 +123,10 @@ export class Engine extends EventTarget {
     for (const det of this.detectors) {
       const t0 = performance.now();
       const region = this.pixels(det.region);
-      const img = region.w === W && region.h === H ? frame() : this.ctx.getImageData(region.x, region.y, region.w, region.h); // all of it: not read twice
+      let img; // read off the canvas once, and made gray once
+      if (region.w === W && region.h === H) img = frame();
+      else if (det.type === "outlier") { const all = frame(); all.gray ??= toGray(all); img = cut(all, region); }
+      else img = whole ? cut(whole, region) : this.ctx.getImageData(region.x, region.y, region.w, region.h);
       if (!this.memory.has(det.id)) this.memory.set(det.id, {});
       const type = TYPES[det.type];
       const out = type.run(det, img, this.memory.get(det.id), Date.now(), this.world && { ...this.world, frameScale: scale, frame, at: { x: region.x, y: region.y } });

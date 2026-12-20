@@ -485,7 +485,8 @@ function addCard(det) {
     parts.factsKey = "";
     const fine = el("div", { className: "fold-body" },
       slider(det, "scale", t("תיקון ידני להגדלת המשחק"), 0.5, 3, 0.05, (v) => `×${v}`),
-      slider(det, "hold", t("לא לספור שוב במשך"), 2, 60, 1, (v) => t`${v} שנ׳`));
+      slider(det, "again", t("אותו בוס שיצא מהפריים וחזר: התראה חדשה רק אחרי"), 1, 30, 1, (v) => t`${v} דק׳`),
+      slider(det, "hold", t("הבוס נחשב על המסך עוד"), 2, 60, 1, (v) => t`${v} שנ׳`));
     for (const [key, text] of [["ignorePlayers", t("להתעלם משחקנים (לפי תג השם שמתחתם)")], ["playerSound", t("צליל כששחקן מגיע או עוזב")]]) {
       const box = el("input", { type: "checkbox", checked: det[key] !== false });
       box.onchange = () => { det[key] = box.checked; save(); };
@@ -1201,6 +1202,15 @@ engine.addEventListener("change", (e) => {
   const watch = c.type === "outlier";
   const seen = watch ? engine.results.get(c.id)?.bosses ?? [] : [];
   const who = seen.map((b) => b.name).join(", ");
+  if (watch && c.added && seen.length && desk.returned(seen, Date.now())) { // the same boss walked out of the picture and back: no new alert
+    const tracker = engine.trackers.get(c.id);
+    if (tracker) tracker.count -= c.added;
+    Object.assign(c, { added: 0, back: true });
+    byPicture.set(c.id, true);
+    desk.arrived(seen, Date.now(), true);
+    addRow($("log"), logRow("note", `${c.name}: ${t`הבוס חזר לפריים, בלי התראה נוספת: ${ltrName(who)}`}`, { time: new Date(c.time).getTime() }));
+    return;
+  }
   if (watch && c.added) byPicture.set(c.id, seen.length > 0);
   const what = watch
     ? (c.added ? (who ? t`הבוס הופיע, מאומת לפי התמונה: ${ltrName(who)}` : t`מפלצת גדולה הופיעה (על המסך: ${c.to})`)
@@ -1208,7 +1218,7 @@ engine.addEventListener("change", (e) => {
     : TYPES[c.type].counts ? t`מ-${c.from} ל-${c.to}` : c.to ? t`עלה מעל הסף (${c.value}${unit})` : t`ירד מתחת לסף (${c.value}${unit})`;
   addRow($("log"), logRow(c.added ? (watch ? "alert" : "count") : "note", `${c.name}: ${what}${c.added && !who ? t` · נספרו \u2066+${c.added}\u2069` : ""}`, { time: new Date(c.time).getTime() }));
   if (c.added && watch) raise(c, seen);
-  if (c.added && seen.length) desk.arrived(seen[0], Date.now());
+  if (c.added && seen.length) desk.arrived(seen, Date.now());
   if (c.added && c.sound) { playSong(); songUntil = Date.now() + MIN_PLAY * 1000; }
   if (c.added) announce(c, who);
   if (c.added) plan.trigger(Date.now());

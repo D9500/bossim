@@ -7,7 +7,8 @@ import { ChannelWatch, channelGrid, makeLabels } from "../src/channel.js";
 import { FIGURES } from "../src/scene.js";
 import { TYPES, Tracker, gameScale, newDetector, withoutKin } from "../src/detectors.js";
 import { FightReader, Hits, MpWatch, layout, makeDigit, readGauge, readNumbers } from "../src/damage.js";
-import { BossLog, Fight, Watch, clock } from "../src/fight.js";
+import { BossLog, Fight, Visits, Watch, clock } from "../src/fight.js";
+import { cut } from "../src/engine.js";
 import { youtubeId } from "../src/song.js";
 import { ShotPlan, shotName } from "../src/shots.js";
 import { DEFAULTS as NOTIFY, FORMER_TEXTS, Notifier, discordBody, fill, validWebhook } from "../src/notify.js";
@@ -1288,6 +1289,33 @@ await test("each page says what it is, where it lives and where its other langua
       assert.equal(canonical(twin), alternates[other], `${name}: its ${other} page lives where it says`);
     }
   }
+});
+
+await test("a boss that walks off the screen and back is one alert, until it was away for long", () => {
+  const visits = new Visits(), away = 300000, boss = ["0700002"];
+  let alerts = 0, t = 0;
+  const comes = () => { if (!visits.known(boss, t, away)) alerts += 1; visits.alerted(boss, t); };
+  visits.seen(boss, t, away);
+  assert.equal(visits.known(boss, t, away), false, "seen, but not alerted about yet");
+  comes();
+  for (let i = 0; i < 18; i++) { t += 40000; comes(); } // twelve minutes of walking about, 40 seconds out of sight each time
+  assert.equal(alerts, 1);
+  for (let i = 0; i < 60; i++) { t += 10000; visits.seen(boss, t, away); } // ten minutes on screen do not make it a new one either
+  t += 40000; comes();
+  assert.equal(alerts, 1);
+  t += away; comes();
+  assert.equal(alerts, 2, "away for five minutes: a new boss");
+  assert.equal(visits.known([...boss, "0700001"], t, away), false, "another boss beside it is news");
+  visits.forget(); comes();
+  assert.equal(alerts, 3, "another map, channel or share");
+});
+
+await test("a part of the picture is cut out with its gray copy", () => {
+  const img = { width: 5, height: 4, data: Uint8ClampedArray.from({ length: 80 }, (_, i) => i * 3) };
+  img.gray = toGray(img);
+  const part = cut(img, { x: 1, y: 2, w: 3, h: 2 });
+  assert.deepEqual([part.width, part.height, part.data.length, part.data[0]], [3, 2, 24, img.data[(2 * 5 + 1) * 4]]);
+  assert.deepEqual(part.gray, toGray(part));
 });
 
 await test("the drawn scene is in the page itself, is the site's own, and can be stopped and switched off", () => {

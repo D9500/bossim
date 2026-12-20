@@ -199,6 +199,14 @@ computer (File System Access), or to the browser's Downloads folder otherwise.
 - The map name is read from the pale blue label box above the minimap only;
   reading the whole corner at once failed on the real game.
 
+## One visit, one alert
+
+- A boss nobody kills walks about for minutes, off the screen and back. That is
+  one visit, and one alert (`Visits` in `src/fight.js`): when it comes back, the
+  event log says so, with no song, pictures or Discord message. It is new again
+  after five minutes out of sight (a setting of the boss watch), on another map
+  or channel, or in another share.
+
 ## The mood
 
 - While no screen is shared, the empty picture is a small scene

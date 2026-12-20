@@ -601,7 +601,7 @@ TYPES.outlier = {
   countLabel: t("התראות שנספרו"),
   stableFrames: 3,
   from: 0, // a boss that is already there when the watch begins is an alert too
-  defaults: { percent: 20, scale: 1, hold: 8, sound: true, ignorePlayers: true, playerSound: true, bySize: false },
+  defaults: { percent: 20, scale: 1, hold: 8, again: 5, sound: true, ignorePlayers: true, playerSound: true, bySize: false },
   run(det, img, memory, now = Date.now(), world = null) {
     const frame = world?.frame?.() ?? img; // the whole shared picture, when the engine hands it over
     const at = world?.frame && world.at ? world.at : { x: 0, y: 0 }; // where the marked area is in it

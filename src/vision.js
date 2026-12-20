@@ -389,6 +389,7 @@ function scan({ w: W, data }, set, step, x0, y0, x1, y1, quick, out) {
   }
 }
 
+const HOPELESS = 0.75; // a place where less than this part of what is needed fits is not worth the exact look: of 18,800 that passed in the end, about one in a hundred was below it
 const AS_IS = Array(3).fill(Uint8Array.from({ length: 256 }, (_, v) => v));
 const middleOf = (list) => list.sort((a, b) => a - b)[list.length >> 1];
 
@@ -587,7 +588,7 @@ function closely(img, { w, h, step, safe, fine, thin, cells }, places, { toleran
     around(AS_IS);
     const tone = !tones || best?.share >= 0.6 ? null : toneAt(data, W, H, r.x, r.y, safe); // in its own colours it is hardly there: in others, perhaps
     if (tone) around(tone);
-    if (!best) continue;
+    if (!best || best.share < need * HOPELESS) continue;
     const { tables } = best;
     let off = Infinity;
     for (let moved = true, steps = 0; moved && steps < 4; steps++) { // to the exact place, a pixel at a time

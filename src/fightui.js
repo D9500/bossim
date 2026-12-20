@@ -2,7 +2,7 @@
 // top of the game), the reading of the fight, the boss log, and the recording.
 // What is worked out is in fight.js and damage.js; this file connects them to
 // the page.
-import { Fight, BossLog, Watch, clock } from "./fight.js";
+import { Fight, BossLog, Visits, Watch, clock } from "./fight.js";
 import { FightReader, digitPictures, digitsOf } from "./damage.js";
 import { getJson, loadImage, pixelsOf } from "./looks.js";
 import { Floating, Panel } from "./overlay.js";
@@ -26,7 +26,7 @@ const percent = (v) => `${Math.round(v * 100)}%`;
  */
 export class BossDesk {
   constructor(page) {
-    Object.assign(this, { page, fight: null, reader: null, watch: new Watch(), pictures: null, retry: 0, recorder: null, drawn: 0, stored: 0, demo: false, known: false, moving: false, since: null, looked: 0, channels: new ChannelWatch() });
+    Object.assign(this, { page, fight: null, reader: null, watch: new Watch(), pictures: null, retry: 0, recorder: null, drawn: 0, stored: 0, demo: false, known: false, moving: false, since: null, looked: 0, channels: new ChannelWatch(), visits: new Visits() });
     this.log = new BossLog(page.kept);
     this.demoLog = new BossLog(); // what the demo screen shows is not kept
     this.channel = String(page.kept.get("channel") ?? "");
@@ -124,6 +124,7 @@ export class BossDesk {
   /** Another map or channel: what was is closed, and the clock starts again. */
   restart(now) {
     this.close(now);
+    this.visits.forget();
     this.fight = this.reader = null;
     if (this.watching) this.watch.start(now, this.mapName, this.channel);
     this.drawLog();
@@ -148,6 +149,7 @@ export class BossDesk {
 
   stop(now) {
     this.close(now);
+    this.visits.forget();
     if (this.demo) { this.demo = false; this.fight = null; this.drawLog(); } // the real log again
     this.known = false; // the next share may be of another channel
     this.since = null;
@@ -155,11 +157,19 @@ export class BossDesk {
     this.draw(now, true);
   }
 
-  /** An alert about a boss that was found by its picture. */
-  arrived(seen, now) {
+  /** How long a boss may be out of sight and still be the same one. On the demo screen every round is a new one. */
+  get away() { return this.page.demo ? 0 : Math.max(1, this.page.engine.detectors.find((d) => d.type === "outlier")?.again ?? 5) * 60000; }
+
+  /** Whether these bosses only came back into the picture: they were alerted about, and were not away for long. */
+  returned(bosses, now) { return this.visits.known(bosses.map((b) => b.id), now, this.away); }
+
+  /** A boss that was found by its picture came on screen, for the first time or again (`back`). */
+  arrived(bosses, now, back = false) {
+    const [seen] = bosses;
+    this.visits.alerted(bosses.map((b) => b.id), now);
     const mob = this.page.map?.mobs.find((m) => m.id === seen.id);
     const boss = { id: seen.id, name: seen.name, hp: mob?.hp ?? 0 };
-    if (this.fight?.same(boss, this.mapName, this.channel, now) && !this.demo) Object.assign(this.fight, { over: false, last: now }); // it was hidden for a while
+    if (this.fight && !this.demo && (this.fight.same(boss, this.mapName, this.channel, now) || (back && this.fight.boss.id === boss.id))) Object.assign(this.fight, { over: false, last: now }); // it was hidden for a while
     else {
       this.fight = new Fight({ boss, at: now, watch: this.watch.run(now), map: this.mapName, channel: this.channel, ...(this.demo ? { gone: DEMO_GONE } : {}) });
       this.reader = null;
@@ -177,6 +187,7 @@ export class BossDesk {
     if (!this.watching) { if (this.watch.began !== null) this.close(now); } // the boss watch was deleted
     else if (this.watch.began === null) this.watch.start(now, this.mapName, this.channel);
     this.lookForChannel(now);
+    this.visits.seen(engine.detectors.flatMap((d) => engine.results.get(d.id)?.here ?? []).map((b) => b.id), now, this.away);
     const { fight } = this;
     if (fight && !fight.over) {
       const here = engine.detectors.flatMap((d) => engine.results.get(d.id)?.here ?? []).find((b) => b.id === fight.boss.id);

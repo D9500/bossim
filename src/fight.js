@@ -111,6 +111,32 @@ export class Fight {
 }
 
 /**
+ * One visit of a boss is one alert. A boss nobody kills walks about for
+ * minutes, off the screen and back again: that is the same boss. It is new
+ * again when it was not seen for a while, on another map or channel, or in
+ * another share (see forget).
+ */
+export class Visits {
+  constructor() { this.last = new Map(); } // boss id -> when it was seen last, from the alert on
+
+  /** There was an alert about these bosses. */
+  alerted(ids, now) { for (const id of ids) this.last.set(id, now); }
+
+  /** These bosses are on screen now; `away`: after this many milliseconds out of sight one is new. */
+  seen(ids, now, away) {
+    for (const id of ids) {
+      if (!this.last.has(id)) continue;
+      if (now - this.last.get(id) < away) this.last.set(id, now); else this.last.delete(id);
+    }
+  }
+
+  /** Whether all of them were alerted about already, in this very visit. */
+  known(ids, now, away) { return ids.length > 0 && ids.every((id) => now - (this.last.get(id) ?? -Infinity) < away); }
+
+  forget() { this.last.clear(); }
+}
+
+/**
  * The boss log: one row for every boss that came, and one for every watch
  * that ended without one. `store`: { get, set }. The newest row is the first.
  */

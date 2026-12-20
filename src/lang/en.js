@@ -48,8 +48,14 @@ export const SCRIPT = {
     "Match accuracy",
   "תיקון ידני להגדלת המשחק":
     "Manual fix for the game's zoom",
-  "לא לספור שוב במשך":
-    "Do not count again for",
+  "הבוס נחשב על המסך עוד":
+    "The boss counts as on screen for another",
+  "אותו בוס שיצא מהפריים וחזר: התראה חדשה רק אחרי":
+    "The same boss left the picture and came back: a new alert only after",
+  "{0} דק׳":
+    "{0} min",
+  "הבוס חזר לפריים, בלי התראה נוספת: {0}":
+    "The boss is back in the picture, no further alert: {0}",
   "{0} שנ׳":
     "{0} s",
   "להתעלם משחקנים (לפי תג השם שמתחתם)":
