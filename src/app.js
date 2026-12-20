@@ -26,6 +26,7 @@ const el = (tag, props = {}, ...children) => {
   return node;
 };
 
+// The saved-settings names below keep "screen-vision" (also the IndexedDB name and the picker id): users' boss log, song and webhook live under them on this same origin, and a rename would lose them.
 const STORE = "screen-vision.detectors";
 const MAX_TEMPLATE = 128; // pixels a side
 const PAGE_TITLE = document.title; // the title the page was built with, in its own language
@@ -972,7 +973,7 @@ function notifyStatus(result) {
 
 function announce(c, boss = "") {
   const event = { name: c.name, boss, map: mapName, count: engine.trackers.get(c.id)?.count ?? c.added, time: c.time }; // boss: who was found by picture, when the alert is about one
-  dispatchEvent(new CustomEvent("screen-vision:count", { detail: event })); // for anything else that wants to react
+  dispatchEvent(new CustomEvent("bossim:count", { detail: event })); // for anything else that wants to react
   const det = engine.detectors.find((d) => d.id === c.id);
   if (det?.notify === false || !notifier.settings.url) return;
   // The demo screen is for trying things out: friends are not told, unless that was asked for.
@@ -1357,7 +1358,7 @@ $("export").onclick = () => {
     detectors: engine.detectors.map((d) => ({ id: d.id, name: d.name, type: d.type, region: d.region, now: engine.results.get(d.id)?.value ?? null, counted: engine.trackers.get(d.id)?.count ?? 0 })),
     events: engine.log,
   };
-  const link = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })), download: `screen-vision-${Date.now()}.json` });
+  const link = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })), download: `bossim-${Date.now()}.json` });
   link.click();
   URL.revokeObjectURL(link.href);
 };
@@ -1376,4 +1377,4 @@ load();
 renderMap();
 refresh();
 setInterval(refresh, 1000); // an alert ends by the clock, whether frames arrive or not
-window.screenVision = { engine, desk, players, watcher, mapData, notifier, ping, puff, plan, shots, takeShot, addReady, cutTemplate, playSong, setSong, song, banner, refresh, renderMap, viewSettings, get demo() { return demo; }, get map() { return mapInfo; }, get atlas() { return atlas; } }; // for the console and tests
+window.bossim = { engine, desk, players, watcher, mapData, notifier, ping, puff, plan, shots, takeShot, addReady, cutTemplate, playSong, setSong, song, banner, refresh, renderMap, viewSettings, get demo() { return demo; }, get map() { return mapInfo; }, get atlas() { return atlas; } }; // for the console and tests

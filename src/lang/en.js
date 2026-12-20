@@ -6,8 +6,6 @@
 
 // ----- Texts the scripts write -----
 export const SCRIPT = {
-  "קורא מסך":
-    "Screen Vision",
   "קורא את שם המפה מהמסך…":
     "Reading the map's name off the screen…",
   "השיתוף בוטל.":

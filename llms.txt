@@ -1,17 +1,17 @@
-# Screen Vision
+# Bossim
 
 > Free browser tool for MapleStory Classic World: share the game window, get a song, a Discord ping and screenshots when a boss appears. Nothing is uploaded.
 
-Screen Vision is a free tool that runs in the browser, for players of MapleStory Classic World. You share the game window with it, and it works out which map you are on, looks for that map's boss on the screen by the boss's own picture, and alerts you with a song, a Discord message and screenshots the moment the boss appears. Regular monsters are recognised and do not set off an alert. The picture is analysed on your own computer and is never sent to a server.
+Bossim is a free tool that runs in the browser, for players of MapleStory Classic World. You share the game window with it, and it works out which map you are on, looks for that map's boss on the screen by the boss's own picture, and alerts you with a song, a Discord message and screenshots the moment the boss appears. Regular monsters are recognised and do not set off an alert. The picture is analysed on your own computer and is never sent to a server.
 
 ## Pages
 
-- [קורא מסך (Screen Vision): התראת בוס ל-MapleStory](https://d9500.github.io/screen-vision/): the tool, how it works, the boss table, questions and answers (עברית)
-- [Screen Vision: boss alert for MapleStory Classic World](https://d9500.github.io/screen-vision/en/): the tool, how it works, the boss table, questions and answers (English)
-- [Privacy](https://d9500.github.io/screen-vision/en/privacy.html): Screen Vision collects no personal data: no account, no tracking, and your screen is analysed on your own computer. What the browser keeps, and who it contacts.
-- [Terms of use](https://d9500.github.io/screen-vision/en/terms.html): Screen Vision is a free, unofficial fan tool for MapleStory Classic World. You use it at your own risk; it is provided as is, with no warranty.
-- [Accessibility statement](https://d9500.github.io/screen-vision/en/accessibility.html): The accessibility statement of Screen Vision: what was done to meet WCAG 2.1 level AA, the known limits, and how to report a problem.
-- [Source code](https://github.com/D9500/screen-vision)
+- [Bossim: התראת בוס ל-MapleStory](https://d9500.github.io/bossim/): the tool, how it works, the boss table, questions and answers (עברית)
+- [Bossim: boss alert for MapleStory Classic World](https://d9500.github.io/bossim/en/): the tool, how it works, the boss table, questions and answers (English)
+- [Privacy](https://d9500.github.io/bossim/en/privacy.html): Bossim collects no personal data: no account, no tracking, and your screen is analysed on your own computer. What the browser keeps, and who it contacts.
+- [Terms of use](https://d9500.github.io/bossim/en/terms.html): Bossim is a free, unofficial fan tool for MapleStory Classic World. You use it at your own risk; it is provided as is, with no warranty.
+- [Accessibility statement](https://d9500.github.io/bossim/en/accessibility.html): The accessibility statement of Bossim: what was done to meet WCAG 2.1 level AA, the known limits, and how to report a problem.
+- [Source code](https://github.com/D9500/bossim)
 
 ## Key facts
 

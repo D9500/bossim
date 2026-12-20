@@ -126,7 +126,7 @@ function graphOf(lang, page, title, description, modified, more) {
   return {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "WebSite", "@id": site, url: HOME_URL, name: SITE.name, alternateName: SITE.names[SITE.home], inLanguage: SITE.languages, publisher: { "@id": author } },
+      { "@type": "WebSite", "@id": site, url: HOME_URL, name: SITE.name, alternateName: SITE.formerly, inLanguage: SITE.languages, publisher: { "@id": author } },
       { "@type": "Person", "@id": author, name: SITE.author.name, url: SITE.author.url },
       {
         "@type": "WebPage", "@id": `${url}#page`, url, name: title, description, inLanguage: lang, isPartOf: { "@id": site },
@@ -291,7 +291,7 @@ function homePage(lang, source, facts, atlas, modules) {
   html = withIcons(html);
   const more = [
     {
-      "@type": "WebApplication", "@id": `${url}#app`, name: SITE.name, alternateName: SITE.names[SITE.home], url, description: text.description,
+      "@type": "WebApplication", "@id": `${url}#app`, name: SITE.name, alternateName: SITE.formerly, url, description: text.description,
       applicationCategory: "UtilitiesApplication", operatingSystem: "Windows, macOS, Linux, ChromeOS", browserRequirements: text.requirements,
       inLanguage: lang, isAccessibleForFree: true, softwareVersion: String(SITE.release), dateModified: facts.modified,
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, featureList: text.features, image: `${HOME_URL}social-${lang}.png`, screenshot: `${HOME_URL}shot-${lang}.webp`,

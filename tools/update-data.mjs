@@ -22,7 +22,7 @@ const REPO = "jaydieudigne-cmyk/maplestory-wz-dumps";
 const SERVER = "classic";
 const ART_LIST = "https://maplestory.io/api/GMS/83/mob";
 const ART_ICON = (id) => `https://maplestory.io/api/GMS/83/mob/${id}/icon`;
-const AGENT = "screen-vision-data-update";
+const AGENT = "bossim-data-update";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 const args = process.argv.slice(2);
@@ -92,7 +92,7 @@ async function main() {
     if (!version) throw new Error("no dump folders found");
     console.log(`newest dump: ${version}; atlas: ${previous?.version ?? "none"}`);
     if (previous?.version === version && !flag("--force")) return report({ changed: false, version });
-    temp = await mkdtemp(join(tmpdir(), "screen-vision-dump-"));
+    temp = await mkdtemp(join(tmpdir(), "bossim-dump-"));
     const fetched = fetchDump(version, temp);
     dir = fetched.dir;
     source = `${REPO}@${fetched.commit}`;

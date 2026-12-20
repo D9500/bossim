@@ -20,4 +20,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end("Not found");
   }
-}).listen(PORT, "127.0.0.1", () => console.log(`Screen Vision: http://localhost:${PORT}`));
+}).listen(PORT, "127.0.0.1", () => console.log(`Bossim: http://localhost:${PORT}`));

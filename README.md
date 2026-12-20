@@ -1,10 +1,13 @@
-# קורא מסך (Screen Vision)
+# Bossim
+
+Formerly "Screen Vision" (קורא מסך).
+This is the beta. The development versions before it are in [ARCHIVE.md](ARCHIVE.md).
 
 תשתית שקוראת מסך משותף בתוך הדפדפן. שום תמונה לא נשלחת לשרת: הכול רץ בדף.
 
 ## הפעלה
 
-האתר החי: https://d9500.github.io/screen-vision/ (לפתוח ב-Chrome במחשב).
+האתר החי: https://d9500.github.io/bossim/ (לפתוח ב-Chrome במחשב).
 
 להרצה מקומית:
 
@@ -176,7 +179,7 @@ accepted. Messages are at least 30 seconds apart by default, and ping nobody
 unless "@here" is ticked.
 
 To connect a bot or anything else, listen on the page for the
-`screen-vision:count` event (`detail`: name, boss, map, count, time), or add a
+`bossim:count` event (`detail`: name, boss, map, count, time), or add a
 channel in `src/notify.js`.
 
 ## Screenshots around an alert
@@ -289,11 +292,10 @@ fan tool.
 
 ### Previewing a bigger change
 
-`next/` holds two small pages that send the old preview address on to the live
-page. To preview a bigger change beside the live page again, put a copy of the
-site there instead (`pages/`, `src/`, `tools/`, `test/`, `styles.css` and the
+To preview a bigger change beside the live page, put a copy of the site in a
+folder named `next/` (`pages/`, `src/`, `tools/`, `test/`, `styles.css` and the
 pictures), set `preview` to a number in the copy's `pages/content.mjs`, and
 build it with `node next/tools/build-pages.mjs`. The copy is then served at
-https://d9500.github.io/screen-vision/next/, says `noindex`, reads the game
+https://d9500.github.io/bossim/next/, says `noindex`, reads the game
 data from the folder above, and shares the live page's saved settings. Its test
 file reads `data/atlas.json` one folder further up.

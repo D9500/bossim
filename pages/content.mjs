@@ -9,11 +9,12 @@
 
 export const SITE = {
   origin: "https://d9500.github.io",
-  base: "/screen-vision/", // where the released site is served
-  name: "Screen Vision",
-  names: { he: "קורא מסך", en: "Screen Vision" }, // what each language calls the site
-  repo: "https://github.com/D9500/screen-vision",
-  issues: "https://github.com/D9500/screen-vision/issues",
+  base: "/bossim/", // where the released site is served
+  name: "Bossim",
+  names: { he: "Bossim", en: "Bossim" }, // what each language calls the site (Latin letters in both)
+  formerly: ["Screen Vision", "קורא מסך"], // the names before the beta; search engines learn them as alternate names
+  repo: "https://github.com/D9500/bossim",
+  issues: "https://github.com/D9500/bossim/issues",
   author: { name: "D9500", url: "https://github.com/D9500" },
   release: 12,
   preview: 0, // 0 for the released version; a preview is served from a folder named next/
@@ -43,7 +44,7 @@ export function longDate(day, lang) {
  */
 export const WORDS = {
   he: {
-    version: (n, preview) => (preview ? `גרסה ${n} · תצוגה מקדימה ${preview}` : `גרסה ${n}`),
+    version: (n, preview) => (preview ? `בטא · גרסה ${n} · תצוגה מקדימה ${preview}` : `בטא · גרסה ${n}`),
     skip: "דלג לתוכן",
     language: "שפה",
     home: "הכלי",
@@ -58,10 +59,10 @@ export const WORDS = {
     back: "חזרה לכלי",
     otherLanguage: 'This page is also available in <a href="{href}" hreflang="en" data-lang="en">English</a>.',
     keep: "Stay with Hebrew",
-    imageAlt: "קורא מסך: ינשוף שומר על מסך משחק, ומסגרת אדומה סביב מפלצת גדולה",
+    imageAlt: "Bossim: ינשוף שומר על מסך משחק, ומסגרת אדומה סביב מפלצת גדולה",
   },
   en: {
-    version: (n, preview) => (preview ? `Release ${n} · preview ${preview}` : `Release ${n}`),
+    version: (n, preview) => (preview ? `Beta · release ${n} · preview ${preview}` : `Beta · release ${n}`),
     skip: "Skip to content",
     language: "Language",
     home: "The tool",
@@ -76,22 +77,22 @@ export const WORDS = {
     back: "Back to the tool",
     otherLanguage: 'הדף זמין גם <a href="{href}" hreflang="he" data-lang="he">בעברית</a>.',
     keep: "להישאר באנגלית",
-    imageAlt: "Screen Vision: an owl watching a game screen, with a red frame around a big monster",
+    imageAlt: "Bossim: an owl watching a game screen, with a red frame around a big monster",
   },
 };
 
 /** The tool's own page: what search engines and link previews show, and the block of words under the tool. */
 export const HOME = {
   he: {
-    title: "קורא מסך (Screen Vision): התראת בוס ל-MapleStory",
+    title: "Bossim: התראת בוס ל-MapleStory",
     description: "כלי חינמי בדפדפן לשחקני MapleStory Classic World: משתפים את חלון המשחק ומקבלים שיר, הודעת Discord וצילומי מסך כשמופיע בוס. התמונה נשארת במחשב שלך.",
     requirements: "דפדפן Chrome או Edge במחשב, עם JavaScript ושיתוף מסך.",
     features: ["זיהוי אוטומטי של המפה מתוך המסך", "התראה בשיר כשהבוס של המפה מופיע", "אימות הבוס לפי התמונה שלו, בלי התראות על מפלצות רגילות", "הודעה וצילומי מסך ל-Discord", "שמירת צילומי מסך במחשב", "התעלמות משחקנים אחרים", "נתוני מפות ובוסים שמתעדכנים לבד"],
     about: {
-      heading: "מה זה קורא מסך (Screen Vision)?",
-      lead: "קורא מסך (Screen Vision) הוא כלי חינמי שרץ בדפדפן, לשחקני MapleStory Classic World. משתפים איתו את חלון המשחק, והוא מזהה לבד באיזו מפה נמצאים, מחפש על המסך את הבוס של המפה לפי התמונה שלו, ומתריע בשיר, בהודעת Discord ובצילומי מסך ברגע שהבוס מופיע. מפלצות רגילות מזוהות ואינן מפעילות התראה. התמונה מנותחת במחשב שלך בלבד ואינה נשלחת לשום שרת.",
-      shotAlt: "קורא מסך בזמן התראה: בתמונת המסך המשותף מסגרת אדומה עם שם הבוס סביב הבוס ומסגרות ירוקות סביב המפלצות הרגילות, בראש הדף ההודעה \"הבוס הופיע!\", ולצידה כרטיס המפה עם הבוס והמפלצות.",
-      shotCaption: "קורא מסך על מסך ההדגמה שלו, ברגע שהבוס מופיע.",
+      heading: "מה זה Bossim?",
+      lead: "Bossim הוא כלי חינמי שרץ בדפדפן, לשחקני MapleStory Classic World. משתפים איתו את חלון המשחק, והוא מזהה לבד באיזו מפה נמצאים, מחפש על המסך את הבוס של המפה לפי התמונה שלו, ומתריע בשיר, בהודעת Discord ובצילומי מסך ברגע שהבוס מופיע. מפלצות רגילות מזוהות ואינן מפעילות התראה. התמונה מנותחת במחשב שלך בלבד ואינה נשלחת לשום שרת.",
+      shotAlt: "Bossim בזמן התראה: בתמונת המסך המשותף מסגרת אדומה עם שם הבוס סביב הבוס ומסגרות ירוקות סביב המפלצות הרגילות, בראש הדף ההודעה \"הבוס הופיע!\", ולצידה כרטיס המפה עם הבוס והמפלצות.",
+      shotCaption: "Bossim על מסך ההדגמה שלו, ברגע שהבוס מופיע.",
       how: "איך זה עובד",
       steps: [
         ["משתפים את חלון המשחק.", "לוחצים על \"שתף מסך\" ב-Chrome או ב-Edge במחשב ובוחרים את חלון המשחק. אפשר לנסות קודם את מסך ההדגמה, בלי משחק."],
@@ -127,15 +128,15 @@ export const HOME = {
     ],
   },
   en: {
-    title: "Screen Vision: boss alert for MapleStory Classic World",
+    title: "Bossim: boss alert for MapleStory Classic World",
     description: "Free browser tool for MapleStory Classic World: share the game window, get a song, a Discord ping and screenshots when a boss appears. Nothing is uploaded.",
     requirements: "Chrome or Edge on a computer, with JavaScript and screen sharing.",
     features: ["Recognises the map from the screen", "Plays a song when the map's boss appears", "Verifies the boss by its own picture, with no alerts for regular monsters", "Posts a message and screenshots to Discord", "Saves screenshots on your computer", "Ignores other players", "Map and boss data that updates itself"],
     about: {
-      heading: "What is Screen Vision?",
-      lead: "Screen Vision is a free tool that runs in the browser, for players of MapleStory Classic World. You share the game window with it, and it works out which map you are on, looks for that map's boss on the screen by the boss's own picture, and alerts you with a song, a Discord message and screenshots the moment the boss appears. Regular monsters are recognised and do not set off an alert. The picture is analysed on your own computer and is never sent to a server.",
-      shotAlt: "Screen Vision during an alert: on the picture of the shared screen a red frame with the boss's name surrounds the boss and green frames surround the regular monsters, the message \"The boss appeared!\" is at the top of the page, and beside it is the map card with the boss and the monsters.",
-      shotCaption: "Screen Vision on its own demo screen, the moment the boss appears.",
+      heading: "What is Bossim?",
+      lead: "Bossim is a free tool that runs in the browser, for players of MapleStory Classic World. You share the game window with it, and it works out which map you are on, looks for that map's boss on the screen by the boss's own picture, and alerts you with a song, a Discord message and screenshots the moment the boss appears. Regular monsters are recognised and do not set off an alert. The picture is analysed on your own computer and is never sent to a server.",
+      shotAlt: "Bossim during an alert: on the picture of the shared screen a red frame with the boss's name surrounds the boss and green frames surround the regular monsters, the message \"The boss appeared!\" is at the top of the page, and beside it is the map card with the boss and the monsters.",
+      shotCaption: "Bossim on its own demo screen, the moment the boss appears.",
       how: "How it works",
       steps: [
         ["Share the game window.", "Press \"Share screen\" in Chrome or Edge on a computer and choose the game window. You can try the demo screen first, with no game."],
@@ -176,12 +177,12 @@ export const HOME = {
 export const PAGES = {
   privacy: {
     he: {
-      title: "מדיניות פרטיות · קורא מסך (Screen Vision)",
+      title: "מדיניות פרטיות · Bossim",
       heading: "מדיניות פרטיות",
-      description: "קורא מסך לא אוסף מידע אישי: אין הרשמה, אין מעקב, ותמונת המסך מנותחת במחשב שלך בלבד. כאן מפורט מה נשמר בדפדפן ולאילו שירותים הדף פונה.",
+      description: "Bossim לא אוסף מידע אישי: אין הרשמה, אין מעקב, ותמונת המסך מנותחת במחשב שלך בלבד. כאן מפורט מה נשמר בדפדפן ולאילו שירותים הדף פונה.",
       body: `
 <h2>בקצרה</h2>
-<p>קורא מסך לא אוסף עליך מידע. אין הרשמה, אין מעקב, אין פרסומות, ואין שרת שמקבל את תמונת המסך שלך. הכול קורה בדפדפן שלך.</p>
+<p>Bossim לא אוסף עליך מידע. אין הרשמה, אין מעקב, אין פרסומות, ואין שרת שמקבל את תמונת המסך שלך. הכול קורה בדפדפן שלך.</p>
 
 <h2>מה קורה לתמונת המסך</h2>
 <p>התמונה שאתה משתף מנותחת בתוך הדפדפן, במחשב שלך. היא אינה נשמרת ואינה נשלחת, חוץ משלושה דברים שאתה מפעיל בעצמך:</p>
@@ -225,12 +226,12 @@ export const PAGES = {
       fontRow: '<tr><th scope="row">Google Fonts</th><td>בטעינת הדף, בשביל הגופן.</td><td>כתובת ה-IP.</td></tr>',
     },
     en: {
-      title: "Privacy · Screen Vision",
+      title: "Privacy · Bossim",
       heading: "Privacy",
-      description: "Screen Vision collects no personal data: no account, no tracking, and your screen is analysed on your own computer. What the browser keeps, and who it contacts.",
+      description: "Bossim collects no personal data: no account, no tracking, and your screen is analysed on your own computer. What the browser keeps, and who it contacts.",
       body: `
 <h2>In short</h2>
-<p>Screen Vision collects nothing about you. There is no account, no tracking, no advertising, and no server that receives your screen. Everything happens in your browser.</p>
+<p>Bossim collects nothing about you. There is no account, no tracking, no advertising, and no server that receives your screen. Everything happens in your browser.</p>
 
 <h2>What happens to the screen picture</h2>
 <p>The picture you share is analysed inside the browser, on your computer. It is not stored and not sent, except for three things you turn on yourself:</p>
@@ -277,12 +278,12 @@ export const PAGES = {
 
   terms: {
     he: {
-      title: "תנאי שימוש · קורא מסך (Screen Vision)",
+      title: "תנאי שימוש · Bossim",
       heading: "תנאי שימוש",
-      description: "קורא מסך הוא כלי מעריצים חינמי ולא רשמי ל-MapleStory Classic World. השימוש בו באחריותך, והוא ניתן כמות שהוא, בלי אחריות.",
+      description: "Bossim הוא כלי מעריצים חינמי ולא רשמי ל-MapleStory Classic World. השימוש בו באחריותך, והוא ניתן כמות שהוא, בלי אחריות.",
       body: `
 <h2>מה זה</h2>
-<p>קורא מסך (Screen Vision) הוא כלי מעריצים חינמי. הוא אינו כלי רשמי, אינו קשור ל-NEXON ואינו מאושר על ידה. MapleStory, שמות המפות והמפלצות ושאר נתוני המשחק שייכים ל-NEXON.</p>
+<p>Bossim הוא כלי מעריצים חינמי. הוא אינו כלי רשמי, אינו קשור ל-NEXON ואינו מאושר על ידה. MapleStory, שמות המפות והמפלצות ושאר נתוני המשחק שייכים ל-NEXON.</p>
 
 <h2>השימוש באחריותך</h2>
 <p>הכלי ניתן כמות שהוא, בלי אחריות מכל סוג. הוא עלול לפספס בוס או להתריע לשווא. מפעיל האתר אינו אחראי לנזק או לאובדן שנגרמו מהשימוש בכלי או מהסתמכות עליו.</p>
@@ -306,12 +307,12 @@ export const PAGES = {
 <p><a href="{issues}">פתיחת פנייה במאגר הקוד</a>.</p>`,
     },
     en: {
-      title: "Terms of use · Screen Vision",
+      title: "Terms of use · Bossim",
       heading: "Terms of use",
-      description: "Screen Vision is a free, unofficial fan tool for MapleStory Classic World. You use it at your own risk; it is provided as is, with no warranty.",
+      description: "Bossim is a free, unofficial fan tool for MapleStory Classic World. You use it at your own risk; it is provided as is, with no warranty.",
       body: `
 <h2>What this is</h2>
-<p>Screen Vision is a free fan tool. It is not an official tool, and it is not affiliated with or endorsed by NEXON. MapleStory, the names of its maps and monsters and the rest of the game's data belong to NEXON.</p>
+<p>Bossim is a free fan tool. It is not an official tool, and it is not affiliated with or endorsed by NEXON. MapleStory, the names of its maps and monsters and the rest of the game's data belong to NEXON.</p>
 
 <h2>You use it at your own risk</h2>
 <p>The tool is provided as is, with no warranty of any kind. It may miss a boss or raise a false alert. The site's operator is not liable for damage or loss caused by using the tool or relying on it.</p>
@@ -338,11 +339,11 @@ export const PAGES = {
 
   accessibility: {
     he: {
-      title: "הצהרת נגישות · קורא מסך (Screen Vision)",
+      title: "הצהרת נגישות · Bossim",
       heading: "הצהרת נגישות",
-      description: "הצהרת הנגישות של הכלי קורא מסך (Screen Vision): מה נעשה כדי שהאתר יתאים ל-WCAG 2.1 ברמה AA ולתקן הישראלי 5568, המגבלות הידועות ואיך מדווחים על בעיה.",
+      description: "הצהרת הנגישות של Bossim: מה נעשה כדי שהאתר יתאים ל-WCAG 2.1 ברמה AA ולתקן הישראלי 5568, המגבלות הידועות ואיך מדווחים על בעיה.",
       body: `
-<p>חשוב לנו שכל אחד יוכל להשתמש בכלי "קורא מסך" (Screen Vision). האתר נבנה לפי הנחיות WCAG 2.1 ברמה AA, שעליהן מבוסס התקן הישראלי ת"י 5568.</p>
+<p>חשוב לנו שכל אחד יוכל להשתמש ב-Bossim. האתר נבנה לפי הנחיות WCAG 2.1 ברמה AA, שעליהן מבוסס התקן הישראלי ת"י 5568.</p>
 
 <h2>מה נעשה</h2>
 <ul>
@@ -369,11 +370,11 @@ export const PAGES = {
 <p>אם משהו באתר לא נגיש לך, נשמח לדעת ולתקן: <a href="{issues}">פתיחת פנייה במאגר הקוד</a>. האתר הוא פרויקט פרטי ללא מטרת רווח; הפניות נקראות על ידי מפעיל האתר.</p>`,
     },
     en: {
-      title: "Accessibility statement · Screen Vision",
+      title: "Accessibility statement · Bossim",
       heading: "Accessibility statement",
-      description: "The accessibility statement of Screen Vision: what was done to meet WCAG 2.1 level AA, the known limits, and how to report a problem.",
+      description: "The accessibility statement of Bossim: what was done to meet WCAG 2.1 level AA, the known limits, and how to report a problem.",
       body: `
-<p>We want everyone to be able to use Screen Vision. The site is built to the WCAG 2.1 guidelines at level AA, which the Israeli standard IS 5568 is based on.</p>
+<p>We want everyone to be able to use Bossim. The site is built to the WCAG 2.1 guidelines at level AA, which the Israeli standard IS 5568 is based on.</p>
 
 <h2>What was done</h2>
 <ul>
@@ -404,7 +405,7 @@ export const PAGES = {
 
 /** The page shown for an address that does not exist. Both languages on one page. */
 export const NOT_FOUND = {
-  title: "404 · Screen Vision",
+  title: "404 · Bossim",
   he: { heading: "הדף לא נמצא", text: "הכתובת הזאת לא קיימת באתר.", link: "לדף הכלי" },
   en: { heading: "Page not found", text: "This address does not exist on the site.", link: "To the tool" },
 };

@@ -3,7 +3,7 @@
 // the user and is kept only in this browser. No DOM here; `post` is passed in.
 //
 // To connect something else (a bot, another chat), listen on the page for the
-// "screen-vision:count" event, or add a channel next to `discordBody`.
+// "bossim:count" event, or add a channel next to `discordBody`.
 import { t } from "./i18n.js";
 
 const WEBHOOK = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
@@ -28,7 +28,7 @@ export function fill(text, event) {
 export function discordBody(settings, event) {
   const text = fill(settings.text || DEFAULTS.text, event).slice(0, 1900);
   return {
-    username: "Screen Vision",
+    username: "Bossim",
     content: settings.here ? `@here ${text}` : text,
     // Without this, text such as "@everyone" inside the message would ping the whole server.
     allowed_mentions: { parse: settings.here ? ["everyone"] : [] },
@@ -72,7 +72,7 @@ export class Notifier {
     if (!s.on || !s.shots) return "off";
     if (!validWebhook(s.url)) return "no-address";
     try {
-      const body = { username: "Screen Vision", content: caption.slice(0, 1900), allowed_mentions: { parse: [] } };
+      const body = { username: "Bossim", content: caption.slice(0, 1900), allowed_mentions: { parse: [] } };
       const res = await this.post(s.url.trim(), body, shot);
       return res.ok ? "sent" : `failed: ${res.status}`;
     } catch (err) {
