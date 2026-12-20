@@ -199,6 +199,19 @@ computer (File System Access), or to the browser's Downloads folder otherwise.
 - The map name is read from the pale blue label box above the minimap only;
   reading the whole corner at once failed on the real game.
 
+## The mood
+
+- While no screen is shared, the empty picture is a small scene
+  (`src/scene.js`): a night sky, floating islands, and three bosses that get
+  knocked back, by themselves or by a click. Kettlor, Sockula and Baron Toast,
+  the clouds, the town emblems and the landscape behind the map's name are all
+  drawn for this site. The game's art belongs to NEXON, so none of it is copied
+  here or redrawn.
+- Nothing in it runs while a screen is shared, so it takes nothing from the
+  boss watch. A button in its corner stops the motion, it stands still for
+  whoever asked the computer for less motion, and the display settings switch
+  the whole mood off.
+
 ## Players, and the release number
 
 - Anything with a name tag under it (white letters on a dark strip) is a

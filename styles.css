@@ -198,13 +198,6 @@ a.brand > span { display: grid; } a.brand b { font-size: 20px; font-weight: 800;
 .empty > span { max-width: 44ch; font-size: 14px; }
 .empty .add { justify-content: center; margin-top: 6px; }
 .empty button:not(.primary) { background: rgb(255 255 255 / .08); border-color: rgb(255 255 255 / .22); color: #fff; }
-.empty-art { width: min(240px, 46%); height: auto; }
-.ea-screen { fill: rgb(255 255 255 / .05); stroke: rgb(255 255 255 / .3); stroke-width: 2; }
-.ea-stand, .ea-ground { fill: none; stroke: rgb(255 255 255 / .28); stroke-width: 2; stroke-linecap: round; }
-.ea-small { fill: #8b7fd1; }
-.ea-big path { fill: #fb7185; } .ea-big circle { fill: #fff; }
-.ea-ring { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 6 5; }
-.ea-note circle { fill: #fb7185; } .ea-note path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
 .under { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: -4px; }
 .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
 .legend li { display: flex; align-items: center; gap: 6px; }
@@ -237,6 +230,9 @@ a.brand > span { display: grid; } a.brand b { font-size: 20px; font-weight: 800;
 .map-head > div { display: grid; min-width: 0; }
 .map-head b { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; text-align: start; }
 .map-head span { color: var(--muted); font-size: 13px; text-align: start; }
+.map-head.known { position: relative; overflow: hidden; min-height: 84px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--card-2); }
+.map-head.known > :not(.scenery) { position: relative; }
+.scenery { position: absolute; inset: 0; width: 100%; height: 100%; } [dir="rtl"] .scenery { transform: none; } [dir="ltr"] .scenery { transform: scaleX(-1); }
 .map-head.unknown b { font-size: 15px; color: var(--muted); }
 .emblem { flex: none; border-radius: 28%; filter: drop-shadow(0 3px 6px rgb(0 0 0 / .28)); }
 .switch { display: inline-flex; align-items: center; gap: 7px; min-height: 24px; color: var(--muted); font-size: 13px; cursor: pointer; }
@@ -521,3 +517,33 @@ body.floating { min-height: 100vh; background: var(--bg); overflow: auto; } body
 #playerRows:empty::after { content: attr(data-empty); color: var(--faint); font-size: 13px; }
 .pr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; padding: 7px 10px; border-radius: 9px; background: var(--card-2); border-inline-start: 3px solid var(--line-2); font-size: 13.5px; }
 .pr.here { border-inline-start-color: var(--player); } .pr small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; } .pr-none { color: var(--muted); }
+
+/* The mood: clouds behind the page, and a small scene where the shared screen will be. All of it can be switched off. */
+.sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; color: rgb(150 140 235 / .07); }
+[data-theme="light"] .sky { color: #fff; background: linear-gradient(#e2ecfc, #ebf1fd 45%, transparent); }
+.cloud { position: absolute; aspect-ratio: 20 / 9; height: auto; }
+.s1 { width: 420px; left: -90px; top: 16%; } .s2 { width: 300px; right: 6%; top: 8%; } .s3 { width: 560px; right: -160px; bottom: 12%; } .s4 { width: 360px; left: 24%; bottom: -50px; }
+.plain .sky, .plain .scene { display: none; }
+.empty { container-type: size; }
+.empty > :not(.scene) { position: relative; z-index: 1; }
+html:not(.plain) .empty { background: linear-gradient(#141338, #2b2763 70%, #3b3580); color: #e6e7fb; align-content: start; padding-top: 15%; }
+html:not(.plain) .empty > span, html:not(.plain) .empty > b { text-shadow: 0 1px 6px #0d0c2b; }
+html:not(.plain) .empty .add button:not(.primary) { background: #24215a; }
+.scene { position: absolute; inset: 0; overflow: hidden; }
+.scene-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene .cloud { color: rgb(214 210 255 / .16); animation: drift 70s linear infinite; left: -30%; }
+.scene .c1 { width: 24%; top: 10%; animation-delay: -22s; } .scene .c2 { width: 15%; top: 34%; animation-duration: 95s; animation-delay: -70s; } .scene .c3 { width: 19%; top: 52%; animation-duration: 82s; animation-delay: -48s; }
+@keyframes drift { to { translate: 690% 0; } }
+.empty button.foe { position: absolute; bottom: 6.5%; width: clamp(62px, 12cqw, 116px); min-height: 0; padding: 0; border: 0; border-radius: 16px; background: none; box-shadow: none; overflow: visible; }
+.empty button.foe:hover { background: none; }
+.foe svg { display: block; width: 100%; height: auto; transform-origin: 50% 90%; animation: bob 2.6s ease-in-out infinite; }
+.f1 { left: 12%; } .f2 { left: 44%; } .f3 { right: 12%; } .f2 svg { animation-delay: -.9s; } .f3 svg { animation-delay: -1.700s; }
+@keyframes bob { 50% { transform: scale(1.03, .96); } }
+.isle { animation: float 7s ease-in-out infinite; } .isle.late { animation-delay: -3s; }
+@keyframes float { 50% { transform: translateY(-7px); } }
+.pop { position: absolute; left: 50%; top: -14px; transform: translate(-50%, -20%); font-size: clamp(18px, 3cqw, 28px); font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; letter-spacing: .04em; text-shadow: 2px 0px 0 #6d28d9, -2px 0px 0 #6d28d9, 0px 2px 0 #6d28d9, 0px -2px 0 #6d28d9, 1.5px 1.5px 0 #6d28d9, -1.5px 1.5px 0 #6d28d9, 1.5px -1.5px 0 #6d28d9, -1.5px -1.5px 0 #6d28d9; pointer-events: none; }
+.pop.last { color: #fff3b0; text-shadow: 2px 0px 0 #be123c, -2px 0px 0 #be123c, 0px 2px 0 #be123c, 0px -2px 0 #be123c, 1.5px 1.5px 0 #be123c, -1.5px 1.5px 0 #be123c, 1.5px -1.5px 0 #be123c, -1.5px -1.5px 0 #be123c; font-size: clamp(22px, 4cqw, 38px); }
+.empty button.scene-pause { position: absolute; top: 10px; right: 10px; background: #24215a; }
+.paused .cloud, .paused .isle, .paused .foe svg { animation-play-state: paused; }
+@container (width < 600px) { .foe, .scene-pause, .isle { display: none; } .scene .cloud { animation: none; } .scene .c1 { left: 4%; } .scene .c2 { left: 70%; } .scene .c3 { display: none; } }
+@media (max-width: 760px) { html:not(.plain) .empty { align-content: center; padding-top: 20px; } }

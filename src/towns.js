@@ -69,6 +69,18 @@ export const ELSEWHERE = {
 /** The town of a mark: { name, color, glyph }, or null for an unknown one. */
 export const townOf = (mark) => (Object.hasOwn(TOWNS, mark ?? "") ? TOWNS[mark] : null);
 
+/** A small landscape in the town's colour, with its emblem standing large in it: the backdrop of the map card. Decoration only. */
+export function scenery(mark) {
+  const town = townOf(mark) ?? ELSEWHERE;
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 360 84");
+  svg.setAttribute("preserveAspectRatio", "xMidYMax slice");
+  svg.setAttribute("class", "scenery");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = `<g fill="${town.color}"><path d="M0 60c50-22 110-18 170-6s130 8 190-12v42H0z" fill-opacity=".2"/><path d="M0 72c70-14 130-8 190-2s110 2 170-8v22H0z" fill-opacity=".28"/><g transform="translate(34 6) scale(2.9)" fill-opacity=".3" opacity=".55">${town.glyph.replaceAll("#fff", town.color)}</g></g><g fill="currentColor" fill-opacity=".09"><path d="M214 30a9 9 0 0 1-1-18 13 13 0 0 1 24-5 10 10 0 0 1 17 6 9 9 0 0 1 5 17z"/><path d="M130 24a6 6 0 0 1 0-12 9 9 0 0 1 16-3 7 7 0 0 1 11 4 6 6 0 0 1 3 11z"/></g>`;
+  return svg;
+}
+
 /** The emblem of a town mark as a page element (a rounded tile in the town's colour). */
 export function emblem(mark, size = 24) {
   const town = townOf(mark) ?? ELSEWHERE;

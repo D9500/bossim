@@ -14,6 +14,10 @@
 </head>
 <body>
 {{top}}
+  <div class="sky" aria-hidden="true">
+    <svg width="0" height="0"><symbol id="cloud" viewBox="0 0 200 90"><path d="M34 88a26 26 0 0 1-4-51.700A38 38 0 0 1 100 22a30 30 0 0 1 50 16 25.500 25.500 0 0 1 16 50z" fill="currentColor"/></symbol></svg>
+    <svg class="cloud s1"><use href="#cloud"/></svg><svg class="cloud s2"><use href="#cloud"/></svg><svg class="cloud s3"><use href="#cloud"/></svg><svg class="cloud s4"><use href="#cloud"/></svg>
+  </div>
   <header class="top">
     <div class="brand">
       <span id="owl" class="brand-owl"></span>
@@ -54,27 +58,25 @@
       <div class="canvas-wrap">
         <canvas id="view" width="960" height="540" role="img" aria-label="תמונת המסך המשותף, עם מסגרות סביב מה שזוהה"></canvas>
         <div id="empty" class="empty">
-          <svg class="empty-art" viewBox="0 0 240 140" aria-hidden="true">
-            <rect class="ea-screen" x="20" y="8" width="200" height="106" rx="12"/>
-            <path class="ea-stand" d="M96 130h48M120 114v16"/>
-            <path class="ea-ground" d="M34 94h172"/>
-            <g class="ea-small">
-              <path d="M44 94V84a8 8 0 0 1 16 0v10l-2.7-2-2.6 2-2.7-2-2.6 2-2.7-2z"/>
-              <path d="M70 94V86a7 7 0 0 1 14 0v8l-2.3-1.8-2.4 1.8-2.3-1.8-2.4 1.8-2.3-1.8z"/>
-              <path d="M96 94V84a8 8 0 0 1 16 0v10l-2.7-2-2.6 2-2.7-2-2.6 2-2.7-2z"/>
-            </g>
-            <g class="ea-big">
-              <path d="M140 94V60a22 22 0 0 1 44 0v34l-7.3-5.6-7.4 5.6-7.3-5.6-7.4 5.6-7.3-5.6z"/>
-              <circle cx="154" cy="60" r="4.2"/><circle cx="170" cy="60" r="4.2"/>
-            </g>
-            <rect class="ea-ring" x="132" y="30" width="60" height="70" rx="9"/>
-            <g class="ea-note"><circle cx="196" cy="29" r="11"/><path d="M196 23v7.5M196 34.3v.4"/></g>
-          </svg>
           <b>עוד אין תמונה</b>
           <span>שתף את חלון המשחק, והדף יתריע כשהבוס של המפה מופיע.</span>
           <div class="add">
             <button id="emptyShare" class="primary" data-icon="screen">שתף מסך</button>
             <button id="emptyDemo" data-icon="play">נסה במסך הדגמה</button>
+          </div>
+          <div id="scene" class="scene" dir="ltr">
+            <svg class="scene-sky" viewBox="0 0 960 540" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+              <g fill="#fff"><circle cx="90" cy="70" r="1.6"/><circle cx="210" cy="150" r="1.2"/><circle cx="300" cy="48" r="1.8"/><circle cx="420" cy="96" r="1.1"/><circle cx="585" cy="40" r="1.5"/><circle cx="690" cy="120" r="1.2"/><circle cx="880" cy="200" r="1.6"/><circle cx="60" cy="250" r="1.3"/><circle cx="905" cy="52" r="1.2"/><circle cx="160" cy="310" r="1.1"/></g>
+              <circle cx="800" cy="92" r="38" fill="#fdf3cf"/><circle cx="814" cy="84" r="33" fill="#191743"/>
+              <g class="isle"><path d="M70 236h150c10 0 10 12 2 16-22 10-30 34-58 46-8 4-14 14-22 14s-12-12-20-16c-26-12-34-34-56-44-8-4-6-16 4-16z" fill="#4b3a78"/><path d="M66 232c24-12 134-12 160 0 8 6 4 16-6 16H72c-10 0-14-10-6-16z" fill="#3f9a6b"/><path d="M112 228v-22M112 212l-10-8M112 216l11-9" stroke="#2c2454" stroke-width="5" stroke-linecap="round"/><circle cx="112" cy="192" r="17" fill="#57b582"/><circle cx="99" cy="202" r="10" fill="#57b582"/><circle cx="126" cy="202" r="11" fill="#4aa574"/></g>
+              <g class="isle late"><path d="M770 290h104c8 0 8 9 2 12-16 8-20 26-40 34-8 4-12 12-18 12s-10-10-16-14c-18-9-22-24-36-32-6-4-4-12 4-12z" fill="#4b3a78"/><path d="M766 287c18-9 94-9 112 0 6 5 3 12-4 12H770c-7 0-10-7-4-12z" fill="#3f9a6b"/><path d="M824 284v-34l24 9-24 9" fill="#e0527d" stroke="#2c2454" stroke-width="3.500" stroke-linejoin="round"/></g>
+              <path d="M0 470c120-34 260-30 400-12s330 20 560-14v96H0z" fill="#2c5f5a"/><path d="M0 486c150-22 300-18 450-6s330 10 510-10v70H0z" fill="#3f9a6b"/><path d="M0 506c160-14 320-10 470-2s320 6 490-6v42H0z" fill="#4b3a78"/>
+            </svg>
+            <svg class="cloud c1" aria-hidden="true"><use href="#cloud"/></svg><svg class="cloud c2" aria-hidden="true"><use href="#cloud"/></svg><svg class="cloud c3" aria-hidden="true"><use href="#cloud"/></svg>
+            <button type="button" class="foe f1" aria-label="תן מכה ל-Kettlor" title="Kettlor">{{kettlor}}</button>
+            <button type="button" class="foe f2" aria-label="תן מכה ל-Sockula" title="Sockula">{{sockula}}</button>
+            <button type="button" class="foe f3" aria-label="תן מכה ל-Baron Toast" title="Baron Toast">{{toast}}</button>
+            <button type="button" class="scene-pause icon" aria-label="עצור את התנועה בציור" title="עצור את התנועה בציור" data-icon="pause" data-icon-size="15"></button>
           </div>
         </div>
       </div>
@@ -235,6 +237,7 @@
     <label class="field">ערכת צבעים<select id="theme"><option value="auto">לפי המחשב</option><option value="dark">כהה</option><option value="light">בהירה</option></select><span></span></label>
     <label class="field">בדיקות בשנייה<select id="fps"><option>2</option><option selected>5</option><option>10</option><option>15</option></select><span></span></label>
     <label class="check"><input id="artOn" type="checkbox">תמונות המפלצות: להציג אותן ולזהות לפיהן את הבוס (נטענות מ-maplestory.io)</label>
+    <label class="check"><input id="moodOn" type="checkbox" checked>אווירת משחק: שמיים, עננים ובוסים מצוירים</label>
     <label class="field">מדריך השלבים<select id="guideMode"><option value="auto">עד שהשמירה מתחילה</option><option value="on">מוצג תמיד</option><option value="off">מוסתר</option></select><span></span></label>
     <details class="fold">
       <summary>סמלי הערים</summary>

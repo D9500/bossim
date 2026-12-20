@@ -4,6 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { changeRatio, colorBox, colorRatio, dilate, findBlobs, findMatches, findSprite, flipImage, makeSprite, resizeImage, shrink, toGray } from "../src/vision.js";
 import { Roster, asName, textLines } from "../src/players.js";
 import { ChannelWatch, channelGrid, makeLabels } from "../src/channel.js";
+import { FIGURES } from "../src/scene.js";
 import { TYPES, Tracker, gameScale, newDetector, withoutKin } from "../src/detectors.js";
 import { FightReader, Hits, MpWatch, layout, makeDigit, readGauge, readNumbers } from "../src/damage.js";
 import { BossLog, Fight, Watch, clock } from "../src/fight.js";
@@ -1286,6 +1287,17 @@ await test("each page says what it is, where it lives and where its other langua
       const twin = made.get(lang === SITE.home ? `${other}/${name}` : name.replace(`${lang}/`, other === SITE.home ? "" : `${other}/`));
       assert.equal(canonical(twin), alternates[other], `${name}: its ${other} page lives where it says`);
     }
+  }
+});
+
+await test("the drawn scene is in the page itself, is the site's own, and can be stopped and switched off", () => {
+  for (const name of ["index.html", "en/index.html"]) {
+    const html = made.get(name), scene = html.slice(html.indexOf('id="scene"'), html.indexOf('id="legend"'));
+    for (const figure of Object.values(FIGURES)) assert.ok(scene.includes(figure), `${name}: every boss is drawn`);
+    assert.ok(!/<img|<image|https?:/.test(scene), `${name}: nothing is loaded for it from anywhere`);
+    assert.equal([...scene.matchAll(/class="foe [^>]*aria-label="[^"]+"/g)].length, 3, `${name}: every boss has a name to press`);
+    assert.ok(/class="scene-pause icon" aria-label="[^"]+"/.test(scene), `${name}: the motion has a stop button`);
+    assert.ok(html.includes('id="moodOn"'), `${name}: and a switch in the display settings`);
   }
 });
 

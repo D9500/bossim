@@ -10,6 +10,7 @@ import { ShotPlan, shotName } from "./shots.js";
 import { youtubeId } from "./song.js";
 import { DEFAULTS as NOTIFY, Notifier, validWebhook } from "./notify.js";
 import { fillIcons, icon, owl } from "./icons.js";
+import { Scene } from "./scene.js";
 import { TOWNS, emblem, townOf } from "./towns.js";
 import { ART_CREDIT, showPictures } from "./art.js";
 import { Looks } from "./looks.js";
@@ -1164,6 +1165,11 @@ $("fps").value = String(engine.fps);
 $("fps").onchange = (e) => { engine.fps = viewSettings.fps = Number(e.target.value); keepView(); };
 $("artOn").checked = viewSettings.art !== false;
 $("artOn").onchange = (e) => { viewSettings.art = e.target.checked; showPictures(viewSettings.art); keepView(); renderMap(); loadLooks(); }; // without pictures the boss cannot be verified
+const showMood = () => document.documentElement.classList.toggle("plain", viewSettings.mood === false);
+showMood();
+$("moodOn").checked = viewSettings.mood !== false;
+$("moodOn").onchange = (e) => { viewSettings.mood = e.target.checked; showMood(); keepView(); };
+const scene = new Scene($("scene"), { calm, shown: () => !$("empty").hidden && viewSettings.mood !== false && $("scene").querySelector(".foe").offsetParent !== null });
 $("guideMode").value = viewSettings.guide;
 $("guideMode").onchange = (e) => { viewSettings.guide = e.target.value; keepView(); refresh(); };
 $("guideToggle").onclick = () => {
@@ -1377,4 +1383,4 @@ load();
 renderMap();
 refresh();
 setInterval(refresh, 1000); // an alert ends by the clock, whether frames arrive or not
-window.bossim = { engine, desk, players, watcher, mapData, notifier, ping, puff, plan, shots, takeShot, addReady, cutTemplate, playSong, setSong, song, banner, refresh, renderMap, viewSettings, get demo() { return demo; }, get map() { return mapInfo; }, get atlas() { return atlas; } }; // for the console and tests
+window.bossim = { scene, engine, desk, players, watcher, mapData, notifier, ping, puff, plan, shots, takeShot, addReady, cutTemplate, playSong, setSong, song, banner, refresh, renderMap, viewSettings, get demo() { return demo; }, get map() { return mapInfo; }, get atlas() { return atlas; } }; // for the console and tests

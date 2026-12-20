@@ -17,6 +17,7 @@ import { LEARN } from "../src/guide.js";
 import { LANGUAGES } from "../src/i18n.js";
 import { ICON_NAMES, iconMarkup } from "../src/icons.js";
 import english from "../src/lang/en.js";
+import { FIGURES } from "../src/scene.js";
 import { bossMaps } from "../src/mapcard.js";
 import { SHOT_DEFAULTS } from "../src/shots.js";
 import { HEBREW, WORD_ATTRIBUTES, pieces } from "./scan.mjs";
@@ -304,6 +305,7 @@ function homePage(lang, source, facts, atlas, modules) {
     },
   ];
   return fill(html, {
+    ...FIGURES, // the drawn bosses of the empty picture
     lang,
     dir: LANGUAGES[lang].dir,
     atlas: up(lang) + ATLAS,

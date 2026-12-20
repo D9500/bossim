@@ -2,7 +2,7 @@
 // what its alert goes by, a to-scale line-up of the map's monsters, and the
 // list of them. The first half is plain arithmetic, used
 // by tests too; the second half builds the page elements.
-import { emblem, townOf } from "./towns.js";
+import { emblem, scenery, townOf } from "./towns.js";
 import { picture } from "./art.js";
 import { icon } from "./icons.js";
 import { t } from "./i18n.js";
@@ -92,7 +92,7 @@ export function mapHead(info) {
   }
   const town = townOf(info.mark);
   const where = [info.street, town && town.name !== info.street ? town.name : ""].filter(Boolean).join(" · ");
-  return el("div", { className: "map-head" }, emblem(info.mark, 44),
+  return el("div", { className: "map-head known" }, scenery(info.mark), emblem(info.mark, 52),
     el("div", {}, el("b", { textContent: info.name, dir: "ltr", lang: "en" }), el("span", { textContent: where, dir: "ltr", lang: "en" })));
 }
 

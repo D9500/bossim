@@ -6,6 +6,10 @@
 
 // ----- Texts the scripts write -----
 export const SCRIPT = {
+  "הפעל את התנועה בציור":
+    "Start the motion in the picture",
+  "עצור את התנועה בציור":
+    "Stop the motion in the picture",
   "קורא את שם המפה מהמסך…":
     "Reading the map's name off the screen…",
   "השיתוף בוטל.":
@@ -710,6 +714,16 @@ export const SCRIPT = {
 
 // ----- Texts of the page's source alone (a text the scripts use too is above) -----
 export const PAGE = {
+  "עצור את התנועה בציור":
+    "Stop the motion in the picture",
+  "תן מכה ל-Kettlor":
+    "Hit Kettlor",
+  "תן מכה ל-Sockula":
+    "Hit Sockula",
+  "תן מכה ל-Baron Toast":
+    "Hit Baron Toast",
+  "אווירת משחק: שמיים, עננים ובוסים מצוירים":
+    "Game mood: a sky, clouds and drawn bosses",
   "מספר הגרסה שנטענה בדפדפן":
     "The release the browser loaded",
   "מסך משחק מדומה, לנסות בלי משחק":
