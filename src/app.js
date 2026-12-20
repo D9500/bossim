@@ -3,6 +3,7 @@ import { Engine } from "./engine.js";
 import { TYPES, Tracker, newDetector } from "./detectors.js";
 import { toGray } from "./vision.js";
 import { startDemo } from "./demo.js";
+import { PlayersDesk } from "./playersui.js";
 import { CREDIT, MapData, worldOf } from "./mapinfo.js";
 import { MapWatcher } from "./mapwatch.js";
 import { ShotPlan, shotName } from "./shots.js";
@@ -616,7 +617,7 @@ function draw() {
     vctx.setLineDash([]);
     if (sizes) {
       for (const b of result?.boxes ?? []) tag(b.name ?? t("חריג"), r.x + b.x, r.y + b.y, BOX.countedTag); // a verified boss by its name; a thing counted by size alone has none
-      for (const b of result?.playerBoxes ?? []) tag(t("שחקן"), r.x + b.x, r.y + b.y, BOX.playerTag);
+      for (const [i, b] of (result?.playerBoxes ?? []).entries()) tag(players.nameOf(det, result.tags[i]) || t("שחקן"), r.x + b.x, r.y + b.y, BOX.playerTag);
     }
   }
   vctx.lineWidth = line;
@@ -654,7 +655,7 @@ engine.addEventListener("frame", (e) => {
     card.count.textContent = engine.trackers.get(det.id)?.count ?? 0;
     card.info.textContent = ltrSizes(result.info ?? "") + (result.players === undefined ? "" : t` · שחקנים על המסך: ${result.players}`);
     if (det.type === "outlier") showOutlier(det, card, result);
-    if (result.players !== undefined) watchPlayers(det, result.players);
+    if (result.tags) players.check(det, result, Date.now());
     const stale = det.template?.frameWidth && det.template.frameWidth !== width;
     const tip = stale ? t("גודל המסך המשותף השתנה מאז שסומנה הדוגמה. מחק את הגלאי וסמן מחדש.") : det.type === "outlier" ? advice(det, result) : "";
     if (card.note.hidden === Boolean(tip)) card.note.hidden = !tip;
@@ -702,15 +703,10 @@ function puff() {
   src.start(t);
 }
 
-const playerTrackers = new Map(); // detector id -> Tracker of how many players are seen
-function watchPlayers(det, seen) {
-  if (!playerTrackers.has(det.id)) playerTrackers.set(det.id, new Tracker(5)); // a second in a row, so overlaps do not ping
-  const change = playerTrackers.get(det.id).push(seen);
-  if (!change) return;
-  const came = change.to > change.from;
-  addRow($("log"), logRow(came ? "in" : "out", `${came ? t("שחקן הגיע") : t("שחקן עזב")} (${change.from} ${rtl ? "←" : "→"} ${change.to})`));
+/** The players log: who came, who left, and their names. */
+const players = new PlayersDesk({ engine, kept, heard(came, det) {
   if (det.playerSound !== false) try { (came ? ping : puff)(); } catch { /* no audio here */ }
-}
+} });
 
 // ---------- The current map and its monsters ----------
 
@@ -1380,4 +1376,4 @@ load();
 renderMap();
 refresh();
 setInterval(refresh, 1000); // an alert ends by the clock, whether frames arrive or not
-window.screenVision = { engine, desk, watcher, mapData, notifier, ping, puff, plan, shots, takeShot, addReady, cutTemplate, playSong, setSong, song, banner, refresh, renderMap, viewSettings, get demo() { return demo; }, get map() { return mapInfo; }, get atlas() { return atlas; } }; // for the console and tests
+window.screenVision = { engine, desk, players, watcher, mapData, notifier, ping, puff, plan, shots, takeShot, addReady, cutTemplate, playSong, setSong, song, banner, refresh, renderMap, viewSettings, get demo() { return demo; }, get map() { return mapInfo; }, get atlas() { return atlas; } }; // for the console and tests

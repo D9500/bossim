@@ -94,8 +94,15 @@
           <button id="reset" class="small" data-icon="reset" data-icon-size="15">אפס מונים</button>
           <button id="export" class="small" data-icon="download" data-icon-size="15">ייצוא JSON</button>
         </div>
-        <ol id="log" data-empty="עוד לא נרשמו אירועים. התראות, צילומים, שחקנים שהגיעו ומעברי מפה יופיעו כאן."></ol>
+        <ol id="log" data-empty="עוד לא נרשמו אירועים. התראות, צילומים ומעברי מפה יופיעו כאן."></ol>
       </section>
+
+      <details id="playersCard" class="card players-log">
+        <summary><h2 data-icon="user">יומן שחקנים</h2><span id="playersNow" class="note"></span></summary>
+        <ol id="playerRows" data-empty="שחקן שייכנס לאזור שסימנת יופיע כאן עם השם, שעת ההגעה ושעת העזיבה."></ol>
+        <p class="note">השמות נקראים מהמסך במחשב הזה, ונמחקים כשסוגרים את הדף.</p>
+        <button id="playersClear" type="button" class="small" data-icon="trash" data-icon-size="15">מחק את מי שעזב</button>
+      </details>
     </section>
 
     <div class="side">
@@ -132,7 +139,10 @@
         <div id="livePanel"></div>
         <button id="floatOpen" type="button" class="primary" data-icon="float" data-icon-size="16" hidden>פתח חלון צף מעל המשחק</button>
         <p id="floatNote" class="note"></p>
-        <ol id="bossRows" data-empty="עוד לא נרשמו בוסים. כל בוס שיופיע יירשם כאן עם המפה, הערוץ וזמן ההמתנה."></ol>
+        <details class="fold">
+          <summary>כל הרישומים והפרטים</summary>
+          <ol id="bossRows" data-empty="עוד לא נרשמו בוסים. כל בוס שיופיע יירשם כאן עם המפה, הערוץ וזמן ההמתנה."></ol>
+        </details>
         <label class="check"><input id="recOn" type="checkbox">להקליט את הקרב לקובץ וידאו (נשאר במחשב הזה)</label>
         <p id="recLink" class="note" role="status"></p>
       </section>

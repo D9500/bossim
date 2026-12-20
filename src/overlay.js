@@ -18,7 +18,13 @@ export class Panel {
       state: el("span", "lp-state"), time: el("b", "lp-time"), name: el("span", "lp-name"), map: el("span", "lp-map"),
       hp: el("div", "lp-hp"), fill: el("i", "lp-fill"), hpText: el("div", "lp-line"), done: el("div", "lp-line lp-soft"),
       split: el("div", "lp-split"), own: el("i", "lp-own"), splitText: el("div", "lp-line"), run: el("span", "lp-run"), last: el("div", "lp-line lp-soft"),
+      ch: el("span", "lp-chno"), chText: el("bdi", ""), dot: el("i", "lp-dot"), tip: el("div", "lp-line lp-soft"),
+      times: el("b", "lp-times"), timesText: el("span", ""), visits: el("ol", "lp-visits"),
     });
+    this.dot.setAttribute("aria-hidden", "true"); // the line under it says the same in words
+    this.chText.dir = "ltr";
+    this.ch.append(this.dot, this.chText);
+    this.count = el("div", "lp-count", this.times, this.timesText);
     this.channel = el("input", "lp-channel");
     Object.assign(this.channel, { type: "number", min: 1, max: 99, inputMode: "numeric", onchange: () => onChannel(this.channel.value) });
     this.map.dir = this.name.dir = "ltr";
@@ -29,23 +35,53 @@ export class Panel {
     this.fight = el("div", "lp-fight", this.hp, this.hpText, this.done, this.split, this.splitText);
     this.root = el("div", "live-panel",
       el("div", "lp-top", this.state, this.run),
-      el("div", "lp-main", this.time, this.name),
+      el("div", "lp-main", this.time, this.ch),
+      this.tip,
+      this.name,
       this.last,
       this.fight,
+      this.count,
+      this.visits,
       el("div", "lp-foot", this.map, el("label", "lp-ch", doc.createTextNode(t("ערוץ")), this.channel)));
     this.was = {};
   }
 
   set(key, node, text) { if (this.was[key] !== text) { this.was[key] = text; node.textContent = text; } }
 
-  /** s: { now, running, run (ms), map, channel, fight (a Fight or null), since (ms since the last boss here was gone, or null) } */
-  update({ now, running, run, map, channel, fight, since = null }) {
+  /**
+   * s: { now, running, run (ms), map, channel, known (the channel was read or
+   * typed since the watch began), fight (a Fight or null), since (ms since the
+   * last boss here was gone, or null), visits (the rows of the bosses that came
+   * since the detector was started, the newest first) }
+   */
+  update({ now, running, run, map, channel, known = false, fight, since = null, visits = [] }) {
     const live = fight && fight.here(now);
     const tone = live ? "boss" : running ? "on" : "off";
     if (this.root.dataset.tone !== tone) this.root.dataset.tone = tone;
     this.set("state", this.state, live ? t("הבוס כאן!") : fight ? (fight.over ? t("הבוס כבר לא כאן") : t("הבוס לא נראה כרגע")) : running ? t("שומר על המפה") : t("הגלאי לא פועל"));
     this.set("time", this.time, fight ? clock(fight.age(now)) : running ? clock(run) : "--:--");
     this.set("name", this.name, fight ? fight.boss.name : "");
+    this.set("ch", this.chText, `Ch.${channel || "#"}`);
+    const asks = known ? "known" : running && known !== null ? "ask" : "off"; // null: the demo screen has no channels
+    if (this.ch.dataset.state !== asks) this.ch.dataset.state = asks;
+    this.set("tip", this.tip, asks !== "ask" ? "" : channel ? t("הערוץ מהפעם הקודמת. פתח במשחק את חלון הערוצים כדי לאמת אותו.") : t("פתח במשחק את חלון הערוצים, והמספר ייקרא לבד."));
+    this.set("times", this.times, String(visits.length));
+    this.set("timesText", this.timesText, visits.length === 1 ? t("הופעה של הבוס מאז שהופעל הגלאי") : t("הופעות של הבוס מאז שהופעל הגלאי"));
+    const key = visits.map((v) => `${v.at}/${v.channel}`).join();
+    if (this.was.visits !== key) {
+      this.was.visits = key;
+      this.visits.hidden = !visits.length;
+      this.visits.replaceChildren(...visits.slice(0, 50).map((v, i) => {
+        const doc = this.root.ownerDocument, row = doc.createElement("li"), time = doc.createElement("time"), where = doc.createElement("bdi"), no = doc.createElement("span");
+        no.className = "lp-no";
+        no.textContent = String(visits.length - i);
+        time.textContent = new Date(v.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        where.dir = "ltr";
+        where.textContent = `Ch.${v.channel || "?"}`;
+        row.append(no, time, where);
+        return row;
+      }));
+    }
     this.set("run", this.run, fight && running ? t`הגלאי פועל ${clock(run)}` : fight || !running ? "" : t("זמן ריצה"));
     this.set("map", this.map, map || "");
     this.set("last", this.last, !fight && running && since !== null ? t`הבוס האחרון כאן נעלם לפני ${clock(since)}` : "");
@@ -77,7 +113,7 @@ export class Floating {
   /** Only from a click: the browser does not let a page open it by itself. */
   async toggle() {
     if (this.win) return void this.win.close();
-    const win = await documentPictureInPicture.requestWindow({ width: 320, height: 236 });
+    const win = await documentPictureInPicture.requestWindow({ width: 320, height: 290 });
     const { document: doc } = win, page = document.documentElement;
     Object.assign(doc.documentElement, { lang: page.lang, dir: rtl ? "rtl" : "ltr" });
     doc.documentElement.dataset.theme = "dark"; // over a game, always

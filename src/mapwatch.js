@@ -1,23 +1,13 @@
 // Reads the map name off the shared screen (the title of the game's minimap,
 // top left) and tells the page when the map changes. Browser only.
-// The text reading is done by Tesseract.js, loaded from a CDN the first time
-// it is needed (a few MB, then cached by the browser). Nothing is uploaded:
-// the picture is read on this computer.
+// The text is read by ocr.js, on this computer. Nothing is uploaded.
 import { matchMap } from "./mapinfo.js";
 import { colorBox } from "./vision.js";
+import { withReader } from "./ocr.js";
 import { t } from "./i18n.js";
 
-const OCR_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js";
 export const AREA = { x: 0, y: 0, w: 0.42, h: 0.3 }; // where the minimap title is, as shares of the frame
 export const LABEL_COLOR = [164, 187, 203]; // the pale blue box behind the street and map name
-
-let workerReady = null;
-function ocrWorker() {
-  workerReady ??= import(OCR_URL)
-    .then((mod) => (mod.createWorker ?? mod.default.createWorker)("eng"))
-    .catch((err) => { workerReady = null; throw err; });
-  return workerReady;
-}
 
 export class MapWatcher extends EventTarget {
   /** engine: the capture engine; data: a MapData. Fires "status" and "map". */
@@ -45,7 +35,6 @@ export class MapWatcher extends EventTarget {
     const corner = this.engine.ctx.getImageData(p.x, p.y, p.w, p.h);
     const box = colorBox(corner, LABEL_COLOR);
     this.lastBox = box;
-    const worker = await ocrWorker();
     const ctx = this.crop.getContext("2d", { willReadFrequently: true });
     const render = (src, zoom, look) => {
       this.crop.width = Math.round(src.w * zoom);
@@ -61,8 +50,10 @@ export class MapWatcher extends EventTarget {
       ctx.putImageData(img, 0, 0);
     };
     const lines = async (mode) => {
-      await worker.setParameters({ tessedit_pageseg_mode: mode });
-      const { data } = await worker.recognize(this.crop);
+      const data = await withReader(async (worker) => {
+        await worker.setParameters({ tessedit_pageseg_mode: mode });
+        return (await worker.recognize(this.crop)).data;
+      });
       return data.text.split("\n").map((line) => line.trim()).filter(Boolean);
     };
     let last = [];

@@ -84,10 +84,6 @@ export const SCRIPT = {
     "The shared screen's size changed since the sample was marked. Delete the detector and mark again.",
   "{0} · {1} בדיקות בשנייה · {2} אלפיות שנייה לבדיקה":
     "{0} · {1} checks a second · {2} ms a check",
-  "שחקן הגיע":
-    "A player arrived",
-  "שחקן עזב":
-    "A player left",
   "{0} מהשרת של נתוני המפות":
     "{0} from the map data server",
   "מפה חדשה בעדכון האחרון של המשחק":
@@ -692,6 +688,26 @@ export const SCRIPT = {
     "Recording the fight…",
   "ההקלטה לא התחילה: {0}":
     "The recording did not start: {0}",
+  "הערוץ מהפעם הקודמת. פתח במשחק את חלון הערוצים כדי לאמת אותו.":
+    "The channel from last time. Open the game's channel window to confirm it.",
+  "פתח במשחק את חלון הערוצים, והמספר ייקרא לבד.":
+    "Open the game's channel window and the number is read by itself.",
+  "הופעה של הבוס מאז שהופעל הגלאי":
+    "boss appearance since the detector was started",
+  "הופעות של הבוס מאז שהופעל הגלאי":
+    "boss appearances since the detector was started",
+  "{0} כאן עכשיו, {1} בסך הכול":
+    "{0} here now, {1} in all",
+  "עוד לא הגיע אף אחד":
+    "Nobody has come yet",
+  "השם לא נקרא":
+    "Name not read",
+  "כאן עכשיו":
+    "Here now",
+  "עזב ב-{0}":
+    "Left at {0}",
+  "הגיע ב-{0} · {1}":
+    "Came at {0} · {1}",
 };
 
 // ----- Texts of the page's source alone (a text the scripts use too is above) -----
@@ -728,8 +744,6 @@ export const PAGE = {
     "Reset counters",
   "ייצוא JSON":
     "Export JSON",
-  "עוד לא נרשמו אירועים. התראות, צילומים, שחקנים שהגיעו ומעברי מפה יופיעו כאן.":
-    "No events yet. Alerts, screenshots, players who arrived and map changes will appear here.",
   "המפה הנוכחית":
     "Current map",
   "לקרוא את שם המפה מהמסך המשותף":
@@ -882,6 +896,18 @@ export const PAGE = {
     "No bosses logged yet. Every boss that appears is logged here with its map, channel and waiting time.",
   "להקליט את הקרב לקובץ וידאו (נשאר במחשב הזה)":
     "Record the fight to a video file (stays on this computer)",
+  "עוד לא נרשמו אירועים. התראות, צילומים ומעברי מפה יופיעו כאן.":
+    "No events yet. Alerts, screenshots and map changes will appear here.",
+  "יומן שחקנים":
+    "Players log",
+  "שחקן שייכנס לאזור שסימנת יופיע כאן עם השם, שעת ההגעה ושעת העזיבה.":
+    "A player who enters the area you marked appears here with their name, when they came and when they left.",
+  "השמות נקראים מהמסך במחשב הזה, ונמחקים כשסוגרים את הדף.":
+    "Names are read from the screen on this computer, and are deleted when you close the page.",
+  "מחק את מי שעזב":
+    "Clear those who left",
+  "כל הרישומים והפרטים":
+    "All records and details",
 };
 
 export default { ...SCRIPT, ...PAGE };

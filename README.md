@@ -147,7 +147,15 @@ automated use of its data.
   does not grow when a skill is used; the numbers that come up right then are
   theirs. Basic attacks use no MP and are not seen. Who among the *others* did
   what is not told: nothing next to a damage number says whose it is.
-- The channel is not on the game's screen, so it is typed by hand.
+- The channel is not on the game's screen. `src/channel.js` reads it from the
+  game's "change channel" window when that is open: the grid is found by the
+  colours of its cells (pale, grey for the current channel, blue for the chosen
+  one), and the number comes from the cell's place, corrected by the labels
+  (compared with the game's own, loaded from maplestory.io at run time). When
+  another channel was chosen and the screen goes black, the number follows.
+  Until it is known, a red dot blinks next to it. It was tested on windows put
+  together from the game's pictures, not yet on a live game. Typing it by hand
+  always works.
 - `src/overlay.js` draws the panel, on the page and in a Document
   Picture-in-Picture window that stays on top of a windowed game. The browser
   opens it only on a click. No picture of the boss goes in it: the shared
@@ -191,8 +199,16 @@ computer (File System Access), or to the browser's Downloads folder otherwise.
 ## Players, and the release number
 
 - Anything with a name tag under it (white letters on a dark strip) is a
-  player: it is never a giant and never "regular". A ping sounds when the
-  number of players on screen goes up, a puff when it goes down.
+  player: it is never a giant and never "regular". A ping sounds when somebody
+  comes, a puff when somebody leaves.
+- The chat window is full of white letters too, and monsters walk behind it.
+  `src/players.js` tells the two apart: a name is short and does not go on to
+  the sides, somebody stands on it, and it was not there while nobody was.
+  Regular monsters that are followed by their pictures are never players.
+- The players log (`src/playersui.js`) says who came, when, and when they left.
+  The name is read by Tesseract (`src/ocr.js`, one reader for the map and the
+  names); it counts once two readings agree or one is very sure. Names stay in
+  the page's memory only.
 - The header shows the release number. It is also in the address of every
   file (`?v=N`), so a refresh always loads the new code. The number is
   `release` in `pages/content.mjs`: raise it with every change (a fix between

@@ -1,7 +1,9 @@
 // Run: node test/logic.test.mjs
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
-import { changeRatio, colorBox, hasNameTag, colorRatio, dilate, findBlobs, findMatches, findSprite, flipImage, makeSprite, resizeImage, shrink, toGray } from "../src/vision.js";
+import { changeRatio, colorBox, colorRatio, dilate, findBlobs, findMatches, findSprite, flipImage, makeSprite, resizeImage, shrink, toGray } from "../src/vision.js";
+import { Roster, asName, textLines } from "../src/players.js";
+import { ChannelWatch, channelGrid, makeLabels } from "../src/channel.js";
 import { TYPES, Tracker, gameScale, newDetector, withoutKin } from "../src/detectors.js";
 import { FightReader, Hits, MpWatch, layout, makeDigit, readGauge, readNumbers } from "../src/damage.js";
 import { BossLog, Fight, Watch, clock } from "../src/fight.js";
@@ -811,10 +813,107 @@ await test("a name tag is found under a player and not on monsters", () => {
   rect(img, 150, 40, 45, 40, [255, 255, 255]); // a white ghost on a black map
   rect(img, 220, 40, 50, 60, [240, 240, 240]); // a striped monster: white stripes over its whole height
   for (let x = 224; x < 268; x += 6) rect(img, x, 40, 3, 60, [20, 20, 20]);
-  assert.ok(hasNameTag(img, { x: 28, y: 38, w: 56, h: 78 }), "the player");
-  assert.ok(!hasNameTag(img, { x: 148, y: 38, w: 49, h: 44 }), "the ghost");
-  assert.ok(!hasNameTag(img, { x: 218, y: 38, w: 54, h: 64 }), "stripes over the whole body are not a tag");
-  assert.ok(!hasNameTag(img, { x: 100, y: 120, w: 40, h: 40 }), "empty ground");
+  const [tag, ...rest] = textLines(img, { x: 28, y: 38, w: 56, h: 78 });
+  assert.equal(rest.length, 0);
+  assert.ok(Math.abs(tag.x - 34) <= 2 && Math.abs(tag.y - 103) <= 1 && Math.abs(tag.w - 42) <= 4 && tag.h === 7, `where the name is: ${JSON.stringify(tag)}`);
+  assert.deepEqual(textLines(img, { x: 148, y: 38, w: 49, h: 44 }), [], "the ghost");
+  assert.deepEqual(textLines(img, { x: 218, y: 38, w: 54, h: 64 }), [], "stripes over the whole body are not a tag");
+  assert.deepEqual(textLines(img, { x: 100, y: 120, w: 40, h: 40 }), [], "empty ground");
+});
+
+await test("the letters of the chat do not make a player of a monster that walks behind them", () => {
+  const det = { ...newDetector("outlier"), bySize: true };
+  /** The strip above the status bar: the chat's tabs and lines stay, a monster walks behind them, and a player may come too. */
+  const run = ({ chat = true, player = false, late = false }) => {
+    const mem = {}, seen = [];
+    for (let i = 0; i < 70; i++) {
+      const img = image(400, 200, [12, 12, 12]);
+      const x = 20 + ((i * 4) % 300);
+      rect(img, x, 110, 60, 56, [170, 120, 90]);
+      if (player) rect(img, 330 - i * 3, 40, 30, 60, [200, 150, 90]), nameTag(img, 320 - i * 3, 101);
+      if (chat) {
+        nameTag(img, 60, 150, 40); // a tab of the chat window, right under the monsters
+        if (!late || i > 40) nameTag(img, 20, 164, 260); // a line of the chat
+        if (late && i > 50) nameTag(img, 20, 178, 60); // a short one, a little later
+      }
+      seen.push(TYPES.outlier.run(det, img, mem, 1000 + i * 200).players ?? 0);
+    }
+    return seen;
+  };
+  assert.ok(run({}).every((n) => n === 0), "the chat was there before the monster");
+  assert.ok(run({ late: true }).every((n) => n === 0), "a new line of the chat, and a short one under it");
+  const both = run({ player: true });
+  assert.ok(both.slice(5).filter((n) => n === 1).length >= 60, `the real player is still seen: ${both.join("")}`);
+  assert.ok(both.every((n) => n <= 1));
+});
+
+/** A window like the game's "change channel": a grid of pale cells, the current channel grey and the chosen one blue. */
+function channelWindow(img, { x = 120, y = 60, count = 20, cols = 5, here = 7, chosen = here }) {
+  rect(img, x, y, cols * 82 + 20, Math.ceil(count / cols) * 24 + 90, [255, 255, 255]);
+  for (let i = 0; i < count; i++) {
+    const n = i + 1, cx = x + 14 + (i % cols) * 82, cy = y + 64 + Math.floor(i / cols) * 24;
+    rect(img, cx, cy, 68, 20, n === chosen ? [51, 170, 221] : n === here ? [136, 136, 136] : [221, 221, 204]);
+    rect(img, cx + 20, cy + 6, 14, 7, [250, 250, 250]); // where the label is
+  }
+  return img;
+}
+
+await test("the channel is read from the game's channel window, and a move to another one is followed", () => {
+  const scene = (options) => { const img = image(700, 400, [40, 35, 20]); return options ? channelWindow(img, options) : img; };
+  const grid = channelGrid(scene({ here: 7, chosen: 12 }));
+  assert.deepEqual([grid.cells.length, grid.cols, Math.round(grid.unit * 10) / 10], [20, 5, 1]);
+  assert.equal(channelGrid(scene()), null);
+  for (const here of [1, 5, 6, 20]) {
+    const watch = new ChannelWatch();
+    assert.equal(watch.push(scene({ here }), 0), null, "once is not enough");
+    assert.deepEqual(watch.push(scene({ here }), 400), { number: here, sure: true });
+    assert.equal(watch.push(scene({ here }), 800), null, "told once");
+  }
+  const watch = new ChannelWatch(), black = image(700, 400, [0, 0, 0]);
+  let now = 0;
+  const push = (img) => watch.push(img, now += 400);
+  push(scene({ here: 3 })); push(scene({ here: 3 }));
+  push(scene({ here: 3, chosen: 8 })); push(scene({ here: 3, chosen: 8 }));
+  push(scene());
+  assert.deepEqual(push(scene()), { number: null, sure: false }, "closed with another one chosen: moved, or cancelled?");
+  assert.deepEqual(push(black), { number: 8, sure: true }, "the screen went black: moved");
+  push(scene({ here: 8 })); push(scene({ here: 8 }));
+  push(scene()); assert.equal(push(scene()), null, "closed with nothing chosen");
+  assert.equal(push(black), null, "a black screen alone, as between two maps, says nothing");
+});
+
+await test("a longer list than the game has pictures for still gets its labels", () => {
+  const picture = (n) => { const img = { width: n < 10 ? 20 : 25, height: 10, data: new Uint8ClampedArray((n < 10 ? 20 : 25) * 40) }; for (let i = 0; i < img.data.length; i += 4) img.data[i] = img.data[i + 1] = img.data[i + 2] = (n * 37 + i) % 255, img.data[i + 3] = 255; return img; };
+  const labels = makeLabels(Array.from({ length: 30 }, (_, i) => picture(i + 1)), 40);
+  assert.equal(labels.list.length, 40);
+  assert.equal(makeLabels([picture(1)], 40).list.length, 1, "too few to put others together");
+});
+
+await test("who came, who left and what they are called", () => {
+  const roster = new Roster(), tag = (x, w = 50) => ({ x, y: 100, w, h: 8 });
+  let now = 0;
+  const step = (tags, times = 1) => { const out = { came: [], left: [] }; for (let i = 0; i < times; i++) { const r = roster.update(tags(i), now += 200); out.came.push(...r.came); out.left.push(...r.left); } return out; };
+  assert.equal(step(() => [tag(10)], 3).came.length, 0, "seen for a moment only");
+  step(() => [], 10);
+  const { came } = step((i) => [tag(100 + i * 8), tag(300 - i * 8, 70)], 8);
+  assert.equal(came.length, 2);
+  assert.equal(roster.here, 2);
+  const one = roster.unread(now);
+  assert.equal(roster.heard(one, "Divine8low", 50), false, "read once, not sure");
+  assert.equal(roster.heard(one, "DivineBlow", 60), false);
+  assert.equal(roster.heard(one, " DivineBlow\n", 60), true, "twice the same");
+  assert.equal(roster.visits.filter((v) => v.name === "DivineBlow").length, 1);
+  assert.notEqual(roster.unread(now), one, "the other one is next");
+  assert.equal(step(() => [], 20).left.length, 0, "names cover each other for a while");
+  const { left } = step(() => [], 10);
+  assert.equal(left.length, 2);
+  assert.ok(left.every((v) => v.gone !== null && v.gone >= v.at));
+  const back = step(() => [tag(120)], 6).came[0];
+  assert.ok(back && back.name === "");
+  roster.heard(roster.unread(now), "DivineBlow", 95);
+  assert.equal(roster.visits.length, 2, "the same name within a minute: the same visit goes on");
+  assert.equal(roster.visits.find((v) => v.name === "DivineBlow").gone, null);
+  assert.deepEqual(["Nigihayami : hello all", "abc", "x_Nab7_x", "You have gained"].map(asName), ["", "", "xNab7x", ""]);
 });
 
 await test("players are ignored: by size a big one is no giant, and they are counted apart", () => {

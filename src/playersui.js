@@ -1,0 +1,69 @@
+// The players log of the page: who came into the marked area, when, and when
+// they left. The names are read off the picture on this computer and are kept
+// only as long as the page is open.
+import { Roster } from "./players.js";
+import { readName } from "./ocr.js";
+import { clock } from "./fight.js";
+import { locale, t } from "./i18n.js";
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children.filter(Boolean)); return node; };
+const REST = 250; // milliseconds between two readings of a name
+
+export class PlayersDesk {
+  /** page: { engine, kept }; `heard(came, det)`: somebody came, or left. */
+  constructor({ engine, kept, heard }) {
+    Object.assign(this, { engine, heard, rosters: new Map(), reading: false, free: 0, was: "" });
+    const card = $("playersCard");
+    card.open = Boolean(kept.get("playersOpen"));
+    card.ontoggle = () => { kept.set("playersOpen", card.open); this.draw(true); };
+    $("playersClear").onclick = () => { for (const r of this.rosters.values()) r.visits = r.visits.filter((v) => v.gone === null); this.draw(true); };
+    engine.addEventListener("stop", () => { for (const r of this.rosters.values()) r.stop(); this.draw(true); });
+    setInterval(() => this.draw(), 1000);
+    this.draw(true);
+  }
+
+  roster(id) { if (!this.rosters.has(id)) this.rosters.set(id, new Roster()); return this.rosters.get(id); }
+
+  /** One check of a boss watch. */
+  check(det, result, now) {
+    const at = this.engine.pixels(det.region), roster = this.roster(det.id);
+    const tags = (result.tags ?? []).map((tag) => ({ ...tag, x: tag.x + at.x, y: tag.y + at.y }));
+    const { came, left } = roster.update(tags, now, result.unit ?? 1);
+    if (came.length) this.heard(true, det); else if (left.length) this.heard(false, det);
+    if (came.length || left.length) this.draw(true);
+    this.read(roster, now, result.unit ?? 1);
+  }
+
+  async read(roster, now, unit) {
+    if (this.reading || now < this.free) return;
+    const one = roster.unread(now);
+    if (!one) return;
+    this.reading = true;
+    try {
+      const { text, sure } = await readName(this.engine.picture(), one.tag, unit);
+      if (roster.heard(one, text, sure)) this.draw(true);
+      this.free = Date.now() + REST;
+    } catch { this.free = Date.now() + 30000; } // no reader (offline, say): the log goes on without names
+    finally { this.reading = false; }
+  }
+
+  /** What stands over a player on the live picture: the name, once it was read. */
+  nameOf(det, tag) {
+    const at = this.engine.pixels(det.region);
+    return this.rosters.get(det.id)?.people.find((p) => p.name && p.tag.x === tag.x + at.x && p.tag.y === tag.y + at.y)?.name ?? "";
+  }
+
+  draw(always = false) {
+    const visits = [...this.rosters.values()].flatMap((r) => r.visits).sort((a, b) => b.at - a.at), here = visits.filter((v) => v.gone === null).length;
+    const sum = visits.length ? t`${here} כאן עכשיו, ${visits.length} בסך הכול` : t("עוד לא הגיע אף אחד");
+    if ($("playersNow").textContent !== sum) $("playersNow").textContent = sum;
+    if (!$("playersCard").open || (!always && !here)) return;
+    const time = (ms) => new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    $("playerRows").replaceChildren(...visits.slice(0, 100).map((v) => el("li", { className: v.gone === null ? "pr here" : "pr" },
+      v.name ? el("b", {}, el("bdi", { textContent: v.name })) : el("span", { className: "pr-none", textContent: t("השם לא נקרא") }),
+      el("span", { textContent: v.gone === null ? t("כאן עכשיו") : t`עזב ב-${time(v.gone)}` }),
+      el("small", { textContent: t`הגיע ב-${time(v.at)} · ${clock((v.gone ?? v.last) - v.at)}` }))));
+    $("playersClear").disabled = !visits.some((v) => v.gone !== null);
+  }
+}

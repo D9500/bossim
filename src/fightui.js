@@ -7,12 +7,14 @@ import { FightReader, digitPictures, digitsOf } from "./damage.js";
 import { getJson, loadImage, pixelsOf } from "./looks.js";
 import { Floating, Panel } from "./overlay.js";
 import { icon } from "./icons.js";
+import { ChannelWatch, labelPictures, makeLabels } from "./channel.js";
 import { locale, t } from "./i18n.js";
 
 const DEMO_GONE = 2500; // on the demo screen the boss comes back every 24 seconds
 const SHOWN = 120000; // how long the end of a fight stays on the panel
 const RECORD_MS = 300000; // a recording is five minutes at most
 const STRETCH = 250; // milliseconds between two drawings of the panel
+const LOOK = 350; // milliseconds between two looks for the game's channel window
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children.filter(Boolean)); return node; };
@@ -24,7 +26,7 @@ const percent = (v) => `${Math.round(v * 100)}%`;
  */
 export class BossDesk {
   constructor(page) {
-    Object.assign(this, { page, fight: null, reader: null, watch: new Watch(), pictures: null, retry: 0, recorder: null, drawn: 0, stored: 0, demo: false });
+    Object.assign(this, { page, fight: null, reader: null, watch: new Watch(), pictures: null, retry: 0, recorder: null, drawn: 0, stored: 0, demo: false, known: false, moving: false, since: null, looked: 0, channels: new ChannelWatch() });
     this.log = new BossLog(page.kept);
     this.demoLog = new BossLog(); // what the demo screen shows is not kept
     this.channel = String(page.kept.get("channel") ?? "");
@@ -68,10 +70,12 @@ export class BossDesk {
   setChannel(text) {
     const number = Math.floor(Number(text));
     const channel = number >= 1 && number <= 99 ? String(number) : "";
+    const stale = !this.known && !this.moving; // what stood here was of another time, not of a watch on that channel
+    Object.assign(this, { known: Boolean(channel), moving: false });
     if (channel === this.channel) return this.draw(Date.now(), true);
     const now = Date.now();
     // Typed after the boss came, the first channel belongs to this fight too; another channel is another watch.
-    const first = !this.channel;
+    const first = !this.channel || stale;
     this.channel = channel;
     this.page.kept.set("channel", channel);
     if (first) {
@@ -81,12 +85,30 @@ export class BossDesk {
     this.draw(now, true);
   }
 
+  /** The game's channel window, when it is open on the shared picture, tells the channel. */
+  lookForChannel(now) {
+    if (now - this.looked < LOOK || !this.watching || this.demo) return;
+    this.looked = now;
+    let told = null;
+    try { told = this.channels.push(this.page.engine.picture(), now); } catch (err) { console.error(err); }
+    if (!told) return;
+    if (told.sure) this.setChannel(told.number);
+    else { Object.assign(this, { known: false, moving: true }); this.draw(now, true); } // another one was chosen: moved, or cancelled?
+  }
+
+  /** The pictures of the channel labels: they make the reading of the number surer. */
+  async labels() {
+    if (!this.page.art || this.labelled) return;
+    this.labelled = true;
+    try { this.channels.labels = makeLabels(await labelPictures({ json: getJson, image: loadImage, read: (image) => pixelsOf(image, 1) })); } catch { setTimeout(() => { this.labelled = false; }, 60000); }
+  }
+
   /** The map was recognised, or changed. */
   mapChanged() {
     const now = Date.now();
     if (!this.watch.map) this.watch.map = this.mapName; // the watch began before its name was read
     else if (this.watch.map !== this.mapName) this.restart(now);
-    if (this.mapName && this.page.map.mobs.some((m) => m.boss)) this.digits();
+    if (this.mapName && this.page.map.mobs.some((m) => m.boss)) this.digits().then(() => this.labels());
     this.draw(now, true);
   }
 
@@ -127,6 +149,9 @@ export class BossDesk {
   stop(now) {
     this.close(now);
     if (this.demo) { this.demo = false; this.fight = null; this.drawLog(); } // the real log again
+    this.known = false; // the next share may be of another channel
+    this.since = null;
+    this.channels = Object.assign(new ChannelWatch(), { labels: this.channels.labels });
     this.draw(now, true);
   }
 
@@ -147,9 +172,11 @@ export class BossDesk {
 
   frame(now) {
     const { engine } = this.page;
+    if (engine.running) this.since ??= now;
     if (this.demo !== Boolean(this.page.demo)) { this.demo = !this.demo; this.fight = null; this.drawLog(); }
     if (!this.watching) { if (this.watch.began !== null) this.close(now); } // the boss watch was deleted
     else if (this.watch.began === null) this.watch.start(now, this.mapName, this.channel);
+    this.lookForChannel(now);
     const { fight } = this;
     if (fight && !fight.over) {
       const here = engine.detectors.flatMap((d) => engine.results.get(d.id)?.here ?? []).find((b) => b.id === fight.boss.id);
@@ -170,7 +197,8 @@ export class BossDesk {
     const running = this.watch.began !== null;
     const fight = this.fight && (!this.fight.over || now - this.fight.last < SHOWN) ? this.fight : null;
     const last = running && !fight ? this.book.before(now, this.mapName, this.channel) : null;
-    return { now, running, run: this.watch.run(now), map: this.mapName, channel: this.channel, fight, since: last ? now - last.at - last.stay : null };
+    const visits = this.since === null ? [] : this.book.rows.filter((r) => r.kind === "boss" && r.at >= this.since);
+    return { now, running, run: this.watch.run(now), map: this.mapName, channel: this.channel, known: this.demo ? null : this.known, visits, fight, since: last ? now - last.at - last.stay : null };
   }
 
   draw(now, always = false) {

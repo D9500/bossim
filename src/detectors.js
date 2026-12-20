@@ -1,7 +1,8 @@
 // Detector types and the counting rules. No DOM.
 // A detector looks at one region of the frame and returns one number.
 // To teach the system something new, add a type here: nothing else changes.
-import { changeRatio, colorRatio, dilate, findAny, findBlobs, findMatches, findSprite, flipImage, hasNameTag, makeSprite, resizeImage, shrink, toGray } from "./vision.js";
+import { changeRatio, colorRatio, dilate, findAny, findBlobs, findMatches, findSprite, flipImage, makeSprite, resizeImage, shrink, toGray } from "./vision.js";
+import { TagWatch } from "./players.js";
 import { t } from "./i18n.js";
 
 const LEARN = 40; // moving things to see before "usual size" is known, and before anything is counted by size
@@ -695,7 +696,8 @@ TYPES.outlier = {
     const mask = new Uint8Array(n);
     let moving = 0;
     for (let i = 0; i < n; i++) if (Math.abs(g.data[i] - bg[i]) > 28) { mask[i] = 1; moving++; }
-    const blobs = moving > n * 0.4 ? [] : findBlobs(dilate(mask, g.w, g.h), g.w, g.h, Math.max(6, n * 0.0004));
+    const near = dilate(mask, g.w, g.h);
+    const blobs = moving > n * 0.4 ? [] : findBlobs(near, g.w, g.h, Math.max(6, n * 0.0004));
     // Real size in frame pixels: the join step grew every side by one small pixel.
     for (const b of blobs) Object.assign(b, { rw: Math.max(1, b.w - 2) * f, rh: Math.max(1, b.h - 2) * f });
     const scale = (b) => ({ x: b.x * f, y: b.y * f, w: b.w * f, h: b.h * f });
@@ -707,7 +709,27 @@ TYPES.outlier = {
       const under = Math.max(24 * unit, b.h * f * 0.35), side = 6 * unit;
       return { x: b.x * f - side, y: b.y * f, w: b.w * f + 2 * side, h: b.h * f + under };
     };
-    const tagged = det.ignorePlayers === false ? [] : blobs.filter((b) => hasNameTag(img, withTagSpace(b), unit));
+    const cell = (x, y) => Math.min(g.h - 1, Math.floor(y / f)) * g.w + Math.min(g.w - 1, Math.floor(x / f));
+    /** How much of the place above a line of letters something stands in. */
+    const body = (line) => {
+      const mid = line.x + line.w / 2, top = line.y - 45 * unit, end = line.y - 3 * unit;
+      if (end < 12 * unit) return null; // the feet are at the top edge of the marked area
+      let all = 0, hits = 0;
+      for (let y = Math.max(0, top); y < end; y += f) for (let x = Math.max(0, mid - 22 * unit); x < Math.min(img.width, mid + 22 * unit); x += f) { all += 1; hits += mask[cell(x, y)]; }
+      return all ? hits / all : null;
+    };
+    memory.tags ??= new TagWatch();
+    const tags = det.ignorePlayers === false || !blobs.length ? [] : memory.tags.find(img, blobs.map(withTagSpace), unit, now, body);
+    if (det.ignorePlayers !== false && moving <= n * 0.4) memory.tags.learn(img, (x, y) => !near[cell(x, y)]); // the letters of the still background, where nothing is in front of it
+    // A monster that is followed by its picture stays a monster, whatever letters are under it.
+    const isMob = (b) => memory.mobs.some((m) => {
+      if (m.time !== now || b.w * f > m.w * 1.35 || b.h * f > m.h * 1.35) return false;
+      const x = at.x + b.x * f, y = at.y + b.y * f;
+      return (Math.min(m.x + m.w, x + b.w * f) - Math.max(m.x, x)) >= b.w * f * 0.6 && (Math.min(m.y + m.h, y + b.h * f) - Math.max(m.y, y)) >= b.h * f * 0.6;
+    });
+    for (const tag of tags) tag.boxes = tag.boxes.map((i) => blobs[i]).filter((b) => !isMob(b));
+    const people = tags.filter((tag) => tag.boxes.length);
+    const tagged = [...new Set(people.flatMap((tag) => tag.boxes))];
     const things = blobs.filter((b) => !tagged.includes(b)); // monsters and everything else without a name tag
 
     const learned = memory.sizes.length >= LEARN
@@ -832,8 +854,10 @@ TYPES.outlier = {
     }
     return answer(big.map(scale), more, {
       marks: rest.filter((b) => !big.includes(b) && !explained(b)).map(scale),
-      players: tagged.length,
-      playerBoxes: tagged.map(scale),
+      players: people.length,
+      playerBoxes: people.map((tag) => scale(tag.boxes.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a)))), // the body: the biggest thing over the name
+      tags: people.map(({ x, y, w, h }) => ({ x, y, w, h })), // where each name is written, in the order of playerBoxes
+      unit,
       ref,
       gameScale: auto,
       wantScale,
