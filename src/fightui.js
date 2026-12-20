@@ -158,10 +158,10 @@ export class BossDesk {
   }
 
   /** How long a boss may be out of sight and still be the same one. On the demo screen every round is a new one. */
-  get away() { return this.page.demo ? 0 : Math.max(1, this.page.engine.detectors.find((d) => d.type === "outlier")?.again ?? 5) * 60000; }
+  get away() { return this.page.demo ? 0 : (this.page.engine.detectors.find((d) => d.type === "outlier")?.again ?? 5) * 60000; }
 
-  /** Whether these bosses only came back into the picture: they were alerted about, and were not away for long. */
-  returned(bosses, now) { return this.visits.known(bosses.map((b) => b.id), now, this.away); }
+  /** Whether these bosses only came back into the picture: they were alerted about, were not away for long, and were not next to dead. */
+  returned(bosses, now) { return !(this.fight?.beaten && bosses.some((b) => b.id === this.fight.boss.id)) && this.visits.known(bosses.map((b) => b.id), now, this.away); }
 
   /** A boss that was found by its picture came on screen, for the first time or again (`back`). */
   arrived(bosses, now, back = false) {
@@ -169,8 +169,9 @@ export class BossDesk {
     this.visits.alerted(bosses.map((b) => b.id), now);
     const mob = this.page.map?.mobs.find((m) => m.id === seen.id);
     const boss = { id: seen.id, name: seen.name, hp: mob?.hp ?? 0 };
-    if (this.fight && !this.demo && (this.fight.same(boss, this.mapName, this.channel, now) || (back && this.fight.boss.id === boss.id))) Object.assign(this.fight, { over: false, last: now }); // it was hidden for a while
+    if (back && this.fight?.boss.id === boss.id) Object.assign(this.fight, { over: false, last: now }); // it was hidden for a while
     else {
+      this.store(); // what there was of the one before
       this.fight = new Fight({ boss, at: now, watch: this.watch.run(now), map: this.mapName, channel: this.channel, ...(this.demo ? { gone: DEMO_GONE } : {}) });
       this.reader = null;
     }
@@ -187,6 +188,8 @@ export class BossDesk {
     if (!this.watching) { if (this.watch.began !== null) this.close(now); } // the boss watch was deleted
     else if (this.watch.began === null) this.watch.start(now, this.mapName, this.channel);
     this.lookForChannel(now);
+    // The screen went black, as it does on the way to another map or channel: whoever comes next is a new boss, also when the channel was not read.
+    if (engine.detectors.some((d) => engine.results.get(d.id)?.dark)) this.visits.forget();
     this.visits.seen(engine.detectors.flatMap((d) => engine.results.get(d.id)?.here ?? []).map((b) => b.id), now, this.away);
     const { fight } = this;
     if (fight && !fight.over) {

@@ -181,8 +181,6 @@ a.brand > span { display: grid; } a.brand b { font-size: 20px; font-weight: 800;
 .step.busy .step-badge { background: var(--learn-soft); color: var(--learn); border-color: color-mix(in srgb, var(--learn) 45%, transparent); animation: breathe 1.6s ease-in-out infinite; }
 .step.warn .step-badge { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
 @keyframes breathe { 50% { transform: scale(1.1); } }
-.bar { display: block; height: 6px; border-radius: 99px; background: var(--card-2); overflow: hidden; margin-top: 4px; }
-.bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--learn); transition: width .3s; }
 
 .hint { min-height: 1.5em; color: var(--muted); font-size: 14px; }
 .hint:empty { display: none; }
@@ -287,7 +285,6 @@ summary .count { color: var(--faint); font-weight: 400; }
 .line { position: absolute; inset-inline: 0; margin-block-end: 34px; border-top: 1.5px dashed var(--faint); pointer-events: none; z-index: 2; }
 .line i { position: absolute; inset-inline-start: 6px; bottom: 3px; padding: 0 6px; border-radius: 6px; font-style: normal; font-size: 12px; line-height: 1.4; color: var(--muted); background: color-mix(in srgb, var(--card) 88%, transparent); }
 .line.regular i { bottom: auto; top: 3px; }
-.line.limit { border-top-color: var(--alert); } .line.limit i { color: var(--alert); font-weight: 600; }
 
 .roster { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 300px; overflow: auto; }
 .roster li { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: var(--radius-s); }
@@ -296,11 +293,7 @@ summary .count { color: var(--faint); font-weight: 400; }
 .mob-text { display: grid; gap: 1px; flex: 1; min-width: 0; justify-items: start; }
 .mob-text b { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
 .mob-text b .ico { color: var(--alert); }
-.mob-text > span:not(.meter) { color: var(--muted); font-size: 12px; }
-.meter { display: block; width: 100%; height: 4px; margin-top: 3px; border-radius: 99px; background: var(--card-2); overflow: hidden; }
-.roster li:hover .meter { background: var(--line); }
-.meter i { display: block; height: 100%; border-radius: inherit; background: color-mix(in srgb, var(--brand) 75%, transparent); }
-.meter.over i { background: var(--alert); }
+.mob-text > span { color: var(--muted); font-size: 12px; }
 .mob-count { color: var(--faint); font-size: 13px; font-variant-numeric: tabular-nums; }
 .roster li.boss .mob-count { color: var(--muted); } /* the boss's row is tinted: the fainter grey is too weak on it */
 
@@ -318,8 +311,6 @@ summary .count { color: var(--faint); font-weight: 400; }
 .numbers b { display: block; font-size: 28px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .numbers span { color: var(--muted); font-size: 12px; }
 .numbers .counted b { color: var(--alert); }
-.learn { display: grid; gap: 4px; padding: 8px 12px; border-radius: var(--radius-s); background: var(--learn-soft); color: var(--learn); font-size: 13px; font-weight: 500; }
-.learn .bar { background: color-mix(in srgb, var(--learn) 22%, transparent); margin: 0; }
 .facts { display: flex; flex-wrap: wrap; gap: 6px; }
 .facts:empty { display: none; }
 .info { color: var(--faint); font-size: 12px; overflow-wrap: anywhere; }

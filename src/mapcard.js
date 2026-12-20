@@ -1,5 +1,4 @@
-// The map card: the town emblem next to the map's name, the map's boss and
-// what its alert goes by, a to-scale line-up of the map's monsters, and the
+// The map card: the town emblem next to the map's name, the map's boss, a to-scale line-up of the map's monsters, and the
 // list of them. The first half is plain arithmetic, used
 // by tests too; the second half builds the page elements.
 import { emblem, scenery, townOf } from "./towns.js";
@@ -13,29 +12,6 @@ import { t } from "./i18n.js";
  */
 export const dims = (w, h) => `\u2066${Math.round(w)}×${Math.round(h)}\u2069`;
 
-/** The size from which a thing is counted: the regular size plus `percent`, in both directions. */
-export const limit = (ref, percent) => ({ w: ref.w * (1 + percent / 100), h: ref.h * (1 + percent / 100) });
-
-/**
- * A monster against the map's regular size, by the game data: how much wider
- * and taller it is in percent, the smaller of the two (`least`), and whether
- * the size detector would count it (bigger by `percent` or more both ways).
- */
-export function compare(mob, ref, percent) {
-  if (!mob?.w || !mob.h || !ref?.w || !ref.h) return null;
-  const wider = Math.round((mob.w / ref.w - 1) * 100);
-  const taller = Math.round((mob.h / ref.h - 1) * 100);
-  const bar = limit(ref, percent);
-  return { wider, taller, least: Math.min(wider, taller), counted: mob.w >= bar.w && mob.h >= bar.h };
-}
-
-/** How far a monster is on the way to being counted: 1 = exactly at the limit. */
-export function reach(mob, ref, percent) {
-  if (!mob?.w || !mob.h || !ref?.w || !ref.h) return null;
-  const bar = limit(ref, percent);
-  return Math.min(mob.w / bar.w, mob.h / bar.h);
-}
-
 /** The regular monsters and the bosses of a map, one entry per name. */
 export function cast(mobs) {
   const once = (list) => list.filter((m, i) => list.findIndex((o) => o.name === m.name && o.w === m.w && o.h === m.h) === i);
@@ -45,10 +21,10 @@ export function cast(mobs) {
 /**
  * Who stands in the line-up, and at what scale: the bosses and the biggest
  * regular monsters (one of each size), small to big, all drawn at one scale
- * `k` (page pixels per game pixel) that fits `width` x `height`. `regular` and
- * `limit` are the heights of the two lines, in page pixels.
+ * `k` (page pixels per game pixel) that fits `width` x `height`. `regular` is
+ * the height of the line at the regular size, in page pixels.
  */
-export function lineup(mobs, ref, percent, { width = 330, height = 118, gap = 12, most = 6, maxScale = 2.2 } = {}) {
+export function lineup(mobs, ref, { width = 330, height = 118, gap = 12, most = 6, maxScale = 2.2 } = {}) {
   const { regular, bosses } = cast(mobs.filter((m) => m.w && m.h));
   const picked = [];
   for (const m of [...regular].sort((a, b) => b.w * b.h - a.w * a.h)) {
@@ -57,11 +33,10 @@ export function lineup(mobs, ref, percent, { width = 330, height = 118, gap = 12
   }
   const items = [...picked.reverse(), ...[...bosses].sort((a, b) => a.h - b.h).slice(0, most)];
   if (!items.length) return null;
-  const bar = ref ? limit(ref, percent) : null;
-  const top = Math.max(...items.map((m) => m.h), bar ? bar.h : 0);
+  const top = Math.max(...items.map((m) => m.h), ref?.h ?? 0);
   const across = items.reduce((sum, m) => sum + m.w, 0);
   const k = Math.min(maxScale, height / top, (width - gap * (items.length - 1)) / across);
-  return { k, items: items.map((m) => ({ mob: m, w: m.w * k, h: m.h * k })), regular: ref ? ref.h * k : null, limit: bar ? bar.h * k : null };
+  return { k, items: items.map((m) => ({ mob: m, w: m.w * k, h: m.h * k })), regular: ref ? ref.h * k : null };
 }
 
 /** Every map that has a boss, by the snapshot of the game data: [{ map, boss }], weakest boss first. */
@@ -104,28 +79,20 @@ function chip(kind, iconName, text) {
  * The map's bosses with their pictures, what the alert on each goes by, and
  * the user's say on it: a tick box, ticked unless the boss's id is in `off`.
  * `toggle(boss, on)` is called when the box changes. A boss is verified by its
- * own picture, so one that has none (`art`) cannot be. `bySize`: the size rule
- * is switched on in the boss watch too, so the card also says how each boss
- * compares with the regular size (`info.ref`, see worldOf).
+ * own picture, so one that has none (`art`) cannot be.
  */
-export function bossBlock(info, percent, { off = new Set(), toggle = null, bySize = false } = {}) {
-  const { regular, bosses } = cast(info.mobs);
+export function bossBlock(info, { off = new Set(), toggle = null } = {}) {
+  const { bosses } = cast(info.mobs);
   if (!bosses.length) {
     if (!info.mobs.length) return null;
     return el("p", { className: "boss-none" }, icon("info", { size: 15 }),
-      el("span", { textContent: bySize ? t`אין בוס קבוע במפה הזאת לפי נתוני המשחק. לפי גודל, כל מה שגדול מהרגיל ב-${percent}% ומעלה ייספר.` : t("אין בוס קבוע במפה הזאת לפי נתוני המשחק, ולכן לא תופעל כאן התראה.") }));
+      el("span", { textContent: t("אין בוס קבוע במפה הזאת לפי נתוני המשחק, ולכן לא תופעל כאן התראה.") }));
   }
   return el("div", { className: "bosses" }, ...bosses.map((boss) => {
     const muted = off.has(boss.id);
-    const c = regular.length ? compare(boss, info.ref, percent) : null;
     const verdict = muted ? chip("warn", "warn", t("ההתראה עליו כבויה לפי בחירתך: הופעתו לא תפעיל התראה"))
       : Number.isInteger(boss.art) ? chip("ok", "check", t("ההתראה מופעלת כשהוא מזוהה על המסך לפי התמונה שלו"))
-      : chip("warn", "warn", bySize ? t("אין לו תמונה במאגר: ייספר לפי גודל בלבד") : t("אין לו תמונה במאגר, ולכן אי אפשר לאמת אותו. אפשר להפעיל התראה לפי גודל בכרטיס הגלאי"));
-    const sizeNote = !bySize || muted ? null
-      : !regular.length ? chip("", "ruler", t("אין במפה מפלצות רגילות, לכן לפי הגודל בלבד הוא לא ייספר"))
-      : !c ? chip("", "ruler", t("גודל הבוס לא ידוע"))
-      : c.counted ? chip("", "ruler", t`לפי גודל: גדול מהרגילות ב-${c.least}% לפחות, מעל הסף של ${percent}%`)
-      : chip("", "ruler", t`לפי גודל: גדול מהרגילות רק ב-${Math.max(0, c.least)}%, מתחת לסף של ${percent}%`);
+      : chip("warn", "warn", t("אין לו תמונה במאגר, ולכן אי אפשר לאמת אותו ולא תופעל עליו התראה"));
     const box = toggle ? el("input", { type: "checkbox", checked: !muted, onchange: (e) => toggle(boss, e.target.checked) }) : null;
     if (box) {
       box.dataset.boss = boss.id;
@@ -138,18 +105,13 @@ export function bossBlock(info, percent, { off = new Set(), toggle = null, bySiz
         el("b", { id: `boss-name-${boss.id}`, textContent: boss.name, dir: "ltr", lang: "en" }),
         el("span", { className: "boss-meta", textContent: [boss.level ? t`רמה ${boss.level}` : "", boss.w ? t`${dims(boss.w, boss.h)} פיקסלים` : ""].filter(Boolean).join(" · ") }),
         verdict,
-        sizeNote,
         box && el("label", { className: "check boss-count" }, box, el("span", { textContent: t("להתריע כשהוא מופיע") }))));
   }));
 }
 
-/**
- * The to-scale line-up, with a line at the regular size and, when the size
- * rule is on (`bySize`), a line where counting by size starts. `width`: the
- * room it has on the page.
- */
-export function chart(info, percent, width = 330, bySize = false) {
-  const row = lineup(info.mobs, info.ref, percent, { width });
+/** The to-scale line-up, with a line at the regular size. `width`: the room it has on the page. */
+export function chart(info, width = 330) {
+  const row = lineup(info.mobs, info.ref, { width });
   if (!row || !info.ref) return null;
   const figures = row.items.map(({ mob, w, h }) => {
     const body = el("span", { className: `body${mob.boss ? " boss" : ""}` }, picture(mob, { scale: row.k }));
@@ -163,29 +125,23 @@ export function chart(info, percent, width = 330, bySize = false) {
     node.style.insetBlockEnd = `${px}px`;
     return node;
   };
-  const stage = el("div", { className: "lineup" }, ...figures, line("regular", row.regular, t("גודל רגיל")),
-    bySize ? line("limit", row.limit, t`לפי גודל נספר מכאן (\u2066+${percent}%\u2069)`) : null);
-  stage.style.minBlockSize = `${Math.round(Math.max(bySize ? row.limit : row.regular, ...row.items.map((i) => i.h))) + 64}px`; // room for the upper line's label above, and two lines of names below
+  const stage = el("div", { className: "lineup" }, ...figures, line("regular", row.regular, t("גודל רגיל")));
+  stage.style.minBlockSize = `${Math.round(Math.max(row.regular, ...row.items.map((i) => i.h))) + 64}px`; // room for the upper line's label above, and two lines of names below
   return el("figure", { className: "chart" }, stage,
-    el("figcaption", { textContent: bySize ? t("המפלצות של המפה ביחס הגודל האמיתי ביניהן. לפי גודל, מה שעובר את הקו העליון ברוחב ובגובה נספר.") : t("המפלצות של המפה ביחס הגודל האמיתי ביניהן.") }));
+    el("figcaption", { textContent: t("המפלצות של המפה ביחס הגודל האמיתי ביניהן.") }));
 }
 
 /**
  * One row a monster: picture, name, level and size, and how many there are.
- * `off`: bosses whose alert the user switched off. `bySize`: the size rule is
- * on, so each row also shows how close the monster is to being counted by it.
+ * `off`: bosses whose alert the user switched off.
  */
-export function roster(info, percent, off = new Set(), bySize = false) {
+export function roster(info, off = new Set()) {
   return info.mobs.map((m) => {
-    const far = bySize ? reach(m, info.ref, percent) : null;
-    const meter = far === null ? null : el("span", { className: `meter${far >= 1 ? " over" : ""}`, title: t`${Math.round(far * 100)}% מהגודל שממנו נספר` }, el("i"));
-    if (meter) meter.firstChild.style.inlineSize = `${Math.round(Math.min(1, far) * 100)}%`;
     return el("li", { className: m.boss ? "boss" : "" },
       picture(m, { box: 38 }),
       el("div", { className: "mob-text" },
         el("b", { dir: "ltr", lang: "en" }, m.name, m.boss ? icon("crown", { size: 13, label: t("בוס") }) : null),
-        el("span", { textContent: [m.level ? t`רמה ${m.level}` : "", m.w ? dims(m.w, m.h) : t("גודל לא ידוע"), m.boss ? (off.has(m.id) ? t("בוס, ההתראה עליו כבויה") : t("בוס")) : ""].filter(Boolean).join(" · ") }),
-        meter),
+        el("span", { textContent: [m.level ? t`רמה ${m.level}` : "", m.w ? dims(m.w, m.h) : t("גודל לא ידוע"), m.boss ? (off.has(m.id) ? t("בוס, ההתראה עליו כבויה") : t("בוס")) : ""].filter(Boolean).join(" · ") })),
       el("span", { className: "mob-count", textContent: `×${m.count}`, title: t`${m.count} במפה` }));
   });
 }

@@ -21,6 +21,9 @@ This is the beta. The development versions before it are in [ARCHIVE.md](ARCHIVE
 |---|---|
 | `src/engine.js` | לכידת המסך, ובכל בדיקה הרצת הגלאים על האזורים שלהם |
 | `src/detectors.js` | סוגי הגלאים וכללי הספירה. כאן מוסיפים סוג חדש |
+| `src/boss.js` | מציאת הבוס לפי התמונות שלו. רק זה מפעיל התראה |
+| `src/things.js` | מי עוד על המסך: רקע שלא זז, שחקן, מפלצת רגילה, או משהו אחר שזז |
+| `src/size.js` | באיזה גודל המשחק מוצג על המסך |
 | `src/vision.js` | פונקציות תמונה טהורות: התאמת תבנית, אחוז צבע, שינוי, חיפוש תמונה של מפלצת |
 | `src/damage.js`, `src/fight.js` | קריאת מספרי הנזק, פס החיים וה-MP; חשבון הקרב ויומן הבוסים |
 | `src/fightui.js`, `src/overlay.js` | כרטיס יומן הבוסים והחלון הצף מעל המשחק |
@@ -55,7 +58,7 @@ This is the beta. The development versions before it are in [ARCHIVE.md](ARCHIVE
   frames (standing, walking, jumping, being hit, attacking; each also mirrored)
   are loaded from maplestory.io when the map is known, and looked for in the
   whole shared picture on every check: `findSprite` in `src/vision.js`,
-  `seekBosses` in `src/detectors.js`, the loading in `src/looks.js`. A boss
+  `seekBosses` in `src/boss.js`, the loading in `src/looks.js`. A boss
   counts from its second sighting in a row, and once per appearance. A frame
   that does not arrive is asked for once more; pictures that are still
   incomplete stay in use and are asked for again later (release 11.2).
@@ -69,44 +72,51 @@ This is the beta. The development versions before it are in [ARCHIVE.md](ARCHIVE
   it to see, and never the same part for long. Where things move, anywhere in
   the shared picture, all of the boss's pictures are looked for at once, and a
   much weaker match is noted as a glimpse. Three good glimpses (or more poor
-  ones) that agree on one place within 15 seconds are the boss (`glimpse` in
-  `src/detectors.js`). A glimpse has to be clearly better than what the map's
+  ones) that agree on one place within 15 seconds are the boss (`crowd` in
+  `src/boss.js`). A glimpse has to be clearly better than what the map's
   regular monsters get for the boss's pictures (`kinScore`), it has to hold
   with the regular monsters there covered up (`withoutKin`), and what is
   glimpsed twice in exactly the same way is scenery and is left alone. This
   waits until the size of the game is settled, about 3 seconds.
-- How big the game is drawn (release 11.3) is measured on the monsters
-  themselves, from about 0.4 to 3 times the original size, and the pictures
-  are prepared again at that size. Until it is settled, what looks like a boss
-  is also compared with the map's regular monsters drawn as big: on a screen
-  where everything is twice as big, a Zombie Mushroom passes for its boss.
+- How big the game is drawn (`src/size.js`) is measured on the monsters
+  themselves, from about 0.4 to 3 times the original size, until two
+  measurements agree; the pictures are then prepared again at that size.
+  Until it is settled, what looks like a boss is first measured against its own picture: on a screen where everything is
+  twice as big, a Zombie Mushroom looks like its boss. A close fit (a colour
+  distance of 18 or less) is the boss; of about 1,250 drawings of the regular
+  monsters that live with the game's bosses, in all sizes, none came nearer
+  than 25. With a poorer fit it is compared with the regular monsters as well.
 - Regular monsters are recognised by their pictures in the same way, inside
   the marked area, and get a green frame. They never alert. Finding them is
   also how the page knows that the pictures fit this screen: when monster-sized
   things keep showing up and none of them is a monster by its picture, the
   page says that the game is probably drawn at another size.
+- Everything that moves is one of four (`src/things.js`): what does not move is
+  learned as the background and is nothing; a thing with a name under its feet
+  is a player; a thing with a regular monster's picture in it is that monster;
+  the rest (numbers, effects, pets) is unknown and gets a thin frame. None of
+  these raises an alert or holds one back: the boss is looked for on its own.
+- A screen that goes black, as it does on the way to another map or channel,
+  ends the boss's visit at once, also when the channel was not read. A screen
+  that stays dark for four seconds is taken for a dark map.
 - Why not size: until release 11 the alert went off for anything bigger than
   the regular monsters by N%. On a crowded map (found on The Grave of Mushmom)
   a few Zombie Mushrooms close together, with damage numbers over them, are as
-  big as Zombie Mushmom, and the alert kept going off.
-- The size rule is still there as an option on the detector card ("להתריע גם
-  לפי גודל בלבד", "Also alert by size alone"), off by default, for a boss that
-  has no picture. It counts a moving thing bigger than the largest regular
-  monster of the map by N% or more (20 by default), in both width and height,
-  and a boss the map is known to have by its own size: a thing that reaches
-  85% of the boss's size on screen for 8 checks in a row.
+  big as Zombie Mushmom, and the alert kept going off. The rule was left as an
+  option, off by default, and was removed in release 12.2: a boss that has no
+  picture does not alert, and the page says so.
 - Each boss has a tick box on the map card ("להתריע כשהוא מופיע", "Alert when
   it appears"), ticked by default. Unticked, that boss no longer alerts. The
   choice is kept in the browser.
 - Without pictures nothing is verified: when pictures are switched off in the
   display settings, or maplestory.io does not answer, the page says so and
-  does not alert (unless the size rule is switched on).
+  does not alert.
 - The demo screen is the exception: with pictures switched off, or when
   maplestory.io does not answer, it draws figures of its own and hands them to
   the watch as the pictures to look for (`looks` in `src/demo.js`), so the
   demo works either way. The site's own screenshots are made that way, with
   none of the game's art in them.
-- A check has a time budget: 9 ms to look for bosses over the whole picture
+- A check has a time budget: 8 ms to look for bosses over the whole picture
   (the pictures take turns over a few checks), 8 ms to follow the regular
   monsters it already knows, 6 ms to ask about new moving things. The result
   of a check says what each part took (`cost`). On the 960×540 demo screen a
@@ -130,6 +140,11 @@ the game drawn from 0.5 to 2.4 times its size. With four players on the boss (re
 an alert, 2 to 3.5 seconds after the boss came in on average, and 1,400 checks of
 the same crowd without it gave none. What still fails: a boss that is there for
 about a second in the middle of a fight is caught half of the time.
+Release 12.2 put the detector together again out of the parts that had proved
+themselves, in three short files, and was compared with 12.1 on the same drawn
+situations. Found on pictures of the real game: with the boss already there
+when the share began, 12.1 took several seconds to tell it from its small kin
+and 12.2 about one.
 MeowDB (NiaDB) is not used: its reuse policy asks for permission before any
 automated use of its data.
 
@@ -139,8 +154,8 @@ automated use of its data.
   there, its HP, the player's share), the `BossLog` (one row per boss, and one
   per watch of a minute or more that ended without one; kept in local storage,
   exported as CSV) and the `Watch` (the run time, per map and channel). A boss
-  unseen for 45 seconds is gone; found again within three minutes on the same
-  map and channel, it is the same fight.
+  unseen for 45 seconds is gone; when it comes back without a new alert (see
+  below), the same fight goes on.
 - Full HP is the game's own `maxHP`, kept for bosses in `data/atlas.json`.
 - `src/damage.js` reads the picture around the boss while it is there: the
   damage numbers, matched with the game's digits (loaded from maplestory.io at
@@ -204,8 +219,10 @@ computer (File System Access), or to the browser's Downloads folder otherwise.
 - A boss nobody kills walks about for minutes, off the screen and back. That is
   one visit, and one alert (`Visits` in `src/fight.js`): when it comes back, the
   event log says so, with no song, pictures or Discord message. It is new again
-  after five minutes out of sight (a setting of the boss watch), on another map
-  or channel, or in another share.
+  after five minutes out of sight (a setting of the boss watch; 0 makes every
+  return an alert), after the screen went black, when its HP bar was next to
+  empty the last time it was seen, on another map or channel, or in another
+  share.
 
 ## The mood
 

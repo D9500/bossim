@@ -14,8 +14,8 @@ import { Scene } from "./scene.js";
 import { TOWNS, emblem, townOf } from "./towns.js";
 import { ART_CREDIT, showPictures } from "./art.js";
 import { Looks } from "./looks.js";
-import { bossBlock, bossCards, bossMaps, cast, chart, dims, limit, mapHead, roster } from "./mapcard.js";
-import { LEARN, drawGuide, drawStatus, stage, statusText, steps } from "./guide.js";
+import { bossBlock, bossCards, bossMaps, chart, dims, mapHead, roster } from "./mapcard.js";
+import { drawGuide, drawStatus, stage, statusText, steps } from "./guide.js";
 import { Banner, addRow, applyTheme, dataDate, drawNews, followSystem, logRow, newsLine } from "./view.js";
 import { BossDesk } from "./fightui.js";
 import { inEveryLanguage, locale, rtl, t } from "./i18n.js";
@@ -82,8 +82,6 @@ function facts() {
   const outliers = engine.detectors.filter((d) => d.type === "outlier");
   const first = outliers[0];
   const result = first && engine.running ? engine.results.get(first.id) : null;
-  const ref = result?.ref ?? null;
-  const bar = ref && first.bySize ? limit(ref, first.percent) : null;
   const looks = engine.world?.looks ?? {};
   return {
     sharing: engine.running,
@@ -99,11 +97,7 @@ function facts() {
     why: result?.why ?? null,
     boss: (engine.world?.bosses ?? []).filter((m) => looks[m.id]?.sprites?.length).map((m) => m.name).join(", "),
     fits: result?.fits ?? null,
-    seen: Math.min(LEARN, first ? engine.memory.get(first.id)?.sizes?.length ?? 0 : 0),
-    need: LEARN,
-    bar: bar && { w: Math.round(bar.w), h: Math.round(bar.h) },
     alert: banner.fresh,
-    verified: Boolean(banner.alert?.verified),
   };
 }
 
@@ -127,7 +121,7 @@ function refresh() {
 
   // The guide is there until the watch is on; what a new map brings (its pictures loading, no boss in it) does not bring it back.
   const wanted = viewSettings.guide === "on"
-    || (viewSettings.guide !== "off" && (name === "idle" || name === "mark" || (["learning", "loading", "blind"].includes(name) && !guided)));
+    || (viewSettings.guide !== "off" && (name === "idle" || name === "mark" || (["loading", "blind"].includes(name) && !guided)));
   if ($("guide").hidden === wanted) $("guide").hidden = !wanted;
   if ($("guideToggle").getAttribute("aria-pressed") !== String(wanted)) $("guideToggle").setAttribute("aria-pressed", String(wanted));
   if (wanted) drawGuide($("guide"), steps(f), act);
@@ -477,36 +471,19 @@ function addCard(det) {
     }
     card.append(slider(det, "threshold", t("דיוק התאמה"), 0.7, 0.99, 0.01, (v) => `${Math.round(v * 100)}%`));
   } else if (det.type === "outlier") {
-    // What the watch goes by, as chips. For the size rule only: a progress bar while the regular size is learned.
-    parts.learnText = el("span");
-    parts.learnBar = el("span", { className: "bar" }, el("i"));
-    parts.learn = el("div", { className: "learn", hidden: true }, parts.learnText, parts.learnBar);
+    // What the watch goes by, as chips.
     parts.facts = el("div", { className: "facts" });
     parts.factsKey = "";
     const fine = el("div", { className: "fold-body" },
       slider(det, "scale", t("תיקון ידני להגדלת המשחק"), 0.5, 3, 0.05, (v) => `×${v}`),
-      slider(det, "again", t("אותו בוס שיצא מהפריים וחזר: התראה חדשה רק אחרי"), 1, 30, 1, (v) => t`${v} דק׳`),
+      slider(det, "again", t("אותו בוס שיצא מהפריים וחזר: התראה חדשה רק אחרי"), 0, 30, 1, (v) => (v ? t`${v} דק׳` : t("התראה בכל חזרה"))),
       slider(det, "hold", t("הבוס נחשב על המסך עוד"), 2, 60, 1, (v) => t`${v} שנ׳`));
     for (const [key, text] of [["ignorePlayers", t("להתעלם משחקנים (לפי תג השם שמתחתם)")], ["playerSound", t("צליל כששחקן מגיע או עוזב")]]) {
       const box = el("input", { type: "checkbox", checked: det[key] !== false });
       box.onchange = () => { det[key] = box.checked; save(); };
       fine.append(el("label", { className: "check" }, box, text));
     }
-    // The older rule, which goes by size and checks no picture: off unless asked for. Its percent shows while it is on.
-    const percent = slider(det, "percent", t("גדול מהרגיל לפחות ב-"), 5, 200, 5, (v) => `${v}%`, mapSoon);
-    percent.hidden = !det.bySize;
-    const sizeBox = el("input", { type: "checkbox", checked: Boolean(det.bySize) });
-    sizeBox.onchange = () => {
-      det.bySize = sizeBox.checked;
-      percent.hidden = !det.bySize;
-      retrack(det);
-      save();
-      renderMap();
-      refresh();
-    };
-    card.append(parts.learn, parts.facts,
-      el("label", { className: "check" }, sizeBox, t("להתריע גם לפי גודל בלבד, בלי אימות לפי תמונה (פחות מדויק)")),
-      percent,
+    card.append(parts.facts,
       el("details", { className: "fold" }, el("summary", { textContent: t("כיוונון עדין") }), fine));
   } else {
     if (det.type === "color") {
@@ -522,19 +499,8 @@ function addCard(det) {
   refresh();
 }
 
-/** The boss watch's card: who is looked for and who is recognised right now; for the size rule, how far its learning is. */
-function showOutlier(det, card, result) {
-  const seen = engine.memory.get(det.id)?.sizes?.length ?? 0;
-  const learning = Boolean(det.bySize) && !result.ref;
-  if (card.learn.hidden === learning) card.learn.hidden = !learning;
-  if (learning) {
-    const text = seen < LEARN ? t`לומד את הגודל הרגיל: ${seen} מתוך ${LEARN} דברים שזזים. עד אז לא נספר דבר לפי גודל.` : t("לומד את הרקע מחדש");
-    if (card.learnText.textContent !== text) {
-      card.learnText.textContent = text;
-      card.learnBar.firstChild.style.inlineSize = `${Math.min(100, Math.round((seen / LEARN) * 100))}%`;
-    }
-  }
-  const px = (r) => dims(r.w, r.h);
+/** The boss watch's card: who is looked for and who is recognised right now. */
+function showOutlier(card, result) {
   const looks = engine.world?.looks ?? {};
   const here = (result.boxes ?? []).filter((b) => b.name).map((b) => b.name);
   const sought = (engine.world?.bosses ?? []).filter((m) => looks[m.id]?.sprites?.length).map((m) => m.name);
@@ -546,10 +512,6 @@ function showOutlier(det, card, result) {
   for (const m of result.named ?? []) list.push(["", "monster", t`מפלצת רגילה: ${ltrName(`${m.name} ×${m.count}`)}`]);
   if (result.fits === true) list.push(["ok", "check", t("הזיהוי לפי תמונה אומת על המסך הזה")]);
   else if (result.fits === false) list.push(["warn", "warn", t("אף מפלצת לא זוהתה לפי תמונה")]);
-  if (det.bySize && result.ref) {
-    if (result.gameScale) list.push(["", "screen", t`המשחק מוגדל פי ${result.gameScale.toFixed(1)}`]);
-    list.push(["", "ruler", t`גודל רגיל על המסך: ${px(result.ref)}`], ["alert", "bell", t`לפי גודל נספר מ-${px(limit(result.ref, det.percent))}`]);
-  }
   if (result.players) list.push(["player", "user", t`שחקנים על המסך: ${result.players}`]);
   const key = JSON.stringify(list);
   if (key === card.factsKey) return;
@@ -558,12 +520,12 @@ function showOutlier(det, card, result) {
 }
 
 /** What the user can do when the boss cannot be verified: one line for the boss watch's card, or nothing. */
-function advice(det, result) {
-  if (result.fits === false && result.watch !== "size") return t("אף מפלצת לא זוהתה כאן לפי תמונה. אם יש מפלצות על המסך, שתף את חלון המשחק עצמו, בגודלו המקורי, או כוון את תיקון ההגדלה בכיוונון העדין.");
+function advice(result) {
+  if (result.fits === false) return t("אף מפלצת לא זוהתה כאן לפי תמונה. אם יש מפלצות על המסך, שתף את חלון המשחק עצמו, בגודלו המקורי, או כוון את תיקון ההגדלה בכיוונון העדין.");
   if (result.why === "art") return t("הצגת התמונות כבויה, ולכן הבוס לא יזוהה. אפשר להפעיל אותה בהגדרות התצוגה.");
   if (result.why !== "picture") return "";
   if (Object.values(engine.world?.looks ?? {}).some((look) => look.state === "failed")) return t("תמונות הבוס לא נטענו מ-maplestory.io. הדף ינסה שוב בעוד חצי דקה.");
-  return det.bySize ? "" : t("לבוס של המפה אין תמונה במאגר, ולכן אי אפשר לאמת אותו. אפשר לסמן כאן התראה לפי גודל.");
+  return t("לבוס של המפה אין תמונה במאגר, ולכן אי אפשר לאמת אותו ולא תופעל עליו התראה.");
 }
 
 // ---------- Every processed frame ----------
@@ -619,7 +581,7 @@ function draw() {
     for (const b of result?.playerBoxes ?? []) vctx.strokeRect(r.x + b.x, r.y + b.y, b.w, b.h); // players: ignored
     vctx.setLineDash([]);
     if (sizes) {
-      for (const b of result?.boxes ?? []) tag(b.name ?? t("חריג"), r.x + b.x, r.y + b.y, BOX.countedTag); // a verified boss by its name; a thing counted by size alone has none
+      for (const b of result?.boxes ?? []) tag(b.name, r.x + b.x, r.y + b.y, BOX.countedTag);
       for (const [i, b] of (result?.playerBoxes ?? []).entries()) tag(players.nameOf(det, result.tags[i]) || t("שחקן"), r.x + b.x, r.y + b.y, BOX.playerTag);
     }
   }
@@ -657,10 +619,10 @@ engine.addEventListener("frame", (e) => {
     card.value.textContent = result.value + TYPES[det.type].unit;
     card.count.textContent = engine.trackers.get(det.id)?.count ?? 0;
     card.info.textContent = ltrSizes(result.info ?? "") + (result.players === undefined ? "" : t` · שחקנים על המסך: ${result.players}`);
-    if (det.type === "outlier") showOutlier(det, card, result);
+    if (det.type === "outlier") showOutlier(card, result);
     if (result.tags) players.check(det, result, Date.now());
     const stale = det.template?.frameWidth && det.template.frameWidth !== width;
-    const tip = stale ? t("גודל המסך המשותף השתנה מאז שסומנה הדוגמה. מחק את הגלאי וסמן מחדש.") : det.type === "outlier" ? advice(det, result) : "";
+    const tip = stale ? t("גודל המסך המשותף השתנה מאז שסומנה הדוגמה. מחק את הגלאי וסמן מחדש.") : det.type === "outlier" ? advice(result) : "";
     if (card.note.hidden === Boolean(tip)) card.note.hidden = !tip;
     if (tip && card.note.textContent !== tip) card.note.textContent = tip;
   }
@@ -733,11 +695,8 @@ function mapStatus(text, warn = false) {
   $("mapStatus").classList.toggle("warn", warn);
 }
 
-/** The boss watch whose settings the map card follows: the first one. */
+/** The boss watch whose settings the page follows: the first one. */
 const firstWatch = () => engine.detectors.find((d) => d.type === "outlier");
-/** The percent the map card compares against, and whether the size rule is on at all. */
-const cardPercent = () => firstWatch()?.percent ?? TYPES.outlier.defaults.percent;
-const cardBySize = () => Boolean(firstWatch()?.bySize);
 
 /** What the game's last update did to the current map, if anything. */
 function mapTags() {
@@ -753,16 +712,14 @@ function mapTags() {
 let chartRoom = 0; // the width the line-up was last drawn for
 /** Draws the map card: emblem and name, the boss, the to-scale line-up, the list of monsters. */
 function renderMap() {
-  const percent = cardPercent();
   const only = (node) => (node ? [node] : []);
   $("mapHead").replaceChildren(mapHead(mapInfo));
   $("mapHead").closest(".card").style.setProperty("--town", townOf(mapInfo?.mark)?.color ?? "transparent"); // the card takes a touch of the town's colour
   $("mapTags").replaceChildren(...mapTags());
-  const bySize = cardBySize();
-  $("mapBoss").replaceChildren(...only(mapInfo && bossBlock(mapShown, percent, { off: bossOff, toggle: toggleBoss, bySize })));
+  $("mapBoss").replaceChildren(...only(mapInfo && bossBlock(mapShown, { off: bossOff, toggle: toggleBoss })));
   chartRoom = $("mapChart").clientWidth;
-  $("mapChart").replaceChildren(...only(mapInfo && chart(mapShown, percent, chartRoom ? Math.max(140, chartRoom - 36) : undefined, bySize))); // drawn to fit the card, whatever its width
-  $("mobs").replaceChildren(...(mapInfo ? roster(mapShown, percent, bossOff, bySize) : []));
+  $("mapChart").replaceChildren(...only(mapInfo && chart(mapShown, chartRoom ? Math.max(140, chartRoom - 36) : undefined))); // drawn to fit the card, whatever its width
+  $("mobs").replaceChildren(...(mapInfo ? roster(mapShown, bossOff) : []));
   $("mobsFold").hidden = !mapInfo?.mobs.length;
   $("mobCount").textContent = mapInfo ? `(${mapInfo.mobs.length})` : "";
 }
@@ -874,14 +831,6 @@ watcher.addEventListener("map", (e) => {
   mapWarn = false;
   mapName = [info.street, info.name].filter(Boolean).join(" · ");
   applyMap();
-  // A new map: the sizes learned from the screen belong to the old one. The
-  // background is left alone: a real map change repaints the screen, and the
-  // watch relearns it by itself; wiping it here would bake whatever is on
-  // screen right now (a boss, say) into the background.
-  for (const det of engine.detectors) {
-    const memory = engine.memory.get(det.id);
-    if (det.type === "outlier" && memory?.sizes) memory.sizes = [];
-  }
   creditVersion.textContent = creditDate(info.version);
   renderMap();
   desk.mapChanged();
@@ -1183,14 +1132,11 @@ $("guideToggle").onclick = () => {
 
 // ---------- Log ----------
 
-const byPicture = new Map(); // detector id -> whether its last alert was about a boss found by its picture
-
-/** An alert: the banner goes up, with what is being done about it. `seen`: the bosses found by their pictures, if any. */
+/** An alert: the banner goes up, with what is being done about it. `seen`: the bosses that were found. */
 function raise(c, seen) {
   const hasSong = c.sound && (yt ? yt.ready : Boolean(song.src));
-  const found = seen.length ? mapInfo?.mobs.find((m) => m.id === seen[0].id) ?? null : null;
-  const boss = found ?? (mapInfo ? cast(mapInfo.mobs).bosses.find((b) => !bossOff.has(b.id)) ?? null : null); // by size alone: the map's boss, as a hint. One the user switched off is not what was seen
-  banner.show({ name: c.name, map: mapInfo?.name ?? "", mark: mapInfo?.mark, time: Date.now(), boss, verified: Boolean(found), song: hasSong });
+  const boss = mapInfo?.mobs.find((m) => m.id === seen[0]?.id) ?? null;
+  banner.show({ map: mapInfo?.name ?? "", mark: mapInfo?.mark, time: Date.now(), boss, song: hasSong });
   const s = plan.settings;
   if (s.on) banner.fact("shots", "camera", t`מצלם כל ${s.every} שנ׳ למשך ${s.duration} שנ׳`);
   refresh();
@@ -1206,15 +1152,13 @@ engine.addEventListener("change", (e) => {
     const tracker = engine.trackers.get(c.id);
     if (tracker) tracker.count -= c.added;
     Object.assign(c, { added: 0, back: true });
-    byPicture.set(c.id, true);
     desk.arrived(seen, Date.now(), true);
     addRow($("log"), logRow("note", `${c.name}: ${t`הבוס חזר לפריים, בלי התראה נוספת: ${ltrName(who)}`}`, { time: new Date(c.time).getTime() }));
     return;
   }
-  if (watch && c.added) byPicture.set(c.id, seen.length > 0);
   const what = watch
-    ? (c.added ? (who ? t`הבוס הופיע, מאומת לפי התמונה: ${ltrName(who)}` : t`מפלצת גדולה הופיעה (על המסך: ${c.to})`)
-      : c.to ? t`על המסך עכשיו: ${c.to}` : byPicture.get(c.id) ? t("הבוס כבר לא על המסך") : t("החריג כבר לא על המסך"))
+    ? (c.added ? t`הבוס הופיע, מאומת לפי התמונה: ${ltrName(who)}`
+      : c.to ? t`על המסך עכשיו: ${c.to}` : t("הבוס כבר לא על המסך"))
     : TYPES[c.type].counts ? t`מ-${c.from} ל-${c.to}` : c.to ? t`עלה מעל הסף (${c.value}${unit})` : t`ירד מתחת לסף (${c.value}${unit})`;
   addRow($("log"), logRow(c.added ? (watch ? "alert" : "count") : "note", `${c.name}: ${what}${c.added && !who ? t` · נספרו \u2066+${c.added}\u2069` : ""}`, { time: new Date(c.time).getTime() }));
   if (c.added && watch) raise(c, seen);

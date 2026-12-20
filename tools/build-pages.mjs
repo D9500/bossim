@@ -12,8 +12,6 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { HOME, NOT_FOUND, PAGES, SITE, WORDS, longDate } from "../pages/content.mjs";
-import { TYPES } from "../src/detectors.js";
-import { LEARN } from "../src/guide.js";
 import { LANGUAGES } from "../src/i18n.js";
 import { ICON_NAMES, iconMarkup } from "../src/icons.js";
 import english from "../src/lang/en.js";
@@ -476,8 +474,6 @@ export async function build() {
   const facts = (lang) => ({
     maps: atlas.maps.length,
     mobs: placed.size,
-    learn: LEARN,
-    percent: TYPES.outlier.defaults.percent,
     every: SHOT_DEFAULTS.every,
     duration: SHOT_DEFAULTS.duration,
     dataDate: longDate(dataDay, lang),

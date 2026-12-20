@@ -81,20 +81,18 @@ export class Banner {
 
   /**
    * Raises the banner, or adds to the one that is up.
-   * alert: { name, map, mark, time, count, boss, verified, song }. `verified`: the boss was found
-   * on screen by its own picture; without it the alert is by size alone.
+   * alert: { map, mark, time, boss, song }.
    */
   show(alert) {
     const again = Boolean(this.alert);
     this.alert = { ...alert, times: again ? this.alert.times + 1 : 1 };
     const times = this.alert.times;
-    this.title.textContent = alert.verified ? (times > 1 ? t`הבוס הופיע! (${times} פעמים)` : t("הבוס הופיע!"))
-      : times > 1 ? t`מפלצת גדולה הופיעה! (${times} פעמים)` : t("מפלצת גדולה הופיעה!");
+    this.title.textContent = times > 1 ? t`הבוס הופיע! (${times} פעמים)` : t("הבוס הופיע!");
     if (!again) this.facts.replaceChildren();
     this.mute.hidden = !alert.song;
     if (alert.song) this.fact("song", "music", t("השיר מתנגן"));
     this.boss.replaceChildren(...(alert.boss ? [picture(alert.boss, { box: 64, moving: true }),
-      el("span", {}, el("small", { textContent: alert.verified ? t("אומת לפי התמונה") : t("הבוס של המפה") }), el("b", { textContent: alert.boss.name, dir: "ltr", lang: "en" }))] : []));
+      el("span", {}, el("small", { textContent: t("אומת לפי התמונה") }), el("b", { textContent: alert.boss.name, dir: "ltr", lang: "en" }))] : []));
     this.root.hidden = false;
     this.tick();
   }

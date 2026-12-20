@@ -10,6 +10,7 @@ export function clock(ms) {
 }
 
 export const UNSEEN = 8000; // not seen for this many milliseconds: the clock waits at the last sighting
+const BEATEN = 0.05; // with no more than this left on its HP bar when it was seen last, it did not walk away: it was beaten
 export const GONE = 45000; // not seen for this many milliseconds: it was beaten, or it left. A crowd can hide it for a while
 const OWN_BEFORE = 450, OWN_AFTER = 1100; // a number is the player's own when it came up this long before or after their MP went down
 
@@ -82,6 +83,9 @@ export class Fight {
   /** What `left` goes by: "bar" (the game's own HP bar), "numbers", or null. */
   get by() { return this.anchor ? "bar" : this.left === null ? null : "numbers"; }
 
+  /** Whether its HP bar was next to empty when it was seen last. */
+  get beaten() { return this.by === "bar" && this.left <= BEATEN; }
+
   /** The damage done so far, in HP; null when it is not known. */
   get done() { const { left } = this, { hp } = this.boss; return left === null || !hp ? null : Math.round((1 - left) * hp); }
 
@@ -93,9 +97,6 @@ export class Fight {
 
   /** How long it has been there; while it is not seen, until it was seen last. */
   age(now) { return (this.here(now) ? now : this.last) - this.at; }
-
-  /** Whether a boss that is found now is this one: the same one, at the same place, not long after. */
-  same(boss, map, channel, now) { return this.boss.id === boss.id && this.map === map && this.channel === channel && now - this.last < this.gone * 4; }
 
   /** True once, when the boss is gone for good. */
   ended(now) {
@@ -113,7 +114,7 @@ export class Fight {
 /**
  * One visit of a boss is one alert. A boss nobody kills walks about for
  * minutes, off the screen and back again: that is the same boss. It is new
- * again when it was not seen for a while, on another map or channel, or in
+ * again when it was not seen for a while, and on another map or channel or in
  * another share (see forget).
  */
 export class Visits {

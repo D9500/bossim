@@ -5,7 +5,8 @@ import { changeRatio, colorBox, colorRatio, dilate, findBlobs, findMatches, find
 import { Roster, asName, textLines } from "../src/players.js";
 import { ChannelWatch, channelGrid, makeLabels } from "../src/channel.js";
 import { FIGURES } from "../src/scene.js";
-import { TYPES, Tracker, gameScale, newDetector, withoutKin } from "../src/detectors.js";
+import { TYPES, Tracker, newDetector } from "../src/detectors.js";
+import { withoutKin } from "../src/boss.js";
 import { FightReader, Hits, MpWatch, layout, makeDigit, readGauge, readNumbers } from "../src/damage.js";
 import { BossLog, Fight, Visits, Watch, clock } from "../src/fight.js";
 import { cut } from "../src/engine.js";
@@ -15,8 +16,8 @@ import { DEFAULTS as NOTIFY, FORMER_TEXTS, Notifier, discordBody, fill, validWeb
 import { Looks, framePlan, spritesOf } from "../src/looks.js";
 import { MapData, indexMaps, matchMap, reference, similarity, spriteSize, worldOf } from "../src/mapinfo.js";
 import { ELSEWHERE, TOWNS, townOf } from "../src/towns.js";
-import { bossMaps, cast, compare, dims, limit, lineup, reach } from "../src/mapcard.js";
-import { LEARN, STAGES, reason, stage, statusText, steps } from "../src/guide.js";
+import { bossMaps, cast, dims, lineup } from "../src/mapcard.js";
+import { STAGES, reason, stage, statusText, steps } from "../src/guide.js";
 import { dataDate, newsLine } from "../src/view.js";
 import { artUrl } from "../src/art.js";
 import { ICON_NAMES, iconMarkup } from "../src/icons.js";
@@ -141,88 +142,6 @@ await test("blobs are found with their size", () => {
   assert.equal(dilate(Uint8Array.from([0, 0, 0, 0, 1, 0, 0, 0, 0]), 3, 3).join(""), "010111010");
 });
 
-// The size rule: off unless the user asks for it (det.bySize), because size alone cannot tell a boss from a crowd.
-await test("by size: a giant among small monsters is counted once per arrival", () => {
-  const det = { ...newDetector("outlier"), bySize: true };
-  const mem = {};
-  const tracker = new Tracker(TYPES.outlier.stableFrames);
-  let now = 0;
-  /** One frame: small 8x8 monsters that move, an optional 30x30 giant, optional camera shift. */
-  const frame = (i, giantAt = null, shift = 0) => {
-    const img = image(300, 120, [30, 40, 60]);
-    for (let x = 0; x < 300; x += 50) rect(img, (x + shift) % 300, 100, 20, 20, [70, 90, 110]); // scenery
-    for (let m = 0; m < 4; m++) rect(img, 10 + m * 70 + ((i * (3 + m)) % 40), 20 + m * 12, 8, 8, [200, 120, 255]);
-    if (giantAt !== null) rect(img, giantAt, 60, 30, 30, [255, 90, 60]);
-    now += 200;
-    const out = TYPES.outlier.run(det, img, mem, now);
-    tracker.push(TYPES.outlier.key(det, out.value));
-    return out;
-  };
-  let out;
-  for (let i = 0; i < 30; i++) out = frame(i);
-  assert.match(out.info, /לפי מה שנראה על המסך/, "the usual size was learned from the screen");
-  assert.equal(out.value, 0);
-  assert.equal(tracker.count, 0, "small monsters alone are never counted");
-
-  for (let i = 30; i < 45; i++) out = frame(i, 250 - (i - 30) * 6); // the giant walks in
-  assert.equal(out.value, 1);
-  assert.equal(out.boxes.length, 1);
-  assert.ok(out.boxes[0].w >= 28 && out.boxes[0].w <= 40, `box width ${out.boxes[0].w}`);
-  assert.equal(tracker.count, 1);
-
-  for (let i = 45; i < 75; i++) out = frame(i, 160); // it stands still for 6 seconds
-  assert.equal(tracker.count, 1, "standing still is not a second arrival");
-  for (let i = 75; i < 85; i++) out = frame(i, 160 + (i - 75) * 5); // and walks again
-  assert.equal(tracker.count, 1);
-
-  for (let i = 85; i < 220; i++) out = frame(i); // gone for longer than the hold time
-  assert.equal(out.value, 0);
-  for (let i = 220; i < 235; i++) out = frame(i, 20 + (i - 220) * 6); // a second giant
-  assert.equal(tracker.count, 2);
-
-  for (let i = 235; i < 400; i++) out = frame(i);
-  out = frame(400, null, 25); // the camera jumps: everything changes at once
-  assert.match(out.info, /המסך זז/);
-  for (let i = 401; i < 430; i++) out = frame(i, null, 25);
-  assert.equal(tracker.count, 2, "a camera move is not a giant");
-});
-
-/** A scene with regular monsters of one size and an optional visitor of another. */
-function sizeRun(det, world, visitor) {
-  const mem = {};
-  const tracker = new Tracker(TYPES.outlier.stableFrames);
-  let now = 0, out;
-  for (let i = 0; i < 70; i++) {
-    const img = image(320, 160, [30, 40, 60]);
-    for (let m = 0; m < 3; m++) rect(img, 10 + m * 90 + ((i * (3 + m)) % 40), 10 + m * 4, 20, 20, [200, 120, 255]);
-    if (visitor && i >= 40) rect(img, 280 - (i - 40) * 6, 90, visitor.w, visitor.h, [255, 90, 60]);
-    now += 200;
-    out = TYPES.outlier.run(det, img, mem, now, world);
-    tracker.push(TYPES.outlier.key(det, out.value));
-  }
-  return { count: tracker.count, out };
-}
-
-await test("by size, the default is 20%: bigger by a quarter counts, by a tenth does not", () => {
-  const det = { ...newDetector("outlier"), bySize: true };
-  assert.equal(det.percent, 20);
-  assert.equal(sizeRun(newDetector("outlier"), null, { w: 26, h: 26 }).count, 0, "with the size rule off, as it is unless asked for, size alone counts nothing");
-  assert.equal(sizeRun(det, null, { w: 26, h: 26 }).count, 1, "30% bigger than 20 pixels");
-  assert.equal(sizeRun(det, null, { w: 22, h: 22 }).count, 0, "10% bigger");
-  assert.equal(sizeRun(det, null, { w: 44, h: 20 }).count, 0, "two regular ones side by side: wide, not tall");
-  assert.equal(sizeRun({ ...det, percent: 50 }, null, { w: 26, h: 26 }).count, 0, "a higher percent is stricter");
-});
-
-await test("by size, the map's monster sizes set the bar when they are bigger than what is seen", () => {
-  const det = { ...newDetector("outlier"), bySize: true };
-  const world = { ref: { w: 40, h: 40 }, refName: "Pig", frameScale: 1 };
-  assert.equal(sizeRun(det, world, { w: 30, h: 30 }).count, 0, "smaller than the map's biggest regular monster");
-  const hit = sizeRun(det, world, { w: 52, h: 52 });
-  assert.equal(hit.count, 1, "30% bigger than it");
-  assert.match(hit.out.info, /Pig/);
-  assert.equal(sizeRun({ ...det, scale: 2 }, world, { w: 52, h: 52 }).count, 0, "game shown at double size: the bar doubles too");
-});
-
 // The map this was found on, 19.12.2026: The Grave of Mushmom, as the game data has it.
 const GRAVE = { id: "010005078", mobs: [
   { id: "0700002", name: "Zombie Mushmom", boss: true, level: 55, w: 119, h: 99, count: 1 },
@@ -235,62 +154,10 @@ await test("a map's boss is alerted on unless the user unticks it; then it is a 
     mobs: [{ id: "0000021", name: "Zombie Mushroom", w: 63, h: 58 }, { id: "0000034", name: "Jr. Boogie 2", w: 45, h: 34 }],
     bosses: [{ id: "0700002", name: "Zombie Mushmom", w: 119, h: 99 }], muted: [] });
   const unticked = worldOf(GRAVE, new Set(["0700002"]));
-  assert.deepEqual([unticked.ref, unticked.bosses, unticked.mobs.length, unticked.muted], [{ w: 119, h: 99 }, [], 3, ["Zombie Mushmom"]], "no boss to alert on, and it is the bar for size");
+  assert.deepEqual([unticked.ref, unticked.bosses, unticked.mobs.length, unticked.muted], [{ w: 119, h: 99 }, [], 3, ["Zombie Mushmom"]], "no boss to alert on");
   const alone = worldOf({ id: "x", mobs: [GRAVE.mobs[0]] });
-  assert.deepEqual([alone.ref, alone.bosses.map((b) => b.name), alone.mobs], [{ w: 119, h: 99 }, ["Zombie Mushmom"], []], "alone on its map, the boss is still looked for by its picture; by size it is the bar itself");
+  assert.deepEqual([alone.ref, alone.bosses.map((b) => b.name), alone.mobs], [{ w: 119, h: 99 }, ["Zombie Mushmom"], []], "alone on its map, the boss is still looked for by its picture");
   assert.equal(worldOf({ id: "y", mobs: [{ id: "1", name: "?", boss: false, w: 0, h: 0, count: 1 }] }), null, "no sizes, nothing to tell");
-});
-
-await test("by size, a boss is counted by its own size, though pairs of regular monsters have raised what is usual on screen", () => {
-  /**
-   * 640x480, the game at its own size. Regular monsters (63x58) walk on three
-   * rows; two of them walk side by side, as they keep doing in the game, and
-   * that pair is a quarter of everything seen. The boss (119x99) walks alone.
-   */
-  const run = (world, { boss = [60, 110], hop = null, bySize = true } = {}, frames = 110) => {
-    const det = { ...newDetector("outlier"), bySize }, mem = {}, tracker = new Tracker(TYPES.outlier.stableFrames);
-    let now = 0, out, counted = null, barBefore = null;
-    for (let i = 0; i < frames; i++) {
-      const img = image(640, 480, [30, 40, 60]);
-      const mob = (x, y, w = 63, h = 58) => i >= 2 && rect(img, Math.round(x), y, w, h, [200, 120, 255]); // the first looks are of the empty map
-      mob(20 + (i * 6) % 240, 40);
-      const pair = 300 + (i * 4) % 120;
-      mob(pair, 140); mob(pair + 63, 140);
-      mob(520 - (i * 5) % 200, 220);
-      mob(40 + (i * 3) % 100, 304, 45, 34);
-      if (hop && i >= hop[0] && i < hop[1]) mob(pair + 30, 100); // one more hops over the pair: tall and wide for a moment
-      if (i >= boss[0] && i < boss[1]) rect(img, 40 + (i - boss[0]) * 5, 360, 119, 99, [120, 150, 175]);
-      out = TYPES.outlier.run(det, img, mem, (now += 200), world && { ...world, frameScale: 1 });
-      const change = tracker.push(TYPES.outlier.key(det, out.value));
-      if (i === boss[0] - 1 && out.ref) barBefore = { w: out.ref.w * 1.2, h: out.ref.h * 1.2, scale: out.gameScale, info: out.info };
-      if (change?.added && counted === null) counted = i;
-    }
-    return { count: tracker.count, counted, barBefore, out };
-  };
-
-  const told = run(worldOf(GRAVE));
-  assert.ok(Math.abs(told.barBefore.scale - 1) < 0.08, `the game's size on screen was worked out: ${told.barBefore.scale}`);
-  assert.ok(told.barBefore.w > 119, `the pairs raised the bar for width to ${Math.round(told.barBefore.w)}, above the boss's 119`);
-  assert.match(told.barBefore.info, /הבוס Zombie Mushmom נספר מגודל 10\d×8\d/);
-  assert.equal(told.count, 1, "the boss is counted once");
-  assert.ok(told.counted >= 60 + 7 && told.counted <= 60 + 14, `within three seconds of showing up, not at first sight: frame ${told.counted}`);
-
-  const { bosses, ...asItWas } = worldOf(GRAVE);
-  assert.equal(run(asItWas).count, 0, "the rule for things bigger than usual does not count it alone: that was the fault");
-  assert.equal(run(worldOf(GRAVE, new Set(["0700002"]))).count, 0, "unticked by the user, the boss is a regular monster");
-  assert.equal(run(worldOf(GRAVE), { boss: [200, 200], hop: [60, 66] }).count, 0, "a monster hopping over a pair is as big as the boss for a second, and is not counted");
-  assert.equal(run(worldOf(GRAVE), { boss: [60, 80] }, 220).count, 1, "gone and not back: one count");
-  assert.equal(run(worldOf(GRAVE), { boss: [60, 80] }, 220).out.value, 0, "and the reading goes back to nothing");
-
-  // A boss barely bigger than the regular monsters cannot be told from them by size.
-  const small = run({ ...worldOf(GRAVE), bosses: [{ id: "x", name: "Small Boss", w: 76, h: 70 }] }, { boss: [200, 200] });
-  assert.equal(small.count, 0, "regular monsters are not taken for a boss that is hardly bigger than they are");
-  assert.match(small.out.info, /הבוס Small Boss קרוב בגודלו למפלצות הרגילות/);
-
-  // And without the size rule, which is how the watch comes: a plain block of the boss's size is nobody.
-  const plain = run(worldOf(GRAVE), { bySize: false });
-  assert.deepEqual([plain.count, plain.out.watch, plain.out.why], [0, "none", "picture"], "no picture to go by, no alert");
-  assert.match(plain.out.info, /אין תמונה של .*Zombie Mushmom.*, ולכן אין עליו התראה/);
 });
 
 // ---------- The boss watch: a monster is told by its own picture ----------
@@ -330,9 +197,9 @@ function cave(w, h) {
 const BOSS = monster(4, [120, 110, 100], [235, 235, 230]); // 120x100
 const SMALL = monster(2, [120, 110, 100], [235, 235, 230]); // the same look at half the size, as a boss and its small kin often are
 const OTHER = monster(2, [200, 90, 40], [250, 230, 200]); // another regular monster
-const BIG_KIN = monster(2, [120, 110, 100], [235, 235, 230]); // like the boss, but with a dark belt and no patch, so the two can be told apart at one size
+const BIG_KIN = monster(2, [106, 112, 112], [220, 222, 206]); // like the boss, but for its shades, a dark belt and no patch: drawn twice as big it is nearer to the boss (about 21.5) than any regular monster of the game is to its boss (25)
 rect(BIG_KIN, 14, 40, 32, 5, [60, 30, 30]);
-rect(BIG_KIN, 38, 6, 10, 14, [120, 110, 100]);
+rect(BIG_KIN, 38, 6, 10, 14, [106, 112, 112]);
 
 await test("a monster's picture is found where it stands, turned round or partly hidden, and nothing else is taken for it", () => {
   const sprite = makeSprite(BOSS);
@@ -448,7 +315,6 @@ await test("only a boss found by its own picture alerts; regular monsters are re
   };
   const world = { ref: { w: 60, h: 50 }, refName: "Small", mapId: "m", mobs: [{ id: "s", name: "Small", w: 60, h: 50 }, { id: "o", name: "Other", w: 60, h: 50 }],
     bosses: [{ id: "b", name: "Boss", w: 120, h: 100 }], muted: [], looks, lookScale: 1 };
-  assert.equal(newDetector("outlier").bySize, false, "size alone does not alert unless the user asks for it");
   const watch = watchRun(world);
 
   // Regular monsters walk about: recognised, each in its frame, never counted.
@@ -471,7 +337,8 @@ await test("only a boss found by its own picture alerts; regular monsters are re
   // The boss walks in: verified on the second sighting, counted once.
   out = watch.run(12, (f, i) => { paste(f, SMALL, 60, 285); paste(f, BOSS, 380 - i * 6, 250); });
   assert.deepEqual([out.value, watch.counted], [1, 1]);
-  assert.deepEqual(out.boxes.map((b) => [b.name, b.x, b.y, b.w, b.h]), [["Boss", 380 - 11 * 6, 250, 120, 100]], "framed at its place, with its name");
+  // Its mirror picture, when that one is tried first, fits well enough too, a pixel or two aside.
+  assert.ok(out.boxes.length === 1 && out.boxes[0].name === "Boss" && Math.abs(out.boxes[0].x - (380 - 11 * 6)) <= 4 && Math.abs(out.boxes[0].y - 250) <= 4, `framed at its place, with its name: ${JSON.stringify(out.boxes)}`);
   assert.deepEqual(out.bosses, [{ id: "b", name: "Boss" }]);
   assert.match(out.info, /מאומת לפי התמונה/);
   out = watch.run(6, (f, i) => paste(f, flipImage(BOSS), 300 + i * 6, 250));
@@ -486,7 +353,7 @@ await test("only a boss found by its own picture alerts; regular monsters are re
   out = flash.run(10, (f, i) => { if (i === 4) paste(f, BOSS, 300, 200); });
   assert.deepEqual([out.value, flash.counted], [0, 0]);
 
-  // No picture to go by: no alert, and the answer says why. With the size rule switched on, size counts.
+  // No picture to go by: no alert, however big a thing is, and the answer says why.
   const blind = { ...world, looks: {} };
   const big = (f, i) => {
     rect(f, 40 + (i * 5) % 400, 290, 60, 50, [200, 200, 210]);
@@ -496,9 +363,6 @@ await test("only a boss found by its own picture alerts; regular monsters are re
   const plain = watchRun(blind);
   out = plain.run(140, big);
   assert.deepEqual([plain.counted, out.watch, out.why, out.fits], [0, "none", "picture", null]);
-  const sized = watchRun(blind, { ...newDetector("outlier"), bySize: true });
-  out = sized.run(140, big);
-  assert.deepEqual([sized.counted, out.watch], [1, "size"]);
 
   // Why there is nothing to go by, in one word, for the page to say it in full.
   const why = (w) => { const o = TYPES.outlier.run(newDetector("outlier"), cave(640, 360), {}, 1000, w); return [o.watch, o.why]; };
@@ -510,6 +374,8 @@ await test("only a boss found by its own picture alerts; regular monsters are re
   out = other.run(170, (f, i) => paste(f, SMALL, 40 + i * 3, 280));
   assert.equal(out.fits, false, "monster-sized things, and none of them is a monster by its picture");
   assert.match(out.info, /המשחק כנראה מוצג בגודל אחר/);
+  out = other.run(12, (f, i) => paste(f, BOSS, 200 + i * 3, 200));
+  assert.notEqual(out.fits, false, "once the boss itself is found by its picture, the pictures do fit");
 });
 
 await test("a boss is found on a dark or tinted screen, half outside it, and behind the bar at the bottom", () => {
@@ -553,7 +419,7 @@ await test("the size the game is drawn at is found out, and a regular monster dr
       if (out.wantScale) world = { ...known, ...prepared(out.wantScale) }; // as the page does
       counted += tracker.push(TYPES.outlier.key(det, out.value))?.added ?? 0;
     }
-    return { counted, size: world.lookScale, settled: memory.pic.settled };
+    return { counted, size: world.lookScale, settled: memory.size.settled };
   };
   const kin = [1, 2].map((size) => resizeImage(BIG_KIN, size));
   const walk = (frame, i, size) => { if (i > 1) { paste(frame, kin[size - 1], 60 + i * 3, 340 - 50 * size); paste(frame, flipImage(kin[size - 1]), 520 - i * 3, 200 - 50 * size); } };
@@ -776,32 +642,6 @@ await test("a YouTube video id is read out of any kind of link", () => {
   for (const bad of ["", "hello", "https://example.com/", "https://youtu.be/short", "https://www.youtube.com/watch?v=too-long-to-be-an-id", "https://www.youtube.com/channel/abcdefghijk"]) assert.equal(youtubeId(bad), null, bad);
 });
 
-await test("by size, a game drawn enlarged on screen does not turn regular monsters into giants", () => {
-  // The map says its monsters are 10 pixels a side; on screen the game is drawn twice as big (20).
-  const world = { ref: { w: 10, h: 10 }, refName: "Pig", frameScale: 1, mobs: [{ w: 10, h: 10 }] };
-  const det = { ...newDetector("outlier"), bySize: true };
-  const calm = sizeRun(det, world, null);
-  assert.equal(calm.count, 0, "regular monsters alone never count, whatever the enlargement");
-  assert.ok(Math.abs(calm.out.gameScale - 2) < 0.25, `enlargement found: ${calm.out.gameScale}`);
-  assert.match(calm.out.info, /מוגדל פי/);
-  assert.equal(sizeRun(det, world, { w: 30, h: 30 }).count, 1, "one that is half as big again still counts");
-  assert.equal(sizeRun(det, world, { w: 22, h: 22 }).count, 0);
-
-  // Nothing is counted while the usual size is still being learned.
-  const mem = {};
-  let early = 0;
-  for (let i = 0; i < 8; i++) {
-    const img = image(320, 160, [30, 40, 60]);
-    rect(img, 40 + i * 9, 40, 60, 60, [255, 90, 60]);
-    early += TYPES.outlier.run(det, img, mem, i * 200, world).value;
-  }
-  assert.equal(early, 0);
-
-  assert.equal(gameScale([1, 2, 3]), null, "too few votes");
-  assert.ok(Math.abs(gameScale([...Array(40).fill(1.9), ...Array(15).fill(1.2), ...Array(10).fill(2.9)]) - 1.9) < 0.05);
-  assert.equal(gameScale(Array.from({ length: 60 }, (_, i) => 0.5 + i * 0.07)), null, "votes that agree on nothing");
-});
-
 /** A name tag as the game draws it: a dark strip with a line of small white letters. */
 function nameTag(img, x, y, w = 50) {
   rect(img, x, y, w, 11, [15, 15, 15]);
@@ -824,7 +664,7 @@ await test("a name tag is found under a player and not on monsters", () => {
 });
 
 await test("the letters of the chat do not make a player of a monster that walks behind them", () => {
-  const det = { ...newDetector("outlier"), bySize: true };
+  const det = newDetector("outlier");
   /** The strip above the status bar: the chat's tabs and lines stay, a monster walks behind them, and a player may come too. */
   const run = ({ chat = true, player = false, late = false }) => {
     const mem = {}, seen = [];
@@ -921,30 +761,56 @@ await test("who came, who left and what they are called", () => {
   assert.deepEqual(["Nigihayami : hello all", "abc", "x_Nab7_x", "You have gained"].map(asName), ["", "", "xNab7x", ""]);
 });
 
-await test("players are ignored: by size a big one is no giant, and they are counted apart", () => {
-  const det = { ...newDetector("outlier"), bySize: true };
-  const run = (withTag, ignore = true) => {
-    const mem = {};
-    const tracker = new Tracker(TYPES.outlier.stableFrames);
-    let now = 0, out;
-    for (let i = 0; i < 80; i++) {
-      const img = image(320, 200, [30, 40, 60]);
-      for (let m = 0; m < 3; m++) rect(img, 10 + m * 90 + ((i * (3 + m)) % 40), 10 + m * 4, 20, 20, [200, 120, 255]);
-      if (i >= 45) { // a visitor far bigger than the monsters walks in
-        const x = 250 - (i - 45) * 5;
-        rect(img, x, 80, 40, 70, [255, 150, 60]);
-        if (withTag) nameTag(img, x - 5, 151);
-      }
-      now += 200;
-      out = TYPES.outlier.run({ ...det, ignorePlayers: ignore }, img, mem, now);
-      tracker.push(TYPES.outlier.key(det, out.value));
-    }
-    return { count: tracker.count, players: out.players };
-  };
-  assert.deepEqual(run(true), { count: 0, players: 1 }, "with a name tag: a player, not a giant");
-  assert.equal(run(false).count, 1, "the same size without a tag: a giant");
-  assert.equal(run(false).players, 0);
-  assert.equal(run(true, false).count, 1, "with the option off, players count like anything else");
+await test("everybody on the screen is told apart: what stands still, a player, a regular monster and the boss", () => {
+  const look = (image) => ({ state: "ready", sprites: spritesOf([{ pose: "stand0", image }]), images: [{ pose: "stand0", image }] });
+  const world = { ref: { w: 60, h: 50 }, refName: "Small", mapId: "m", mobs: [{ id: "s", name: "Small", w: 60, h: 50 }], bosses: [{ id: "b", name: "Boss", w: 120, h: 100 }], muted: [], lookScale: 1,
+    looks: { s: look(SMALL), b: look(BOSS) } };
+  const near = (list, x, y) => list.filter((b) => Math.abs(b.x - x) <= 14 && Math.abs(b.y - y) <= 14).length;
+  for (const tagged of [true, false]) {
+    const watch = watchRun(world), at = {};
+    const draw = (boss) => (f, i) => {
+      rect(f, 20, 20, 110, 95, [150, 60, 60]); // big, and always there: scenery
+      Object.assign(at, { mob: 60 + i * 3, player: 560 - i * 4, boss: 250 + i * 2 });
+      paste(f, SMALL, at.mob, 290);
+      rect(f, at.player, 80, 34, 62, [200, 150, 90]); // as big as a monster, and none by its picture
+      if (tagged) nameTag(f, at.player - 8, 143);
+      if (boss) paste(f, BOSS, at.boss, 180);
+    };
+    watch.run(2, () => {});
+    let out = watch.run(50, draw(false));
+    assert.equal(watch.counted, 0, "nobody here is the boss");
+    assert.deepEqual([out.mobs.length, near(out.mobs, at.mob, 290)], [1, 1], "the regular monster, by its picture");
+    assert.deepEqual([out.players, near(out.playerBoxes, at.player, 80)], tagged ? [1, 1] : [0, 0], "a player is whoever has a name under the feet");
+    assert.equal(near(out.marks, at.player, 80), tagged ? 0 : 1, "without a name: something that moves, unknown");
+    out = watch.run(20, draw(true));
+    assert.deepEqual([watch.counted, near(out.boxes, at.boss, 180), near(out.marks, at.boss, 180)], [1, 1, 0], "and the boss is the boss, whoever else is there");
+  }
+  const still = watchRun(world);
+  still.run(40, (f) => rect(f, 20, 20, 110, 95, [150, 60, 60]));
+  const out = still.run(1, (f) => rect(f, 20, 20, 110, 95, [150, 60, 60]));
+  assert.deepEqual([out.marks.length, out.mobs.length, out.players, still.counted], [0, 0, 0, 0], "what stands still is the background");
+  assert.equal(watchRun(world, { ...newDetector("outlier"), ignorePlayers: false }).run(5, () => {}).players, 0);
+});
+
+await test("a screen that goes black ends the boss's visit: the next one is a new boss at once", () => {
+  const look = (image) => ({ state: "ready", sprites: spritesOf([{ pose: "stand0", image }]), images: [{ pose: "stand0", image }] });
+  const world = { mapId: "m", mobs: [{ id: "s", name: "Small", w: 60, h: 50 }], bosses: [{ id: "b", name: "Boss", w: 120, h: 100 }], muted: [], lookScale: 1, looks: { s: look(SMALL), b: look(BOSS) } };
+  const watch = watchRun(world), boss = (f, i) => paste(f, BOSS, 200 + i * 3, 200);
+  watch.run(5, () => {});
+  let out = watch.run(10, boss);
+  assert.deepEqual([out.value, out.dark, watch.counted], [1, false, 1]);
+  out = watch.run(4, (f) => f.data.fill(0)); // under a second, as between two channels
+  assert.deepEqual([out.value, out.dark], [0, true], "gone at once, not after the hold time");
+  out = watch.run(10, boss);
+  assert.deepEqual([out.value, out.dark, watch.counted], [1, false, 2]);
+
+  // A map that is simply that dark is not a way between two places: after a few seconds it is taken as it is.
+  const cellar = watchRun(world), lamp = (f) => { f.data.fill(0); rect(f, 600, 20, 10, 10, [200, 200, 200]); };
+  cellar.run(5, () => {});
+  assert.equal(cellar.run(3, lamp).dark, true);
+  assert.equal(cellar.run(30, lamp).dark, false);
+  out = cellar.run(10, (f, i) => { lamp(f); boss(f, i); });
+  assert.deepEqual([out.value, cellar.counted], [1, 1], "and a boss is found there");
 });
 
 // ---------- Emblems, the map card, the guide, the site's own data snapshot ----------
@@ -966,20 +832,8 @@ await test("every town in the game data has an emblem, and an unknown one gets t
   assert.ok(new Set(Object.values(TOWNS).map((t) => t.color)).size === Object.keys(TOWNS).length, "each town its own colour");
 });
 
-await test("a monster is compared with the map's regular size the way the detector counts", () => {
-  const ref = { w: 63, h: 58 }; // Zombie Mushroom
-  assert.deepEqual(limit(ref, 20), { w: 63 * 1.2, h: 58 * 1.2 });
-  assert.deepEqual(compare({ w: 119, h: 99 }, ref, 20), { wider: 89, taller: 71, least: 71, counted: true }, "Zombie Mushmom");
-  assert.equal(compare({ w: 130, h: 60 }, ref, 20).counted, false, "wide but not tall is not counted");
-  assert.equal(compare({ w: 63, h: 58 }, ref, 20).counted, false);
-  assert.equal(compare({ w: 76, h: 70 }, ref, 20).counted, true, "just over the limit, both ways");
-  assert.equal(compare({ w: 119, h: 99 }, ref, 100).counted, false, "a higher percent raises the limit");
-  assert.equal(compare({ w: 0, h: 0 }, ref, 20), null, "no size, no verdict");
-  assert.equal(compare({ w: 5, h: 5 }, null, 20), null);
-  assert.ok(Math.abs(reach({ w: 63, h: 58 }, ref, 20) - 1 / 1.2) < 1e-9);
-  assert.ok(reach({ w: 119, h: 99 }, ref, 20) > 1.4);
-  assert.equal(reach({ w: 1, h: 1 }, null, 20), null);
-  assert.equal(dims(63.4, 57.6), "\u206663×58\u2069", "a size keeps its order inside right-to-left text");
+await test("a size keeps its order inside right-to-left text", () => {
+  assert.equal(dims(63.4, 57.6), "\u206663×58\u2069");
 });
 
 await test("the line-up shows the bosses and the biggest regular monsters at one scale", () => {
@@ -992,18 +846,16 @@ await test("the line-up shows the bosses and the biggest regular monsters at one
   ];
   const { regular, bosses } = cast(mobs);
   assert.deepEqual([regular.map((m) => m.name), bosses.map((m) => m.name)], [["Zombie Mushroom", "Jr. Boogie 2", "No size yet"], ["Zombie Mushmom"]]);
-  const row = lineup(mobs, { w: 63, h: 58 }, 20);
+  const row = lineup(mobs, { w: 63, h: 58 });
   assert.deepEqual(row.items.map((i) => i.mob.name), ["Jr. Boogie 2", "Zombie Mushroom", "Zombie Mushmom"], "small to big, the boss last");
   assert.ok(row.items.every((i) => Math.abs(i.w / i.mob.w - row.k) < 1e-9 && Math.abs(i.h / i.mob.h - row.k) < 1e-9), "one scale for all");
-  assert.ok(row.limit > row.regular && Math.abs(row.limit / row.regular - 1.2) < 1e-9);
+  assert.ok(Math.abs(row.regular - 58 * row.k) < 1e-9, "the line at the regular size");
   assert.ok(row.items.reduce((sum, i) => sum + i.w, 0) + 12 * (row.items.length - 1) <= 330 + 1e-9, "fits the card's width");
-  assert.ok(Math.max(row.limit, ...row.items.map((i) => i.h)) <= 118 + 1e-9, "and its height");
-  const far = lineup(mobs, { w: 63, h: 58 }, 200);
-  assert.ok(far.limit <= 118 + 1e-9, "a far limit is still inside the picture");
+  assert.ok(Math.max(...row.items.map((i) => i.h)) <= 118 + 1e-9, "and its height");
   const many = Array.from({ length: 12 }, (_, i) => ({ name: `M${i}`, w: 30 + i, h: 30 + i, boss: false }));
-  assert.equal(lineup(many, { w: 41, h: 41 }, 20).items.length, 6, "no more than six stand in it");
-  assert.equal(lineup([{ name: "x", w: 0, h: 0 }], null, 20), null);
-  assert.equal(lineup(mobs, null, 20).limit, null, "no regular size known: no lines");
+  assert.equal(lineup(many, { w: 41, h: 41 }).items.length, 6, "no more than six stand in it");
+  assert.equal(lineup([{ name: "x", w: 0, h: 0 }], null), null);
+  assert.equal(lineup(mobs, null).regular, null, "no regular size known: no line");
 });
 
 await test("the bosses of the game come out of the data file", () => {
@@ -1019,9 +871,7 @@ await test("the bosses of the game come out of the data file", () => {
 });
 
 await test("the guide knows where things stand and what comes next", async () => {
-  const detectors = await readFile(new URL("../src/detectors.js", import.meta.url), "utf8");
-  assert.ok(detectors.includes(`const LEARN = ${LEARN};`), "the guide and the detector agree on how much is learned first");
-  const base = { sharing: false, demo: false, picking: false, map: null, mark: null, mapAuto: true, mapWarn: false, outliers: 0, others: 0, seen: 0, need: LEARN, bar: null, alert: false };
+  const base = { sharing: false, demo: false, picking: false, map: null, mark: null, mapAuto: true, mapWarn: false, outliers: 0, others: 0, alert: false };
   const states = (f) => steps(f).map((s) => s.state).join(" ");
   assert.equal(stage(base), "idle");
   assert.equal(states(base), "now todo todo todo");
@@ -1049,7 +899,6 @@ await test("the guide knows where things stand and what comes next", async () =>
   assert.ok(steps(watching)[3].help.includes("Zombie Mushmom"), "the last step names the boss that is looked for");
   assert.equal(statusText("watching", watching), `${STAGES.watching.text}: The Grave of Mushmom`);
   assert.equal(stage({ ...marked, watch: "loading", why: "loading" }), "loading");
-  assert.equal(stage({ ...marked, watch: "both" }), "watching");
 
   // Nothing can alert: said plainly, each reason in its own words, with what to do about it.
   const said = new Set();
@@ -1065,20 +914,10 @@ await test("the guide knows where things stand and what comes next", async () =>
   assert.equal(said.size, 6);
   assert.equal(stage({ ...marked, watch: "none", why: "map" }), "loading", "the map is still being read: not a fault yet");
 
-  // By size alone, when the user switched that on and there is no picture: the regular size is learned first.
-  const learning = { ...marked, watch: "size", seen: 12 };
-  assert.equal(stage(learning), "learning");
-  assert.equal(states(learning), "done done done busy");
-  assert.deepEqual(steps(learning)[3].progress, [12, LEARN]);
-  const sized = { ...learning, seen: LEARN, bar: { w: 76, h: 70 } };
-  assert.equal(stage(sized), "watching");
-  assert.ok(steps(sized)[3].help.includes(dims(76, 70)));
-
   assert.equal(stage({ ...shared, others: 1 }), "watching", "another kind of detector alone also watches");
   assert.equal(stage({ ...watching, alert: true }), "alert");
   assert.equal(stage({ ...base, alert: true }), "alert", "an alert outlives the sharing for a moment");
-  assert.notEqual(statusText("alert", { ...watching, alert: true, verified: true }), statusText("alert", { ...watching, alert: true }), "an alert by size alone does not call it the boss");
-  for (const name of ["idle", "mark", "loading", "learning", "blind", "watching", "alert"]) assert.ok(STAGES[name].text && STAGES[name].tone);
+  for (const name of ["idle", "mark", "loading", "blind", "watching", "alert"]) assert.ok(STAGES[name].text && STAGES[name].tone);
   for (const name of ["screen", "pin", "ruler", "eye", "check", "warn", "plus", "crown", "bell", "camera", "chat", "music", "monster", "spark", "trash", "mute", "user"]) assert.ok(ICON_NAMES.includes(name), `icon ${name}`);
 });
 
@@ -1193,7 +1032,6 @@ await test("the repository's data file answers for a real boss map", async () =>
   assert.equal(boss?.name, "Zombie Mushmom");
   assert.ok(Number.isInteger(boss.art), "with a picture");
   assert.ok(townOf(info.mark), "and a town emblem");
-  assert.equal(compare(boss, info.ref, TYPES.outlier.defaults.percent).counted, true, "by the data, its size is over the default limit");
   assert.ok(info.mobs.every((m) => m.w && m.h), "every monster on it has a size");
 });
 
@@ -1308,6 +1146,13 @@ await test("a boss that walks off the screen and back is one alert, until it was
   assert.equal(visits.known([...boss, "0700001"], t, away), false, "another boss beside it is news");
   visits.forget(); comes();
   assert.equal(alerts, 3, "another map, channel or share");
+  assert.equal(visits.known(boss, t + 1, 0), false, "with the time set to 0, every return is an alert");
+
+  const fight = new Fight({ boss: { id: boss[0], name: "Zombie Mushmom", hp: 26000 }, at: 0 });
+  for (const now of [1000, 1200]) fight.add(now, { gauge: { share: 0.4 } });
+  assert.equal(fight.beaten, false, "with 40% left it walked away");
+  for (const now of [5000, 5200]) fight.add(now, { gauge: { share: 0.03 } });
+  assert.equal(fight.beaten, true, "with its bar next to empty it was beaten: the next one is another boss");
 });
 
 await test("a part of the picture is cut out with its gray copy", () => {
@@ -1370,7 +1215,7 @@ await test("what search engines are told matches what a reader sees", () => {
 
 await test("what the page shows before its script starts is what the script then draws, so nothing jumps", async () => {
   // The guide: written in pages/app.html as it stands before anything is shared.
-  const idle = steps({ sharing: false, demo: false, picking: false, map: null, outliers: 0, others: 0, seen: 0, need: LEARN });
+  const idle = steps({ sharing: false, demo: false, picking: false, map: null, outliers: 0, others: 0 });
   const guide = /<ol id="guide"[^>]*>([\s\S]*?)<\/ol>/.exec(appSource)[1];
   const written = [...guide.matchAll(/<li class="step (\w+)" data-step="(\w+)"[^>]*>[\s\S]*?<b>([^<]*)<\/b><span>([^<]*)<\/span>/g)].map(([, state, key, title, help]) => ({ key, state, title, help }));
   assert.deepEqual(written, idle.map(({ key, state, title, help }) => ({ key, state, title, help })));
@@ -1511,7 +1356,6 @@ await test("a fight: the bar corrects what the numbers miss, and what follows th
   assert.equal(f.ended(20000), false);
   assert.equal(f.ended(60000), true);
   assert.equal(f.ended(61000), false, "told once");
-  assert.ok(f.same(boss, "M", "3", 90000) && !f.same(boss, "M", "4", 90000) && !f.same(boss, "M", "3", 3600000));
   assert.deepEqual(f.entry(), { kind: "boss", at: 0, boss: "Zombie Mushmom", map: "M", channel: "3", watch: 60000, stay: 6200, hp: 10000, left: 0.2, by: "bar", mine: 0.143 });
 });
 
