@@ -105,7 +105,7 @@ export class Engine extends EventTarget {
     }
     this.ctx.drawImage(source, 0, 0, W, H);
     let whole = null; // the whole frame's pixels, read once, and only when a detector asks
-    const frame = () => (whole ??= this.ctx.getImageData(0, 0, W, H));
+    const frame = (this.picture = () => (whole ??= this.ctx.getImageData(0, 0, W, H))); // also for whoever listens to "frame"
 
     for (const det of this.detectors) {
       const t0 = performance.now();

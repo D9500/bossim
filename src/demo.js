@@ -8,6 +8,7 @@
 // come and go and a health bar that moves are there for the general-purpose
 // detectors.
 import { spritesOf } from "./looks.js";
+import { layout } from "./damage.js";
 
 export const COIN = { x0: 100, gap: 90, y: 200, r: 14, slots: 5 };
 export const BAR = { x: 40, y: 40, w: 300, h: 18 };
@@ -34,6 +35,7 @@ const FIGURES = {
   },
 };
 const BASE = "https://maplestory.io/api/GMS/83/mob";
+const FULL = 66640; // the HP of Zombie Mushmom
 const COINS_SEQUENCE = [0, 1, 3, 2, 5, 4];
 const WAIT = 6000; // how long the pictures may take before the blocks stand in
 
@@ -74,8 +76,12 @@ async function walk({ art, frames }) {
  * the monsters are drawn with the game's pictures; when they are not, `looks`
  * holds the demo's own figures as the pictures to look for, by monster
  * ({ [id]: { state: "ready", sprites } }, as the boss watch takes them).
+ * `numbers`: the digits of the damage numbers (see digitPictures in
+ * damage.js), or a promise of them; without them the boss takes damage, and
+ * its HP bar says so, but no numbers jump up.
  */
-export async function startDemo({ art = true } = {}) {
+export async function startDemo({ art = true, numbers = null } = {}) {
+  const digits = await Promise.race([numbers, new Promise((done) => setTimeout(() => done(null), WAIT))]).catch(() => null);
   const loaded = art ? await Promise.all([walk(CAST.regular), walk(CAST.boss)]) : [null, null];
   const pictures = Boolean(loaded[0] && loaded[1]);
   const [regular, boss] = pictures ? loaded : [drawn(FIGURES.regular), drawn(FIGURES.boss)];
@@ -88,7 +94,7 @@ export async function startDemo({ art = true } = {}) {
   canvas.height = 540;
   const ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false; // the pictures are drawn pixel for pixel, as the game draws them
-  const state = { coins: 0, health: 1, step: 0, big: false, bigArrivals: 0, pictures };
+  const state = { coins: 0, health: 1, step: 0, big: false, bigArrivals: 0, pictures, fight: null };
   const began = Date.now();
 
   /** A monster standing on `feet` with its middle at `x`, facing left unless `right`: frame `n` of its walk (a picture, or a drawn figure). */
@@ -102,6 +108,51 @@ export async function startDemo({ art = true } = {}) {
     ctx.scale(-1, 1);
     ctx.drawImage(img, 0, 0);
     ctx.restore();
+  }
+
+  /** A damage number with its middle at `x`, standing on `y`. */
+  function putNumber(value, x, y, alpha) {
+    ctx.globalAlpha = alpha;
+    for (const { digit, first, x: dx, dy } of layout(value)) {
+      const { img } = digits.find((d) => d.digit === digit && d.first === first && d.kind === "red");
+      ctx.drawImage(img, Math.round(x) + dx, Math.round(y) - img.naturalHeight + dy);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /** The fight of one visit: the player and somebody else hit the boss in turn, and the numbers jump up. `phase`: seconds since the boss came. */
+  function drawFight(phase, x, top) {
+    const fight = (state.fight ??= { left: FULL, dealt: 0, own: 0, mp: 1004, next: 1, hits: [] });
+    while (phase >= fight.next) {
+      const mine = fight.hits.length % 2 === 0, value = 2400 + ((fight.hits.length * 733) % 1500);
+      fight.hits.push({ value, born: fight.next });
+      fight.left -= value;
+      fight.dealt += value;
+      if (mine) { fight.own += value; fight.mp -= 14; }
+      fight.next += 0.5;
+    }
+    if (digits) for (const { value, born } of fight.hits) {
+      const age = phase - born;
+      if (age < 1) putNumber(value, x, top - 8 - age * 40, age < 0.6 ? 1 : Math.max(0, 1 - (age - 0.6) / 0.4));
+    }
+    // The small HP bar over its head, as the game draws it.
+    const left = Math.round(x) - 25;
+    ctx.fillStyle = "#000"; ctx.fillRect(left, top - 2, 50, 10);
+    ctx.fillStyle = "#fff"; ctx.fillRect(left + 1, top - 1, 48, 8);
+    ctx.fillStyle = "#000"; ctx.fillRect(left + 2, top, 46, 6);
+    ctx.fillStyle = "#00d000"; ctx.fillRect(left + 3, top + 1, Math.round((44 * Math.max(0, fight.left)) / FULL), 4);
+  }
+
+  /** The player's HP and MP at the bottom, as in the game. */
+  function drawStatus() {
+    const mp = state.fight?.mp ?? 1004;
+    ctx.fillStyle = "#3c3f46"; ctx.fillRect(0, 508, 960, 32);
+    ctx.fillStyle = "#c1c1c1"; ctx.fillRect(300, 526, 108, 10); ctx.fillRect(408, 526, 106, 10);
+    ctx.fillStyle = "#d02818"; ctx.fillRect(300, 526, 104, 10);
+    ctx.fillStyle = "#4a7fd6"; ctx.fillRect(408, 526, Math.round((104 * mp) / 1004), 10);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 10px Arial, sans-serif";
+    ctx.fillText("HP [1480/1480]", 302, 520);
+    ctx.fillText(`MP [${mp}/1004]`, 410, 520);
   }
 
   function draw() {
@@ -134,14 +185,18 @@ export async function startDemo({ art = true } = {}) {
     const pace = Math.floor(t / (pictures ? 0.18 : 0.36)); // two drawn steps take as long as a few frames of the real walk
     for (let i = 0; i < 4; i++) {
       const swing = t * (0.5 + i * 0.13) + i;
-      put(regular, pace + i, 110 + i * 220 + Math.round(60 * Math.sin(swing)), [440, 500, 462, 522][i], Math.cos(swing) > 0);
+      put(regular, pace + i, 110 + i * 220 + Math.round(60 * Math.sin(swing)), [440, 492, 462, 504][i], Math.cos(swing) > 0);
     }
     // The boss crosses the screen from right to left for 8 of every 24 seconds.
     const phase = t % 24;
     const big = phase >= 12 && phase < 20;
     if (big && !state.big) state.bigArrivals += 1;
     state.big = big;
-    if (big) put(boss, pace, Math.round(880 - (phase - 12) * 95), 378, false);
+    if (big) {
+      const x = Math.round(880 - (phase - 12) * 95), img = boss[pace % boss.length];
+      put(boss, pace, x, 378, false);
+      drawFight(phase - 12, x, 378 - (img.naturalHeight ?? img.height) - 14);
+    } else state.fight = null;
 
     // The minimap title, as the game shows it top left: street, then map name.
     ctx.fillStyle = "#101828";
@@ -156,6 +211,7 @@ export async function startDemo({ art = true } = {}) {
     ctx.fillStyle = "#9fb0c8";
     ctx.font = "20px sans-serif";
     ctx.fillText(`DEMO  coins: ${state.coins}`, 700, 56);
+    drawStatus();
   }
 
   draw();

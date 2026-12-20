@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { changeRatio, colorBox, hasNameTag, colorRatio, dilate, findBlobs, findMatches, findSprite, flipImage, makeSprite, resizeImage, shrink, toGray } from "../src/vision.js";
 import { TYPES, Tracker, gameScale, newDetector, withoutKin } from "../src/detectors.js";
+import { FightReader, Hits, MpWatch, layout, makeDigit, readGauge, readNumbers } from "../src/damage.js";
+import { BossLog, Fight, Watch, clock } from "../src/fight.js";
 import { youtubeId } from "../src/song.js";
 import { ShotPlan, shotName } from "../src/shots.js";
 import { DEFAULTS as NOTIFY, FORMER_TEXTS, Notifier, discordBody, fill, validWebhook } from "../src/notify.js";
@@ -1267,6 +1269,151 @@ await test("every control of the page has a name a screen reader can say", () =>
   assert.deepEqual(unnamed, []);
   assert.ok(!/\stabindex="[1-9]/.test(appSource), "the keyboard follows the order of the page");
   assert.ok(!/<input[^>]*type="file"[^>]*\shidden/.test(appSource), "choosing a file can be reached with the keyboard");
+});
+
+// ---------- The boss fight ----------
+
+/** Paints `rgb` on a box of an image. */
+function box(img, x, y, w, h, rgb) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) img.data.set(rgb, (j * img.width + i) * 4); }
+const GLYPHS = ["01110 10001 10011 10101 11001 10001 01110", "00100 01100 00100 00100 00100 00100 01110", "01110 10001 00001 00110 01000 10000 11111", "11110 00001 00001 01110 00001 00001 11110", "00010 00110 01010 10010 11111 00010 00010", "11111 10000 11110 00001 00001 10001 01110", "00110 01000 10000 11110 10001 10001 01110", "11111 00001 00010 00100 01000 01000 01000", "01110 10001 10001 01110 10001 10001 01110", "01110 10001 10001 01111 00001 00010 01100"];
+/** A digit drawn for the tests: an orange filling in a white line, the first of a number bigger. */
+function drawDigit(n, first) {
+  const dot = first ? 4 : 3, rows = GLYPHS[n].split(" "), w = 5 * dot + 6, h = 7 * dot + 6, img = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+  for (const [grow, rgb] of [[3, [0, 0, 0]], [2, [255, 255, 255]], [0, [255, 120, 20]]]) rows.forEach((row, y) => [...row].forEach((c, x) => { if (c === "1") box(img, 3 + x * dot - grow, 3 + y * dot - grow, dot + 2 * grow, dot + 2 * grow, [...rgb, 255]); }));
+  return img;
+}
+const DRAWN = [true, false].flatMap((first) => GLYPHS.map((_, n) => ({ n, first, img: drawDigit(n, first) })));
+const DIGITS = DRAWN.map(({ n, first, img }) => makeDigit(img, n, "red", first));
+function putNumber(img, value, x, y) {
+  for (const { digit, first, x: dx, dy } of layout(value)) {
+    const d = DRAWN.find((o) => o.n === digit && o.first === first).img;
+    for (let j = 0; j < d.height; j++) for (let i = 0; i < d.width; i++) { const q = (j * d.width + i) * 4; if (d.data[q + 3]) img.data.set(d.data.subarray(q, q + 4), ((y - d.height + dy + j) * img.width + x + dx + i) * 4); }
+  }
+}
+function putGauge(img, x, y, share) {
+  box(img, x, y, 50, 10, [0, 0, 0]); box(img, x + 1, y + 1, 48, 8, [255, 255, 255]); box(img, x + 2, y + 2, 46, 6, [0, 0, 0]);
+  box(img, x + 3, y + 3, Math.round(44 * share), 4, [20, 205, 20]);
+}
+
+await test("damage numbers are read off the picture, and each one is counted once while it goes up", () => {
+  const read = (...numbers) => { const img = image(400, 300); for (const [v, x, y] of numbers) putNumber(img, v, x, y); return readNumbers(img, DIGITS, { x0: 0, y0: 0, x1: 400, y1: 300 }); };
+  assert.deepEqual(read(), []);
+  for (const v of [47, 386, 1250, 2963, 70841]) assert.deepEqual(read([v, 200, 150]).map((n) => n.value), [v]);
+  const hits = new Hits(1);
+  assert.deepEqual(hits.push(read([1250, 200, 200]), 0).map((h) => h.value), [1250]);
+  assert.equal(hits.push(read([1250, 200, 194]), 200).length, 0, "the same number, a little higher");
+  assert.deepEqual(hits.push(read([1250, 200, 188], [964, 200, 235]), 400).map((h) => h.value), [964]);
+  assert.equal(hits.total, 2214);
+});
+
+await test("the small HP bar over the boss says how much is left, also when the picture was moved by a part of a pixel", () => {
+  const all = { x0: 0, y0: 0, x1: 200, y1: 100 };
+  assert.equal(readGauge(image(200, 100), all), null);
+  for (const share of [1, 0.75, 0.4, 0.1]) {
+    const img = image(200, 100);
+    putGauge(img, 70, 40, share);
+    assert.ok(Math.abs(readGauge(img, all).share - share) < 0.03);
+    const moved = image(200, 100);
+    for (let y = 0; y < 99; y++) for (let x = 0; x < 200; x++) for (let c = 0; c < 3; c++) { const p = (y * 200 + x) * 4 + c; moved.data[p] = img.data[p] * 0.7 + img.data[p + 800] * 0.3; }
+    assert.ok(Math.abs((readGauge(moved, all)?.share ?? 9) - share) < 0.05, "a part of a pixel off");
+  }
+});
+
+await test("the player's MP going down is noticed, coming back is not", () => {
+  const status = (figures, fill) => {
+    const img = image(700, 500, [60, 63, 70]);
+    box(img, 100, 460, 104, 10, [208, 40, 24]); box(img, 208, 460, fill, 10, [74, 127, 214]);
+    box(img, 500, 455, 60, 20, [208, 40, 24]); box(img, 605, 455, 60, 20, [74, 127, 214]); // two buttons, further right
+    [...String(figures)].forEach((c, i) => GLYPHS[c].split(" ").forEach((row, y) => [...row].forEach((on, x) => { if (on === "1") box(img, 232 + i * 7 + x, 448 + y, 1, 1, [255, 255, 255]); })));
+    return img;
+  };
+  const mp = new MpWatch(1);
+  assert.equal(mp.push(status(1004, 100)), false, "the first look");
+  assert.equal(mp.push(status(1004, 100)), false);
+  assert.equal(mp.push(status(990, 98)), true, "a skill was used");
+  assert.equal(mp.push(status(990, 98)), false);
+  assert.equal(mp.push(status(1004, 100)), false, "it came back");
+  assert.equal(new MpWatch(1).push(image(700, 500)), false, "no status bar in sight");
+});
+
+await test("a fight: the bar corrects what the numbers miss, and what follows the player's MP is theirs", () => {
+  const boss = { id: "0700002", name: "Zombie Mushmom", hp: 10000 };
+  const f = new Fight({ boss, at: 0, watch: 60000, map: "M", channel: "3" });
+  assert.deepEqual([f.left, f.done, f.mine, f.by], [null, null, null, null]);
+  f.add(200, { hits: [{ value: 1000 }] });
+  assert.deepEqual([f.left, f.done, f.by], [0.9, 1000, "numbers"], "by the numbers alone: at least this much damage");
+  f.add(1000, { spent: true });
+  f.add(1200, { hits: [{ value: 500 }] });
+  assert.equal(f.own, 500);
+  assert.ok(Math.abs(f.mine - 1 / 3) < 1e-9);
+  f.add(5000, { hits: [{ value: 500 }] });
+  assert.equal(f.own, 500, "long after: somebody else's");
+  f.add(5200, { gauge: { share: 0.5 } });
+  assert.equal(f.by, "numbers", "one sight of a bar is not enough");
+  f.add(5400, { gauge: { share: 0.5 } });
+  assert.deepEqual([f.by, f.left, f.done], ["bar", 0.5, 5000]);
+  f.add(5600, { gauge: { share: 0.95 } });
+  assert.equal(f.left, 0.5, "HP does not jump up: another monster's bar");
+  f.add(5800, { hits: [{ value: 1000 }] });
+  assert.equal(f.left, 0.4);
+  f.add(6000, { gauge: { share: 0.3 } });
+  assert.equal(f.factor, 2, "half of the damage goes unread");
+  f.add(6200, { hits: [{ value: 500 }] });
+  assert.ok(Math.abs(f.left - 0.2) < 1e-9);
+  f.seen(6200);
+  assert.equal(f.age(7000), 7000);
+  assert.equal(f.age(20000), 6200, "out of sight: the clock waits");
+  assert.equal(f.ended(20000), false);
+  assert.equal(f.ended(60000), true);
+  assert.equal(f.ended(61000), false, "told once");
+  assert.ok(f.same(boss, "M", "3", 90000) && !f.same(boss, "M", "4", 90000) && !f.same(boss, "M", "3", 3600000));
+  assert.deepEqual(f.entry(), { kind: "boss", at: 0, boss: "Zombie Mushmom", map: "M", channel: "3", watch: 60000, stay: 6200, hp: 10000, left: 0.2, by: "bar", mine: 0.143 });
+});
+
+await test("the boss log keeps one row a boss, knows the one before it, and goes into a table safely", () => {
+  const kept = {}, store = { get: (k) => kept[k], set: (k, v) => { kept[k] = structuredClone(v); } };
+  const log = new BossLog(store), row = { kind: "boss", at: 1000, boss: "A", map: "M", channel: "3", watch: 4321000, stay: 5000, hp: 100, left: 0.5, by: "bar", mine: null };
+  log.add(row);
+  log.add({ ...row, stay: 9000 });
+  log.add({ ...row, at: 9000000, boss: "=1+1" });
+  log.add({ kind: "watch", at: 5000000, map: "N, the second", channel: "", watch: 90000 });
+  assert.deepEqual(log.rows.map((r) => r.at), [9000000, 5000000, 1000], "the newest first");
+  assert.equal(log.rows[2].stay, 9000, "the same boss: its row is brought up to date");
+  assert.equal(log.before(9000000, "M", "3").at, 1000);
+  assert.equal(log.before(9000000, "M", "4"), null);
+  assert.deepEqual(new BossLog(store).rows, log.rows, "kept for the next visit");
+  const lines = log.csv(["time", "map"]).split("\r\n");
+  assert.equal(lines.length, 5);
+  assert.ok(lines[1].includes(",'=1+1,"), "a name is never a formula");
+  assert.ok(lines[2].includes('"N, the second"') && lines[3].includes("1:12:01") && lines[3].endsWith("50%,"));
+  const watch = new Watch();
+  watch.start(0, "M", "3");
+  assert.equal(watch.run(4000), 4000);
+  assert.equal(watch.stop(4000), null, "too short to mean anything");
+  watch.start(0, "M", "3");
+  assert.deepEqual(watch.stop(61000), { kind: "watch", at: 0, map: "M", channel: "3", watch: 61000 });
+  watch.start(0, "M", "3");
+  watch.had = true;
+  assert.equal(watch.stop(61000), null, "a boss came: its own row says so");
+  assert.deepEqual([clock(0), clock(192000), clock(4321000)], ["00:00", "03:12", "1:12:01"]);
+});
+
+await test("one look at a fight gives its new numbers, the bar and the player's MP, and works without digits", () => {
+  const img = image(700, 500), boss = { id: "b", x: 300, y: 250, w: 100, h: 110 };
+  putNumber(img, 1250, 350, 225);
+  putGauge(img, 325, 236, 0.5);
+  const got = new FightReader(DIGITS, 1).read(img, boss, 0);
+  assert.deepEqual(got.hits.map((h) => h.value), [1250]);
+  assert.ok(Math.abs(got.gauge.share - 0.5) < 0.03);
+  assert.equal(got.spent, false);
+  assert.deepEqual(new FightReader(null, 1).read(img, boss, 0).hits, []);
+});
+
+await test("every boss of the data file has its full HP", async () => {
+  const atlas = JSON.parse(await readFile(new URL("../data/atlas.json", import.meta.url), "utf8"));
+  for (const m of Object.values(atlas.mobs)) if (m.boss) assert.ok(m.hp > 0, m.name);
+  assert.equal(atlas.mobs["0700002"].hp, 66640);
+  assert.equal(MapData.fromSnapshot(atlas, atlas.maps.find((m) => m.mobs?.["0700002"]).id).mobs.find((m) => m.boss).hp, 66640);
 });
 
 console.log(`\n${passed} tests passed`);

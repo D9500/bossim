@@ -46,6 +46,7 @@ export function buildAtlas(dump, { version, built = new Date().toISOString(), so
     const mob = { name: clean(dump.mobNames[String(Number(id))]?.name) || `#${id}` };
     if (whole(info.level, 999)) mob.level = whole(info.level, 999);
     if (Number(info.boss)) mob.boss = true;
+    if (mob.boss && whole(info.maxHP, 1e12)) mob.hp = whole(info.maxHP, 1e12); // a fight is measured against it
     if (size && whole(size.w, 5000) && whole(size.h, 5000)) Object.assign(mob, { w: whole(size.w, 5000), h: whole(size.h, 5000) });
     if (Number.isInteger(art[id]) && art[id] > 0) mob.art = art[id];
     mobs[id] = mob;

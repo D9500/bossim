@@ -606,6 +606,92 @@ export const SCRIPT = {
     "No monster was recognised here by its picture. If there are monsters on screen, share the game window itself, at its original size, or set the zoom fix under Fine tuning.",
   "אם יש מפלצות על המסך, שתף את חלון המשחק עצמו, בגודלו המקורי.":
     "If there are monsters on screen, share the game window itself, at its original size.",
+  "ערוץ":
+    "Channel",
+  "הבוס כאן!":
+    "The boss is here!",
+  "הבוס כבר לא כאן":
+    "The boss is gone",
+  "הבוס לא נראה כרגע":
+    "Boss out of sight",
+  "הגלאי לא פועל":
+    "The detector is off",
+  "הגלאי פועל {0}":
+    "Running for {0}",
+  "זמן ריצה":
+    "Run time",
+  "הבוס האחרון כאן נעלם לפני {0}":
+    "The last boss here was gone {0} ago",
+  "חיים מלאים: {0}. עוד לא נקרא נזק.":
+    "Full HP: {0}. No damage read yet.",
+  "עוד לא נקרא נזק.":
+    "No damage read yet.",
+  "נשארו {0} · {1} מתוך {2}":
+    "{0} left · {1} of {2}",
+  "נשארו {0}":
+    "{0} left",
+  "נשארו לכל היותר {0} · {1} מתוך {2}":
+    "At most {0} left · {1} of {2}",
+  "ירד נזק של {0} ({1})":
+    "Damage done: {0} ({1})",
+  "נקרא נזק של {0} לפחות ({1})":
+    "Damage read: at least {0} ({1})",
+  "החלק שלך יוצג אחרי שתפגע בבוס עם מיומנות שצורכת MP.":
+    "Your share shows once you hit the boss with a skill that uses MP.",
+  "אתה בערך {0} · אחרים {1} (מהנזק שנקרא)":
+    "You about {0} · others {1} (of the damage read)",
+  "חלון הבוס":
+    "Boss window",
+  "החלון לא נפתח: {0}":
+    "The window did not open: {0}",
+  "למחוק את כל השורות ביומן הבוסים? אי אפשר לשחזר אותן.":
+    "Delete every row of the boss log? They cannot be restored.",
+  "סגור את החלון הצף":
+    "Close the floating window",
+  "חלון צף מעל המשחק אפשרי בדפדפנים Chrome ו-Edge במחשב.":
+    "A floating window over the game works in Chrome and Edge on a computer.",
+  "גרור את החלון לפינה שלא מסתירה את אזור הציד ואת פס ה-MP. הוא נשאר מעל משחק בחלון, לא מעל מסך מלא בלעדי.":
+    "Drag the window to a corner that covers neither the hunting area nor the MP bar. It stays on top of a windowed game, not of exclusive full screen.",
+  "פתח אותו לפני שהבוס מגיע: הדפדפן פותח חלון כזה רק בלחיצה שלך. כשהבוס יופיע הוא יהפוך לאדום ויתחיל טיימר.":
+    "Open it before the boss comes: the browser opens such a window only when you click. When the boss appears it turns red and starts a timer.",
+  "ערוץ {0}":
+    "Channel {0}",
+  "ערוץ לא צוין":
+    "Channel not set",
+  "שמירה של {0} בלי בוס":
+    "Watched for {0}, no boss",
+  "הופיע אחרי {0} של ריצה":
+    "Appeared after {0} of running",
+  "נראה במשך {0}":
+    "Seen for {0}",
+  "{0} אחרי הקודם כאן":
+    "{0} after the one before it here",
+  "נשארו {0} מהחיים כשנראה לאחרונה":
+    "{0} of its HP left when last seen",
+  "נקרא נזק של {0} לפחות":
+    "At least {0} damage read",
+  "שלך בערך {0} מהנזק שנקרא":
+    "Yours: about {0} of the damage read",
+  "שעה":
+    "Time",
+  "מפה":
+    "Map",
+  "זמן ריצה עד להופעה":
+    "Run time until it appeared",
+  "זמן על המסך":
+    "Time on screen",
+  "חיים מלאים":
+    "Full HP",
+  "חיים שנשארו":
+    "HP left",
+  "החלק שלך בנזק שנקרא":
+    "Your share of the damage read",
+  " שמור את הקלטת הקרב ({0} MB)":
+    " Save the recording of the fight ({0} MB)",
+  "מקליט את הקרב…":
+    "Recording the fight…",
+  "ההקלטה לא התחילה: {0}":
+    "The recording did not start: {0}",
 };
 
 // ----- Texts of the page's source alone (a text the scripts use too is above) -----
@@ -780,6 +866,22 @@ export const PAGE = {
     "Send a message on an alert",
   "תמונות המפלצות: להציג אותן ולזהות לפיהן את הבוס (נטענות מ-maplestory.io)":
     "Monster pictures: show them and recognise the boss by them (loaded from maplestory.io)",
+  "חלון צף מעל המשחק":
+    "Floating window over the game",
+  "יומן בוסים":
+    "Boss log",
+  "ייצוא לטבלה":
+    "Export table",
+  "מחק את יומן הבוסים":
+    "Clear the boss log",
+  "מחק את היומן":
+    "Clear the log",
+  "פתח חלון צף מעל המשחק":
+    "Open a floating window over the game",
+  "עוד לא נרשמו בוסים. כל בוס שיופיע יירשם כאן עם המפה, הערוץ וזמן ההמתנה.":
+    "No bosses logged yet. Every boss that appears is logged here with its map, channel and waiting time.",
+  "להקליט את הקרב לקובץ וידאו (נשאר במחשב הזה)":
+    "Record the fight to a video file (stays on this computer)",
 };
 
 export default { ...SCRIPT, ...PAGE };

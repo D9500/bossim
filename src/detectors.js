@@ -677,6 +677,7 @@ TYPES.outlier = {
         : fits === false ? t("אף מפלצת לא זוהתה כאן לפי תמונה. אם יש מפלצות על המסך, המשחק כנראה מוצג בגודל אחר, ואז גם הבוס לא יזוהה") : "";
       return {
         value: held(), boxes: [...sureBoxes, ...extra], bosses: [...memory.seenBosses],
+        here: sure.map(({ id, x, y, w, h }) => ({ id, x, y, w, h })), // the bosses seen in this very check, in the pixels of the whole picture
         mobs: memory.mobs.map((m) => ({ x: m.x - at.x, y: m.y - at.y, w: m.w, h: m.h, name: m.name })), named, fits,
         watch, why, cost, info: [...lines, regular, ...more].filter(Boolean).join(". "), ...rest,
       };

@@ -22,7 +22,7 @@ Screen Vision is a free tool that runs in the browser, for players of MapleStory
 - Game data: 410 maps and 108 monsters, current as of 17 December 2026.
 - Source code: Open to read on GitHub.
 - Author: D9500 (https://github.com/D9500)
-- Updated: 2026-12-19
+- Updated: 2026-12-20
 
 ## Questions and answers
 
@@ -44,7 +44,11 @@ The game data lists every map's monsters, and which of them is a boss. The tool 
 
 ### What happens when a boss appears?
 
-The song you chose plays (a YouTube link or an audio file), an alert shows at the top of the page, a message goes to Discord if you set that up, and screenshots are saved: one at once, then one every 5 seconds for 20 seconds by default. Everything is written to the event log.
+The song you chose plays (a YouTube link or an audio file), an alert shows at the top of the page, the floating window over the game turns red and starts a timer, a message goes to Discord if you set that up, and screenshots are saved: one at once, then one every 5 seconds for 20 seconds by default. Everything is written to the event log, and the boss to the boss log, with its map, channel and waiting time.
+
+### How is the damage to the boss worked out?
+
+Every boss's full HP is known from the game's files (66,640 for Zombie Mushmom, for example). The tool reads the damage numbers that jump up above the boss off the screen, and the small HP bar over its head when the game shows one. Your own share is an estimate: numbers that come up right after your MP went down count as yours, and the rest as others'. In a crowded fight some numbers are hidden, so this is an estimate, not an exact measurement.
 
 ### Does it cost money or need an account?
 

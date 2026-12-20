@@ -50,7 +50,7 @@ export function spritesOf(frames) {
 
 // ---------- In the browser ----------
 
-const loadImage = (src) => new Promise((ok, fail) => {
+export const loadImage = (src) => new Promise((ok, fail) => {
   const img = new Image();
   img.crossOrigin = "anonymous"; // the pixels are read, which the service allows every site to do
   img.referrerPolicy = "no-referrer";
@@ -60,7 +60,7 @@ const loadImage = (src) => new Promise((ok, fail) => {
 });
 
 /** A loaded picture's pixels, at `scale` times its own size (the game may be drawn enlarged on screen). */
-function pixelsOf(img, scale = 1) {
+export function pixelsOf(img, scale = 1) {
   const w = Math.max(1, Math.round(img.naturalWidth * scale)), h = Math.max(1, Math.round(img.naturalHeight * scale));
   const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -70,7 +70,7 @@ function pixelsOf(img, scale = 1) {
   return ctx.getImageData(0, 0, w, h);
 }
 
-const getJson = async (url) => {
+export const getJson = async (url) => {
   const res = await fetch(url, { referrerPolicy: "no-referrer" });
   if (!res.ok) throw new Error(String(res.status));
   return res.json();

@@ -15,6 +15,7 @@ import { Looks } from "./looks.js";
 import { bossBlock, bossCards, bossMaps, cast, chart, dims, limit, mapHead, roster } from "./mapcard.js";
 import { LEARN, drawGuide, drawStatus, stage, statusText, steps } from "./guide.js";
 import { Banner, addRow, applyTheme, dataDate, drawNews, followSystem, logRow, newsLine } from "./view.js";
+import { BossDesk } from "./fightui.js";
 import { inEveryLanguage, locale, rtl, t } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
@@ -157,7 +158,7 @@ const shareScreen = () => {
 };
 const runDemo = () => {
   hint(t("מכין את מסך ההדגמה…"));
-  start(async () => (demo = await startDemo({ art: viewSettings.art !== false })).stream); // with the monsters' pictures, unless they are switched off
+  start(async () => (demo = await startDemo({ art: viewSettings.art !== false, numbers: desk.digits() })).stream); // with the monsters' pictures, unless they are switched off
 };
 $("share").onclick = $("emptyShare").onclick = shareScreen;
 $("demo").onclick = $("emptyDemo").onclick = runDemo;
@@ -725,6 +726,9 @@ const mapData = new MapData({
 const watcher = new MapWatcher(engine, mapData);
 let atlas = null; // the snapshot, once it has loaded
 
+/** The boss card: the live panel, the window on top of the game, the fight and the boss log. */
+const desk = new BossDesk({ engine, kept, get map() { return mapInfo; }, get demo() { return demo; }, get scale() { return lookScale; }, get art() { return viewSettings.art !== false; } });
+
 function mapStatus(text, warn = false) {
   $("mapStatus").textContent = text;
   $("mapStatus").classList.toggle("warn", warn);
@@ -881,6 +885,7 @@ watcher.addEventListener("map", (e) => {
   }
   creditVersion.textContent = creditDate(info.version);
   renderMap();
+  desk.mapChanged();
   addRow($("log"), logRow("map", t`מפה: ${mapName}`, { mark: info.mark }));
   refresh();
 });
@@ -1200,6 +1205,7 @@ engine.addEventListener("change", (e) => {
     : TYPES[c.type].counts ? t`מ-${c.from} ל-${c.to}` : c.to ? t`עלה מעל הסף (${c.value}${unit})` : t`ירד מתחת לסף (${c.value}${unit})`;
   addRow($("log"), logRow(c.added ? (watch ? "alert" : "count") : "note", `${c.name}: ${what}${c.added && !who ? t` · נספרו \u2066+${c.added}\u2069` : ""}`, { time: new Date(c.time).getTime() }));
   if (c.added && watch) raise(c, seen);
+  if (c.added && seen.length) desk.arrived(seen[0], Date.now());
   if (c.added && c.sound) { playSong(); songUntil = Date.now() + MIN_PLAY * 1000; }
   if (c.added) announce(c, who);
   if (c.added) plan.trigger(Date.now());
@@ -1374,4 +1380,4 @@ load();
 renderMap();
 refresh();
 setInterval(refresh, 1000); // an alert ends by the clock, whether frames arrive or not
-window.screenVision = { engine, watcher, mapData, notifier, ping, puff, plan, shots, takeShot, addReady, cutTemplate, playSong, setSong, song, banner, refresh, renderMap, viewSettings, get demo() { return demo; }, get map() { return mapInfo; }, get atlas() { return atlas; } }; // for the console and tests
+window.screenVision = { engine, desk, watcher, mapData, notifier, ping, puff, plan, shots, takeShot, addReady, cutTemplate, playSong, setSong, song, banner, refresh, renderMap, viewSettings, get demo() { return demo; }, get map() { return mapInfo; }, get atlas() { return atlas; } }; // for the console and tests

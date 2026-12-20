@@ -19,6 +19,8 @@
 | `src/engine.js` | לכידת המסך, ובכל בדיקה הרצת הגלאים על האזורים שלהם |
 | `src/detectors.js` | סוגי הגלאים וכללי הספירה. כאן מוסיפים סוג חדש |
 | `src/vision.js` | פונקציות תמונה טהורות: התאמת תבנית, אחוז צבע, שינוי, חיפוש תמונה של מפלצת |
+| `src/damage.js`, `src/fight.js` | קריאת מספרי הנזק, פס החיים וה-MP; חשבון הקרב ויומן הבוסים |
+| `src/fightui.js`, `src/overlay.js` | כרטיס יומן הבוסים והחלון הצף מעל המשחק |
 | `src/looks.js` | תמונות המפלצות לזיהוי: אילו תמונות לטעון מ-maplestory.io, והכנתן לחיפוש |
 | `src/app.js` | הדף: סימון אזורים, כרטיסי גלאים, יומן וייצוא |
 | `src/demo.js` | מסך משחק מדומה לבדיקות: מפת בוס, עם תמונות המפלצות מ-maplestory.io, או עם דמויות מצוירות משלו כשהתמונות כבויות או לא זמינות |
@@ -127,6 +129,34 @@ the same crowd without it gave none. What still fails: a boss that is there for
 about a second in the middle of a fight is caught half of the time.
 MeowDB (NiaDB) is not used: its reuse policy asks for permission before any
 automated use of its data.
+
+## The fight: timer, HP, damage (release 12)
+
+- `src/fight.js` is the arithmetic: the `Fight` (how long the boss has been
+  there, its HP, the player's share), the `BossLog` (one row per boss, and one
+  per watch of a minute or more that ended without one; kept in local storage,
+  exported as CSV) and the `Watch` (the run time, per map and channel). A boss
+  unseen for 45 seconds is gone; found again within three minutes on the same
+  map and channel, it is the same fight.
+- Full HP is the game's own `maxHP`, kept for bosses in `data/atlas.json`.
+- `src/damage.js` reads the picture around the boss while it is there: the
+  damage numbers, matched with the game's digits (loaded from maplestory.io at
+  run time), and the small HP bar over its head. The bar wins: with it, the HP
+  left is what the bar says; without it, the numbers give "at most this much".
+- The player's own share: the MP figures at the bottom change and the MP bar
+  does not grow when a skill is used; the numbers that come up right then are
+  theirs. Basic attacks use no MP and are not seen. Who among the *others* did
+  what is not told: nothing next to a damage number says whose it is.
+- The channel is not on the game's screen, so it is typed by hand.
+- `src/overlay.js` draws the panel, on the page and in a Document
+  Picture-in-Picture window that stays on top of a windowed game. The browser
+  opens it only on a click. No picture of the boss goes in it: the shared
+  picture would show it.
+- Checked in simulation on a real picture of the cave (one attacker: about all
+  of the damage read; three: about half; four with four lines each: a third)
+  and through Chrome's real sharing with the demo scene (HP within 7%, own
+  share 57% against 54%). Not yet checked in a real fight: that is what the
+  opt-in recording is for.
 
 ## Telling friends (Discord)
 

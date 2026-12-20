@@ -162,7 +162,7 @@ export class MapData {
     return {
       ...info,
       mark: info.mark ?? snap.maps.find((m) => m.id === info.id)?.mark ?? null,
-      mobs: info.mobs.map((m) => (m.art || !art.has(m.name) ? m : { ...m, art: art.get(m.name) })),
+      mobs: info.mobs.map((m) => ({ ...m, ...(!m.art && art.has(m.name) ? { art: art.get(m.name) } : {}), ...(!m.hp && snap.mobs[m.id]?.hp ? { hp: snap.mobs[m.id].hp } : {}) })),
     };
   }
 
@@ -201,7 +201,7 @@ export class MapData {
     const info = own.info ?? {};
     let size = spriteSize(own);
     if (!size && info.link) size = spriteSize(await this.file(`Mob/${String(info.link).padStart(7, "0")}.img.json`).catch(() => null));
-    return { level: Number(info.level) || null, boss: Boolean(Number(info.boss)), ...(size ?? { w: 0, h: 0 }) };
+    return { level: Number(info.level) || null, boss: Boolean(Number(info.boss)), ...(Number(info.boss) && Number(info.maxHP) > 0 ? { hp: Number(info.maxHP) } : {}), ...(size ?? { w: 0, h: 0 }) };
   }
 
   /** A map out of the snapshot, in the same shape as one read from the dump; null if the snapshot does not have it. */
@@ -210,7 +210,7 @@ export class MapData {
     if (!entry) return null;
     const mobs = Object.entries(entry.mobs ?? {}).map(([id, count]) => {
       const m = snap.mobs[id] ?? {};
-      return { id, name: m.name ?? `#${id}`, count, level: m.level ?? null, boss: Boolean(m.boss), w: m.w ?? 0, h: m.h ?? 0, ...(m.art ? { art: m.art } : {}) };
+      return { id, name: m.name ?? `#${id}`, count, level: m.level ?? null, boss: Boolean(m.boss), w: m.w ?? 0, h: m.h ?? 0, ...(m.hp ? { hp: m.hp } : {}), ...(m.art ? { art: m.art } : {}) };
     });
     mobs.sort((a, b) => b.h * b.w - a.h * a.w);
     return { id: mapId, name: entry.name, street: entry.street ?? "", mark: entry.mark ?? null, version: snap.version, mobs, ref: reference(mobs) };

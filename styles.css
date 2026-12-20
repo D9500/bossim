@@ -462,3 +462,29 @@ dialog.wide { width: min(720px, calc(100vw - 32px)); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* The live panel of the boss log: on the page, and alone in the small window on top of the game */
+.live-panel { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--radius-s); background: var(--card-2); border: 1px solid var(--line); border-inline-start: 4px solid var(--line-2); }
+.live-panel[data-tone="on"] { border-inline-start-color: var(--ok); }
+.live-panel[data-tone="boss"] { border-color: var(--alert); background: var(--alert-soft); }
+.lp-top, .lp-main, .lp-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.lp-state { font-weight: 700; font-size: 14px; } [data-tone="boss"] > .lp-top .lp-state { color: var(--alert); } [data-tone="on"] > .lp-top .lp-state { color: var(--ok); }
+.lp-run, .lp-soft { color: var(--muted); font-size: 12.5px; }
+.lp-time { font-size: 34px; line-height: 1.05; font-weight: 800; font-variant-numeric: tabular-nums; }
+.lp-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-fight { display: grid; gap: 4px; }
+.lp-hp { height: 16px; border-radius: 5px; background: #2a0d14; border: 1px solid var(--line-2); overflow: hidden; }
+.lp-fill { display: block; height: 100%; background: linear-gradient(#ff8095, #e11d48); transition: width .25s; margin-inline-start: 0; }
+.lp-hp[data-by="numbers"] .lp-fill { opacity: .75; } .lp-hp[data-by="none"] .lp-fill { opacity: .4; }
+.lp-line { font-size: 13px; font-variant-numeric: tabular-nums; } .lp-line:empty { display: none; }
+.lp-split { height: 8px; border-radius: 4px; background: var(--line-2); overflow: hidden; } .lp-own { display: block; height: 100%; background: var(--player); }
+.lp-foot { align-items: center; color: var(--muted); font-size: 12.5px; } .lp-map { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.lp-ch { display: inline-flex; align-items: center; gap: 6px; flex: none; } input.lp-channel { width: 58px; min-height: 28px; padding: 2px 6px; text-align: center; }
+body.floating { min-height: 100vh; background: var(--bg); overflow: auto; } body.floating .live-panel { min-height: 100vh; border-radius: 0; align-content: start; }
+
+.boss-log { display: grid; gap: 10px; }
+#bossRows { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+#bossRows:empty::after { content: attr(data-empty); color: var(--faint); font-size: 13px; padding: 6px 2px; }
+.br { padding: 7px 10px; border-radius: 9px; background: var(--card-2); border-inline-start: 3px solid var(--alert); display: grid; gap: 1px; font-size: 13px; }
+.br.watch { border-inline-start-color: var(--line-2); } .br b { font-size: 13.5px; } .br-top { display: flex; justify-content: space-between; gap: 8px; } .br time, .br small { color: var(--muted); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .lp-fill { transition: none; } }

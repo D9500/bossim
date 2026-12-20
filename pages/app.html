@@ -30,6 +30,7 @@
     <div class="actions">
       <button id="demo" class="quiet" data-icon="play" title="מסך משחק מדומה, לנסות בלי משחק">מסך הדגמה</button>
       <button id="stop" disabled data-icon="stop">עצור</button>
+      <button id="floatTop" class="icon" aria-label="חלון צף מעל המשחק" title="חלון צף מעל המשחק" data-icon="float" hidden></button>
       <button id="share" class="primary" data-icon="screen">שתף מסך</button>
       <button id="guideToggle" class="icon" aria-label="הצג או הסתר את מדריך השלבים" title="מדריך השלבים" aria-pressed="false" data-icon="help"></button>
       <button id="viewOpen" class="icon" aria-label="הגדרות תצוגה" title="הגדרות תצוגה" data-icon="sliders"></button>
@@ -120,6 +121,20 @@
         <!-- These two wait for the game data. Their room is kept meanwhile, so the cards below do not move when it arrives. -->
         <button id="bossOpen" type="button" class="small waiting" data-icon="crown" data-icon-size="15">מפות הבוסים</button>
         <div id="dataLine" class="data-line waiting"></div>
+      </section>
+
+      <section class="card boss-log" aria-labelledby="bossLogTitle">
+        <div class="card-head">
+          <h2 id="bossLogTitle" data-icon="clock">יומן בוסים</h2>
+          <button id="bossCsv" class="small" data-icon="download" data-icon-size="15">ייצוא לטבלה</button>
+          <button id="bossClear" class="icon small" aria-label="מחק את יומן הבוסים" title="מחק את היומן" data-icon="trash" data-icon-size="15"></button>
+        </div>
+        <div id="livePanel"></div>
+        <button id="floatOpen" type="button" class="primary" data-icon="float" data-icon-size="16" hidden>פתח חלון צף מעל המשחק</button>
+        <p id="floatNote" class="note"></p>
+        <ol id="bossRows" data-empty="עוד לא נרשמו בוסים. כל בוס שיופיע יירשם כאן עם המפה, הערוץ וזמן ההמתנה."></ol>
+        <label class="check"><input id="recOn" type="checkbox">להקליט את הקרב לקובץ וידאו (נשאר במחשב הזה)</label>
+        <p id="recLink" class="note" role="status"></p>
       </section>
 
       <section class="card" aria-labelledby="detTitle">

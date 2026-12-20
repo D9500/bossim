@@ -15,9 +15,9 @@ export const SITE = {
   repo: "https://github.com/D9500/screen-vision",
   issues: "https://github.com/D9500/screen-vision/issues",
   author: { name: "D9500", url: "https://github.com/D9500" },
-  release: 11.4,
+  release: 12,
   preview: 0, // 0 for the released version; a preview is served from a folder named next/
-  updated: "2026-12-19", // the day these words last changed
+  updated: "2026-12-20", // the day these words last changed
   languages: ["he", "en"],
   home: "he", // the language served at the site's own address; the others live in a folder of their own
   fallback: "en", // the page for readers of any other language
@@ -119,7 +119,8 @@ export const HOME = {
       ["האם הכלי נוגע במשחק, והאם הוא בוט?", "לא. הכלי רק מסתכל על התמונה שאתה משתף, כמו צופה בשידור. הוא לא קורא את זיכרון המשחק, לא משנה קבצים ולא שולח הקשות או לחיצות. עם זאת זה כלי מעריצים לא רשמי, והשימוש בו באחריותך ובכפוף לתנאי השימוש של המשחק."],
       ["באילו דפדפנים ומכשירים זה עובד?", "הכלי נבנה ונבדק ב-Chrome וב-Edge במחשב. דפדפנים אחרים במחשב שיודעים לשתף מסך עשויים לעבוד, אבל לא נבדקו, ושמירת צילומים לתיקייה דורשת Chrome או Edge. בטלפון זה לא עובד, כי דפדפן בטלפון לא יכול לשתף את המסך של משחק אחר."],
       ["איך הכלי יודע שהופיע בוס?", "לכל מפה יש בנתוני המשחק רשימת מפלצות, ומי מהן בוס. הכלי טוען את התמונות של הבוס (עמידה, הליכה, קפיצה, פגיעה והתקפה, לשני הכיוונים) ומחפש אותן על המסך המשותף כמה פעמים בשנייה. רק כשתמונה של הבוס נמצאת פעמיים ברצף מופעלת התראה. גודל לבדו לא מפעיל התראה: כמה מפלצות רגילות צמודות, עם מספרי נזק מעליהן, גדולות כמו בוס. גם המפלצות הרגילות מזוהות לפי התמונות שלהן ומקבלות מסגרת, בלי התראה, וכך רואים שהזיהוי עובד על המסך שלך. לבוס שאין לו תמונה אפשר להפעיל בכרטיס הגלאי התראה לפי גודל: כל מה שגדול מהמפלצות הרגילות ב-{percent}% לפחות, ברוחב ובגובה, אחרי לימוד של {learn} דברים שזזים. בכרטיס המפה אפשר לכבות את ההתראה על בוס מסוים. שחקנים אחרים לא נספרים: הם מזוהים לפי תג השם שמתחתם."],
-      ["מה קורה כשמופיע בוס?", "מתנגן השיר שבחרת (קישור ליוטיוב או קובץ שמע), מופיעה התראה בראש הדף, נשלחת הודעה ל-Discord אם הגדרת, ונשמרים צילומי מסך: אחד מיד, ואחר כך אחד כל {every} שניות במשך {duration} שניות, לפי ברירת המחדל. הכול נרשם ביומן האירועים."],
+      ["מה קורה כשמופיע בוס?", "מתנגן השיר שבחרת (קישור ליוטיוב או קובץ שמע), מופיעה התראה בראש הדף, החלון הצף מעל המשחק הופך לאדום ומתחיל טיימר, נשלחת הודעה ל-Discord אם הגדרת, ונשמרים צילומי מסך: אחד מיד, ואחר כך אחד כל {every} שניות במשך {duration} שניות, לפי ברירת המחדל. הכול נרשם ביומן האירועים, והבוס נרשם ביומן הבוסים עם המפה, הערוץ וזמן ההמתנה."],
+      ["איך מחושב הנזק לבוס?", "החיים המלאים של כל בוס ידועים מקובצי המשחק (למשל 66,640 ל-Zombie Mushmom). הכלי קורא מהמסך את מספרי הנזק שקופצים מעל הבוס ואת פס החיים הקטן שמעל הראש שלו, אם המשחק מציג אותו. החלק שלך הוא הערכה: מספרים שהופיעו מיד אחרי שה-MP שלך ירד נחשבים שלך, והשאר נחשבים של אחרים. בקרב צפוף חלק מהמספרים מוסתרים, ולכן זו הערכה ולא מדידה מדויקת."],
       ["האם זה עולה כסף או דורש הרשמה?", "לא. הכלי חינמי, בלי הרשמה, בלי התקנה, בלי פרסומות ובלי מעקב. ההגדרות נשמרות בדפדפן שלך בלבד."],
       ["מאיפה נתוני המפות והמפלצות, וכמה הם מעודכנים?", "מקובצי המשחק עצמם, דרך מאגר ציבורי בשם maplestory-wz-dumps. בדיקה אוטומטית מתוזמנת לכל שעה, וכשהמשחק מתעדכן הנתונים נבנים מחדש. הנתונים שייכים ל-NEXON."],
       ["האם זה כלי רשמי של NEXON?", "לא. זה כלי מעריצים עצמאי וחינמי, שאינו קשור ל-NEXON ואינו מאושר על ידה. MapleStory והנתונים שלו שייכים ל-NEXON."],
@@ -162,7 +163,8 @@ export const HOME = {
       ["Does the tool touch the game, and is it a bot?", "No. The tool only looks at the picture you share, like a viewer of a stream. It does not read the game's memory, change its files or send key presses or clicks. It is still an unofficial fan tool, and using it is your responsibility, under the game's terms of service."],
       ["Which browsers and devices does it work on?", "The tool is built for and tested on Chrome and Edge on a computer. Other desktop browsers that can share a screen may work but are untested, and saving screenshots to a folder needs Chrome or Edge. It does not work on a phone, because a phone's browser cannot share the screen of another game."],
       ["How does the tool know a boss has appeared?", "The game data lists every map's monsters, and which of them is a boss. The tool loads the boss's pictures (standing, walking, jumping, being hit and attacking, facing both ways) and looks for them on the shared screen several times a second. Only when a picture of the boss is found twice in a row does the alert go off. Size alone does not set off an alert: a few regular monsters close together, with damage numbers over them, are as big as a boss. The regular monsters are recognised by their pictures too and get a frame, with no alert, which shows that recognition works on your screen. For a boss that has no picture you can switch on an alert by size in the detector's card: anything at least {percent}% bigger than the regular monsters, in width and in height, after {learn} moving things have been learned. On the map card you can switch off the alert for a particular boss. Other players are not counted: they are recognised by the name tag under them."],
-      ["What happens when a boss appears?", "The song you chose plays (a YouTube link or an audio file), an alert shows at the top of the page, a message goes to Discord if you set that up, and screenshots are saved: one at once, then one every {every} seconds for {duration} seconds by default. Everything is written to the event log."],
+      ["What happens when a boss appears?", "The song you chose plays (a YouTube link or an audio file), an alert shows at the top of the page, the floating window over the game turns red and starts a timer, a message goes to Discord if you set that up, and screenshots are saved: one at once, then one every {every} seconds for {duration} seconds by default. Everything is written to the event log, and the boss to the boss log, with its map, channel and waiting time."],
+      ["How is the damage to the boss worked out?", "Every boss's full HP is known from the game's files (66,640 for Zombie Mushmom, for example). The tool reads the damage numbers that jump up above the boss off the screen, and the small HP bar over its head when the game shows one. Your own share is an estimate: numbers that come up right after your MP went down count as yours, and the rest as others'. In a crowded fight some numbers are hidden, so this is an estimate, not an exact measurement."],
       ["Does it cost money or need an account?", "No. The tool is free, with no account, no installation, no ads and no tracking. Your settings are kept in your own browser only."],
       ["Where does the map and monster data come from, and how current is it?", "From the game's own files, through a public repository called maplestory-wz-dumps. An automatic check is scheduled every hour, and when the game is updated the data is rebuilt. The data belongs to NEXON."],
       ["Is this an official NEXON tool?", "No. It is an independent, free fan tool that is not affiliated with or endorsed by NEXON. MapleStory and its data belong to NEXON."],
@@ -182,14 +184,15 @@ export const PAGES = {
 <p>קורא מסך לא אוסף עליך מידע. אין הרשמה, אין מעקב, אין פרסומות, ואין שרת שמקבל את תמונת המסך שלך. הכול קורה בדפדפן שלך.</p>
 
 <h2>מה קורה לתמונת המסך</h2>
-<p>התמונה שאתה משתף מנותחת בתוך הדפדפן, במחשב שלך. היא אינה נשמרת ואינה נשלחת, חוץ משני דברים שאתה מפעיל בעצמך:</p>
+<p>התמונה שאתה משתף מנותחת בתוך הדפדפן, במחשב שלך. היא אינה נשמרת ואינה נשלחת, חוץ משלושה דברים שאתה מפעיל בעצמך:</p>
 <ul>
   <li><b>צילומי מסך של התראה.</b> הם נשמרים ביומן האירועים הזמני של הדף, בתיקייה שבחרת במחשב או בתיקיית ההורדות.</li>
+  <li><b>הקלטת הקרב.</b> רק אם סימנת זאת, הקרב מוקלט לווידאו בזיכרון הדף. הקובץ נשמר רק אם לחצת על הקישור לשמירה, ואינו נשלח לשום מקום.</li>
   <li><b>הודעת Discord.</b> אם הגדרת כתובת webhook, נשלחים לערוץ שלך נוסח ההתראה, שם המפה, השעה, ואם ביקשת גם צילומי המסך.</li>
 </ul>
 
 <h2>מה נשמר בדפדפן שלך</h2>
-<p>ההגדרות נשמרות באחסון המקומי של הדפדפן, במחשב שלך בלבד: הגלאים שהגדרת, הגדרות התצוגה והשפה, הגדרות הצילום, השיר שבחרת, כתובת ה-webhook והרשאת הגישה לתיקיית הצילומים. האתר אינו שומר קובצי Cookie, והמידע הזה אינו משמש למעקב. אפשר למחוק אותו בכל רגע בהגדרות הדפדפן, במחיקת נתוני האתר.</p>
+<p>ההגדרות נשמרות באחסון המקומי של הדפדפן, במחשב שלך בלבד: הגלאים שהגדרת, הגדרות התצוגה והשפה, הגדרות הצילום, השיר שבחרת, כתובת ה-webhook, הרשאת הגישה לתיקיית הצילומים, מספר הערוץ ויומן הבוסים. האתר אינו שומר קובצי Cookie, והמידע הזה אינו משמש למעקב. אפשר למחוק אותו בכל רגע בהגדרות הדפדפן, במחיקת נתוני האתר.</p>
 
 <h2 id="services">שירותים חיצוניים שהדפדפן שלך פונה אליהם</h2>
 <p>כמו בכל אתר, שירות שהדפדפן פונה אליו רואה את כתובת ה-IP שלך. אלה השירותים, ומתי הדף פונה אליהם:</p>
@@ -199,7 +202,7 @@ export const PAGES = {
     <tr><th scope="row">GitHub Pages</th><td>תמיד. זה האחסון של האתר ושל נתוני המשחק שלו.</td><td>כתובת ה-IP ופרטי הדפדפן, כמו בכל אתר.</td></tr>
     <tr><th scope="row">GitHub</th><td>כשהדף בודק אם יש נתוני משחק חדשים יותר.</td><td>כתובת ה-IP.</td></tr>
     <tr><th scope="row">jsDelivr</th><td>כשמתחיל זיהוי שם המפה: משם יורד מנוע זיהוי הטקסט.</td><td>כתובת ה-IP. התמונה עצמה אינה נשלחת: הזיהוי רץ בדפדפן.</td></tr>
-    <tr><th scope="row">maplestory.io</th><td>כשתמונות המפלצות פועלות: להצגה בדף, ולזיהוי הבוס והמפלצות על המסך (הזיהוי עצמו נעשה במחשב שלך). אפשר לכבות בהגדרות התצוגה, ואז אין זיהוי לפי תמונה.</td><td>כתובת ה-IP, ואיזו תמונה התבקשה.</td></tr>
+    <tr><th scope="row">maplestory.io</th><td>כשתמונות המפלצות פועלות: להצגה בדף, ולזיהוי הבוס, המפלצות ומספרי הנזק על המסך (הזיהוי עצמו נעשה במחשב שלך). אפשר לכבות בהגדרות התצוגה, ואז אין זיהוי לפי תמונה.</td><td>כתובת ה-IP, ואיזו תמונה התבקשה.</td></tr>
     {fontRow}
     <tr><th scope="row">YouTube</th><td>רק אם חיברת שיר מיוטיוב.</td><td>כתובת ה-IP. הנגן של YouTube עשוי לשמור קובצי Cookie משלו.</td></tr>
     <tr><th scope="row">Discord</th><td>רק אם הגדרת כתובת webhook.</td><td>נוסח ההתראה, שם המפה, השעה וצילומי המסך.</td></tr>
@@ -229,14 +232,15 @@ export const PAGES = {
 <p>Screen Vision collects nothing about you. There is no account, no tracking, no advertising, and no server that receives your screen. Everything happens in your browser.</p>
 
 <h2>What happens to the screen picture</h2>
-<p>The picture you share is analysed inside the browser, on your computer. It is not stored and not sent, except for two things you turn on yourself:</p>
+<p>The picture you share is analysed inside the browser, on your computer. It is not stored and not sent, except for three things you turn on yourself:</p>
 <ul>
   <li><b>Screenshots of an alert.</b> They are kept in the page's temporary event log, in a folder you chose on your computer, or in the Downloads folder.</li>
+  <li><b>A recording of the fight.</b> Only if you ticked it, the fight is recorded as video in the page's memory. The file is saved only if you click the link to save it, and it is not sent anywhere.</li>
   <li><b>A Discord message.</b> If you set a webhook address, the alert text, the map's name, the time and, if you asked for them, the screenshots are sent to your channel.</li>
 </ul>
 
 <h2>What is kept in your browser</h2>
-<p>Your settings are kept in the browser's local storage, on your computer only: the detectors you set up, the display and language settings, the screenshot settings, the song you chose, the webhook address and the permission to use the screenshots folder. The site sets no cookies, and none of this is used for tracking. You can delete it at any time in the browser's settings, by clearing the site's data.</p>
+<p>Your settings are kept in the browser's local storage, on your computer only: the detectors you set up, the display and language settings, the screenshot settings, the song you chose, the webhook address, the permission to use the screenshots folder, the channel number and the boss log. The site sets no cookies, and none of this is used for tracking. You can delete it at any time in the browser's settings, by clearing the site's data.</p>
 
 <h2 id="services">Outside services your browser contacts</h2>
 <p>As with any website, a service your browser contacts sees your IP address. These are the services, and when the page contacts them:</p>
@@ -246,7 +250,7 @@ export const PAGES = {
     <tr><th scope="row">GitHub Pages</th><td>Always. It hosts the site and its game data.</td><td>Your IP address and browser details, as with any website.</td></tr>
     <tr><th scope="row">GitHub</th><td>When the page checks whether newer game data exists.</td><td>Your IP address.</td></tr>
     <tr><th scope="row">jsDelivr</th><td>When map recognition starts: the text recognition engine is downloaded from there.</td><td>Your IP address. The picture itself is not sent: recognition runs in the browser.</td></tr>
-    <tr><th scope="row">maplestory.io</th><td>When monster pictures are on: to show them on the page, and to recognise the boss and the monsters on the screen (the recognising itself happens on your computer). You can turn them off in the display settings; then nothing is recognised by picture.</td><td>Your IP address, and which picture was asked for.</td></tr>
+    <tr><th scope="row">maplestory.io</th><td>When monster pictures are on: to show them on the page, and to recognise the boss, the monsters and the damage numbers on the screen (the recognising itself happens on your computer). You can turn them off in the display settings; then nothing is recognised by picture.</td><td>Your IP address, and which picture was asked for.</td></tr>
     {fontRow}
     <tr><th scope="row">YouTube</th><td>Only if you connected a song from YouTube.</td><td>Your IP address. YouTube's player may set cookies of its own.</td></tr>
     <tr><th scope="row">Discord</th><td>Only if you set a webhook address.</td><td>The alert text, the map's name, the time and the screenshots.</td></tr>
