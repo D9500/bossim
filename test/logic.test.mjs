@@ -920,6 +920,35 @@ await test("who came, who left and what they are called", () => {
   assert.deepEqual(["Nigihayami : hello all", "abc", "x_Nab7_x", "You have gained"].map(asName), ["", "", "xNab7x", ""]);
 });
 
+await test("a minimap folded or closed while watching does not hide the boss for good; a torn picture or a login screen still does not alert", () => {
+  const world = () => ({ ref: { w: 60, h: 50 }, refName: "Small", mapId: "m", mobs: [{ id: "s", name: "Small", w: 60, h: 50 }], bosses: [{ id: "b", name: "Boss", w: 120, h: 100 }], muted: [], lookScale: 1,
+    looks: { s: { state: "ready", sprites: spritesOf([{ pose: "stand0", image: SMALL }]) }, b: { state: "ready", sprites: spritesOf([{ pose: "stand0", image: BOSS }]) } } });
+  const label = (f) => { rect(f, 6, 30, 180, 26, [164, 187, 203]); rect(f, 20, 36, 90, 5, [255, 255, 255]); };
+  const scene = ({ labelled, mob = true, boss = false }) => (f, i) => {
+    if (labelled) label(f);
+    if (mob) paste(f, SMALL, 60 + (i % 40) * 3, 290);
+    if (boss) paste(f, BOSS, 300 + (i % 20) * 2, 160);
+  };
+  // Folded for good: after a while the boss counts again, as the map's monsters show it is the game.
+  let watch = watchRun(world());
+  watch.run(60, scene({ labelled: true }));
+  watch.run(130, scene({ labelled: false }));
+  watch.run(25, scene({ labelled: false, boss: true }));
+  assert.equal(watch.counted, 1, "the label gone for 26 s, the boss is told");
+  // Gone for an instant, as on a picture torn while the window is redrawn: no alert.
+  watch = watchRun(world());
+  watch.run(60, scene({ labelled: true }));
+  const torn = watch.run(8, scene({ labelled: false, boss: true }));
+  assert.equal(watch.counted, 0, "the label seen a moment ago and missing now: a torn picture");
+  assert.ok(torn.info.includes("תווית המפה לא על המסך"), `the card says why it was not counted: ${torn.info}`);
+  // No label and none of the map's monsters, as on a login screen: no alert, however long.
+  watch = watchRun(world());
+  watch.run(60, scene({ labelled: true }));
+  watch.run(130, scene({ labelled: false, mob: false }));
+  watch.run(25, scene({ labelled: false, mob: false, boss: true }));
+  assert.equal(watch.counted, 0, "a login screen: no alert");
+});
+
 await test("everybody on the screen is told apart: what stands still, a player, a regular monster and the boss", () => {
   const look = (image) => ({ state: "ready", sprites: spritesOf([{ pose: "stand0", image }]), images: [{ pose: "stand0", image }] });
   const world = { ref: { w: 60, h: 50 }, refName: "Small", mapId: "m", mobs: [{ id: "s", name: "Small", w: 60, h: 50 }], bosses: [{ id: "b", name: "Boss", w: 120, h: 100 }], muted: [], lookScale: 1,

@@ -852,6 +852,8 @@ export const PAGE = {
     "Record the fight to a video file (stays on this computer)",
   "עוד לא נרשמו אירועים. התראות, צילומים ומעברי מפה יופיעו כאן.":
     "No events yet. Alerts, screenshots and map changes will appear here.",
+  "{0} נראה, אבל תווית המפה לא על המסך, אז זה לא נספר עדיין":
+    "{0} seen, but the map label is not on the screen, so it does not count yet",
   "יומן שחקנים":
     "Players log",
   "כל שחקן שמופיע במסך המשחק, גם אתה, יופיע כאן עם השם, שעת ההגעה ושעת העזיבה.":

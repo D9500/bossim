@@ -11,6 +11,7 @@ import { t } from "./i18n.js";
 
 const FOUND = 3; // monsters recognised by their pictures before the page says that the pictures fit this screen
 const TRIED = 60; // things of a monster's size to try the pictures on, with none found, before it says that they do not
+const LABEL_GONE = 20000; // milliseconds without the map label before it is taken to be folded or closed, not a torn picture
 
 export const TYPES = {
   template: {
@@ -126,9 +127,18 @@ TYPES.outlier = {
     // The game's map label tells the game from its login and character select screens, whose
     // drawn mushrooms once made alerts (2026-12-21). Once it was seen in this watch, a boss
     // counts only on a picture that shows it.
+    // The label may also go away for good: the minimap folded or closed while watching (2026-12-21,
+    // by Mano). Gone for a while, a boss counts again where this map's regular monsters are told by
+    // their pictures, which no login screen has.
     memory.checks = (memory.checks ?? 0) + 1;
-    if (!memory.labelled && memory.checks % 25 === 1) memory.labelled = timed("game", () => mapLabelShown(frame));
-    if (sure.length && memory.labelled && !timed("game", () => mapLabelShown(frame))) sure = [];
+    if (memory.checks % 25 === 1 && timed("game", () => mapLabelShown(frame))) Object.assign(memory, { labelled: true, labelAt: now });
+    if (sure.length && memory.labelled) {
+      if (timed("game", () => mapLabelShown(frame))) memory.labelAt = now;
+      else if (now - memory.labelAt < LABEL_GONE || !memory.mobs.some((m) => !sure.some((b) => overlap(b, { x: m.x + m.w / 2, y: m.y + m.h / 2, w: 0, h: 0 })))) { // monsters away from the boss: a piece of it may pass for one
+        memory.unlabelled = { at: now, names: sure.map((b) => b.name) };
+        sure = [];
+      }
+    }
     const dark = motion.state === "dark" && !found.length;
     if (dark) Object.assign(memory, { lastSeen: -Infinity, boss: {}, mobs: [] });
     const held = () => (now - (memory.lastSeen ?? -Infinity) < det.hold * 1000 ? memory.held : 0);
@@ -159,6 +169,8 @@ TYPES.outlier = {
     const fits = !kindsOf(world).length ? null : memory.known >= FOUND ? measured || null : memory.tried >= TRIED ? false : null;
     const info = [
       sure.length ? t`על המסך עכשיו, מאומת לפי התמונה: ${sure.map((b) => ltr(`${b.name} ${Math.round(b.share * 100)}%`)).join(", ")}` : watched.length ? t`מחפש לפי התמונה: ${names(watched)}` : "",
+      // Said, not kept silent: a boss seen but not counted, as the picture may not be the game (2026-12-21).
+      memory.unlabelled && now - memory.unlabelled.at < 4000 ? t`${memory.unlabelled.names.map(ltr).join(", ")} נראה, אבל תווית המפה לא על המסך, אז זה לא נספר עדיין` : "",
       ...lines,
       named.length ? t`מפלצות רגילות שזוהו עכשיו: ${named.map((m) => ltr(`${m.name} ×${m.count}`)).join(", ")}`
         : fits === false ? t("אף מפלצת לא זוהתה כאן לפי תמונה. אם יש מפלצות על המסך, המשחק כנראה מוצג בגודל אחר, ואז גם הבוס לא יזוהה") : "",
