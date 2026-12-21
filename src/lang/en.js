@@ -522,8 +522,8 @@ export const SCRIPT = {
     "The map's monsters at their true size relative to each other.",
   "בוס, ההתראה עליו כבויה":
     "boss, its alert is off",
-  "🚨 {boss} הופיע ב-{map}!":
-    "🚨 {boss} appeared in {map}!",
+  "🚨 {boss} הופיע ב-{map}! {channel}":
+    "🚨 {boss} appeared in {map}! {channel}",
   "משהו גדול":
     "Something big",
   "הבוס הופיע! ({0} פעמים)":
@@ -816,10 +816,10 @@ export const PAGE = {
     "Take screenshots on an alert",
   "כשמופעלת התראה, תישלח הודעה לערוץ. צור webhook בהגדרות הערוץ (Integrations) והדבק כאן את הכתובת. היא נשמרת רק בדפדפן הזה.":
     "When an alert goes off, a message is sent to the channel. Create a webhook in the channel's settings (Integrations) and paste its address here. It is kept in this browser only.",
-  "אפשר להשתמש ב-{boss}, {map}, {name}, {count}, {time}":
-    "You can use {boss}, {map}, {name}, {count}, {time}",
-  "אפשר לשלב: {boss} (שם הבוס), {map}, {name}, {count}, {time}":
-    "You can include: {boss} (the boss's name), {map}, {name}, {count}, {time}",
+  "אפשר להשתמש ב-{boss}, {map}, {channel}, {name}, {count}, {time}":
+    "You can use {boss}, {map}, {channel}, {name}, {count}, {time}",
+  "אפשר לשלב: {boss} (שם הבוס), {map}, {channel} (שרת וערוץ), {name}, {count}, {time}":
+    "You can include: {boss} (the boss's name), {map}, {channel} (world and channel), {name}, {count}, {time}",
   "לשלוח הודעה בהתראה":
     "Send a message on an alert",
   "תמונות המפלצות: להציג אותן ולזהות לפיהן את הבוס (נטענות מ-maplestory.io)":

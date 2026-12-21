@@ -8,21 +8,22 @@ import { t } from "./i18n.js";
 
 const WEBHOOK = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
 
-export const DEFAULTS = { url: "", on: true, text: t("🚨 {boss} הופיע ב-{map}!"), here: false, quiet: 30, shots: true };
+export const DEFAULTS = { url: "", on: true, text: t("🚨 {boss} הופיע ב-{map}! {channel}"), here: false, quiet: 30, shots: true };
 /** The default text of earlier versions, in both languages: a saved copy of it gives way to today's default. */
-export const FORMER_TEXTS = ["🚨 {name}: מפלצת גדולה הופיעה ב-{map}!", "🚨 {name}: a big monster appeared in {map}!"];
+export const FORMER_TEXTS = ["🚨 {name}: מפלצת גדולה הופיעה ב-{map}!", "🚨 {name}: a big monster appeared in {map}!", "🚨 {boss} הופיע ב-{map}!", "🚨 {boss} appeared in {map}!"];
 
 /** Only real Discord webhook addresses are accepted, so nothing is sent elsewhere. */
 export const validWebhook = (url) => WEBHOOK.test((url ?? "").trim());
 
 /**
- * Fills {boss}, {name}, {map}, {count}, {time} in the message text. {boss} is
- * the boss that was found by its picture; an alert by size alone has no name
- * to give.
+ * Fills {boss}, {name}, {map}, {channel}, {count}, {time} in the message text.
+ * {boss} is the boss that was found by its picture; an alert by size alone has
+ * no name to give. {channel} is the world and channel ("Windia Ch.20"), or
+ * nothing when the channel is not known.
  */
 export function fill(text, event) {
-  const values = { boss: event.boss || t("משהו גדול"), name: event.name, map: event.map || t("מפה לא מזוהה"), count: event.count, time: new Date(event.time).toLocaleTimeString(t("he-IL")) };
-  return text.replace(/\{(boss|name|map|count|time)\}/g, (_, key) => String(values[key] ?? ""));
+  const values = { boss: event.boss || t("משהו גדול"), name: event.name, map: event.map || t("מפה לא מזוהה"), channel: event.channel ?? "", count: event.count, time: new Date(event.time).toLocaleTimeString(t("he-IL")) };
+  return text.replace(/\{(boss|name|map|channel|count|time)\}/g, (_, key) => String(values[key] ?? "")).trim();
 }
 
 export function discordBody(settings, event) {

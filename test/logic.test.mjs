@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { changeRatio, colorBox, colorRatio, dilate, findBlobs, findMatches, findSprite, flipImage, makeSprite, resizeImage, shrink, toGray } from "../src/vision.js";
 import { Roster, asName, textLines } from "../src/players.js";
-import { ChannelWatch, channelGrid, makeLabels } from "../src/channel.js";
+import { ChannelWatch, channelGrid, makeLabels, gameWorld } from "../src/channel.js";
 import { FIGURES } from "../src/scene.js";
 import { TYPES, Tracker, newDetector } from "../src/detectors.js";
 import { withoutKin } from "../src/boss.js";
@@ -551,6 +551,8 @@ await test("a count becomes one Discord message, and only to a Discord webhook",
   assert.equal(fill("{name} @ {map} #{count} {other}", event), "חריג גודל 1 @ Victoria Road · Henesys #3 {other}");
   assert.match(fill("{map}", { ...event, map: "" }), /לא מזוהה/);
   assert.equal(fill("{boss} @ {map}", { ...event, boss: "Zombie Mushmom" }), "Zombie Mushmom @ Victoria Road · Henesys");
+  assert.equal(fill("{boss}! {channel}", { ...event, boss: "Zombie Mushmom", channel: "Windia Ch.20" }), "Zombie Mushmom! Windia Ch.20");
+  assert.equal(fill("{boss}! {channel}", { ...event, boss: "Zombie Mushmom" }), "Zombie Mushmom!", "no channel known: nothing, and no space left behind");
   assert.match(fill("{boss}", event), /משהו גדול/, "an alert by size alone has no name to give");
   assert.ok(NOTIFY.text.includes("{boss}") && !FORMER_TEXTS.includes(NOTIFY.text));
   assert.equal(new Notifier(null, { text: FORMER_TEXTS[0] }).settings.text, NOTIFY.text, "a saved copy of an earlier version's default text gives way to today's");
@@ -700,6 +702,29 @@ function channelWindow(img, { x = 120, y = 60, count = 20, cols = 5, here = 7, c
   return img;
 }
 
+/** The same window as Classic World draws it (2026-12-21): neutral grey cells close together, white labels, the current one dark grey, 8 a row. */
+function classicWindow(img, { x = 60, y = 40, count = 40, here = 20, chosen = here }) {
+  rect(img, x, y, 8 * 70 + 12, Math.ceil(count / 8) * 22 + 70, [245, 245, 245]);
+  for (let i = 0; i < count; i++) {
+    const n = i + 1, cx = x + 6 + (i % 8) * 70, cy = y + 50 + Math.floor(i / 8) * 22;
+    rect(img, cx, cy, 68, 20, n === chosen ? [53, 170, 222] : n === here ? [106, 106, 106] : [177, 177, 177]);
+    rect(img, cx + 8, cy + 7, 20, 7, [255, 255, 255]); // the label
+  }
+  return img;
+}
+
+await test("Classic World's channel window is read too, and its size tells the world", () => {
+  const scene = (options) => classicWindow(image(700, 260, [40, 35, 20]), options);
+  const grid = channelGrid(scene({}));
+  assert.deepEqual([grid.cells.length, grid.cols, gameWorld(grid)], [40, 8, "Windia"]);
+  assert.equal(gameWorld(channelGrid(scene({ count: 10, here: 3 }))), "Zenith");
+  const watch = new ChannelWatch();
+  watch.push(scene({ here: 20, chosen: 23 }), 0);
+  assert.deepEqual(watch.push(scene({ here: 20, chosen: 23 }), 400), { number: 20, world: "Windia", sure: true });
+  const wall = image(700, 260, [177, 177, 177]); // a wide grey wall is not a grid
+  assert.equal(channelGrid(wall), null);
+});
+
 await test("the channel is read from the game's channel window, and a move to another one is followed", () => {
   const scene = (options) => { const img = image(700, 400, [40, 35, 20]); return options ? channelWindow(img, options) : img; };
   const grid = channelGrid(scene({ here: 7, chosen: 12 }));
@@ -708,7 +733,7 @@ await test("the channel is read from the game's channel window, and a move to an
   for (const here of [1, 5, 6, 20]) {
     const watch = new ChannelWatch();
     assert.equal(watch.push(scene({ here }), 0), null, "once is not enough");
-    assert.deepEqual(watch.push(scene({ here }), 400), { number: here, sure: true });
+    assert.deepEqual(watch.push(scene({ here }), 400), { number: here, world: "Windia", sure: true });
     assert.equal(watch.push(scene({ here }), 800), null, "told once");
   }
   const watch = new ChannelWatch(), black = image(700, 400, [0, 0, 0]);
@@ -718,7 +743,7 @@ await test("the channel is read from the game's channel window, and a move to an
   push(scene({ here: 3, chosen: 8 })); push(scene({ here: 3, chosen: 8 }));
   push(scene());
   assert.deepEqual(push(scene()), { number: null, sure: false }, "closed with another one chosen: moved, or cancelled?");
-  assert.deepEqual(push(black), { number: 8, sure: true }, "the screen went black: moved");
+  assert.deepEqual(push(black), { number: 8, world: "Windia", sure: true }, "the screen went black: moved");
   push(scene({ here: 8 })); push(scene({ here: 8 }));
   push(scene()); assert.equal(push(scene()), null, "closed with nothing chosen");
   assert.equal(push(black), null, "a black screen alone, as between two maps, says nothing");

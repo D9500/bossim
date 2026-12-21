@@ -923,7 +923,7 @@ function notifyStatus(result) {
 }
 
 function announce(c, boss = "") {
-  const event = { name: c.name, boss, map: mapName, count: engine.trackers.get(c.id)?.count ?? c.added, time: c.time }; // boss: who was found by picture, when the alert is about one
+  const event = { name: c.name, boss, map: mapName, channel: desk.where(), count: engine.trackers.get(c.id)?.count ?? c.added, time: c.time }; // boss: who was found by picture, when the alert is about one
   dispatchEvent(new CustomEvent("bossim:count", { detail: event })); // for anything else that wants to react
   const det = engine.detectors.find((d) => d.id === c.id);
   if (det?.notify === false || !notifier.settings.url) return;

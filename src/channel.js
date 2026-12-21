@@ -1,6 +1,8 @@
 // The channel number. The game shows it only in its "change channel" window,
 // a grid of small cells: pale ones, a grey one (the channel you are on) and a
-// blue one (the one that is chosen in the window). This file finds the grid
+// blue one (the one that is chosen in the window). In Classic World the cells
+// are neutral grey (177) with white labels, the one you are on dark grey (106)
+// with a small arrow, and the chosen one the same blue (2026-12-21 pictures). This file finds the grid
 // on the shared picture by the cells' colours and works out the number, from
 // the label in the cell ("CH.7") or, without the game's pictures, from the
 // cell's place in the grid. Plain arithmetic on pixels, no DOM.
@@ -10,25 +12,54 @@ import { findBlobs } from "./vision.js";
 const CELL = { w: 68, h: 20 }; // game pixels
 const MOST = 99;
 
+/**
+ * The worlds of Classic World, with how many channels each has (December 2026:
+ * Windia 40, Zenith 10). The window's title says the world's name, but its
+ * letters are not read: the size of the grid tells the two apart. When a world
+ * is added or grows, this list has to follow.
+ */
+export const WORLDS = [{ name: "Zenith", channels: 10 }, { name: "Windia", channels: 40 }];
+
+/** The world of a grid: the smallest one with as many channels as the grid shows. */
+export function gameWorld(grid) {
+  const most = Math.max(...grid.cells.map((c) => c.row * grid.cols + c.col + 1));
+  return (WORLDS.find((w) => w.channels >= most) ?? WORLDS.at(-1)).name;
+}
+
 /** What a colour can be a part of: 1 a pale cell, 2 the grey one, 3 the blue one, 0 nothing. */
+const flat = (r, g, b, most) => Math.abs(r - g) <= most && Math.abs(g - b) <= most;
 const kindOf = (r, g, b) => (r >= 196 && g >= 194 && g <= 246 && b >= 176 && b <= 242 && r - b >= -4 && r - b <= 44 && r >= g - 20 ? 1
-  : r >= 118 && r <= 156 && Math.abs(r - g) <= 8 && Math.abs(g - b) <= 8 ? 2
+  : r >= 164 && r <= 192 && flat(r, g, b, 6) ? 1 // Classic World
+  : r >= 96 && r <= 156 && flat(r, g, b, 8) ? 2
     : r <= 84 && g >= 132 && g <= 204 && b >= 180 && b <= 248 && b - g >= 20 ? 3 : 0);
 
 /** The grid of the channel window: { cells: [{ x, y, w, h, kind, row, col }], cols, unit }, or null when the window is not open. */
 export function channelGrid(img) {
   const { width: W, height: H, data } = img;
-  // A quick look first, at every fourth pixel of every other row: several pale stretches as long as a cell?
-  const area = { x0: W, y0: H, x1: 0, y1: 0, rows: 0 };
+  // A quick look first, at every second pixel of every other row (Classic World leaves only 2 pixels
+  // between two cells, so a coarser look would run them together): three or more pale stretches in a row,
+  // each as long as a cell, of the same length and close one after the other. Only the tightest bunch of
+  // such rows is looked into, so a wide pale wall, a floor or another window is not taken for cells.
+  const hits = [];
   for (let y = 0; y < H; y += 2) {
-    let n = 0, first = 0, last = 0;
-    for (let x = 0, p = y * W * 4, calm = 0; x < W; x += 4, p += 16) {
-      if (kindOf(data[p], data[p + 1], data[p + 2]) !== 1) { calm = 0; continue; }
-      if ((calm += 1) === 9) { if (!n++) first = x; last = x; }
+    const runs = [];
+    for (let x = 0, p = y * W * 4, calm = 0; x <= W; x += 2, p += 8) {
+      if (x < W && kindOf(data[p], data[p + 1], data[p + 2]) === 1) { calm += 2; continue; }
+      if (calm >= 36 && calm <= 240) runs.push({ from: x - calm, to: x, n: calm });
+      calm = 0;
     }
-    if (n < 3) continue;
-    area.rows += 1;
-    Object.assign(area, { x0: Math.min(area.x0, first), x1: Math.max(area.x1, last), y0: Math.min(area.y0, y), y1: Math.max(area.y1, y) });
+    for (let i = 0, k = 0; i < runs.length; i = Math.max(i + 1, k)) {
+      for (k = i + 1; k < runs.length && Math.abs(runs[k].n - runs[i].n) <= 8 && runs[k].from - runs[k - 1].to <= 24; k++);
+      if (k - i >= 3) { hits.push({ y, from: runs[i].from, to: runs[k - 1].to }); break; }
+    }
+  }
+  let area = { rows: 0 };
+  for (let i = 0; i < hits.length;) {
+    let k = i + 1;
+    while (k < hits.length && hits[k].y - hits[k - 1].y <= 40) k++;
+    const bunch = hits.slice(i, k);
+    if (bunch.length > area.rows) area = { rows: bunch.length, y0: bunch[0].y, y1: bunch.at(-1).y, x0: Math.min(...bunch.map((h) => h.from)), x1: Math.max(...bunch.map((h) => h.to)) };
+    i = k;
   }
   if (area.rows < 3) return null;
   // Every cell is one patch of its colour, with the label and the small arrow as holes in it.
@@ -166,11 +197,11 @@ export class ChannelWatch {
     const grid = channelGrid(img);
     if (!grid) {
       if (this.open && (this.missing += 1) >= 2) { // it was closed
-        const { here, chosen } = this.open;
+        const { here, chosen, world } = this.open;
         this.open = null;
-        if (chosen && chosen !== here) { this.next = { number: chosen, until: now + 15000 }; return { number: null, sure: false }; }
+        if (chosen && chosen !== here) { this.next = { number: chosen, world, until: now + 15000 }; return { number: null, sure: false }; }
       }
-      if (this.next && now < this.next.until && isDark(img)) { const { number } = this.next; this.next = null; return { number, sure: true }; }
+      if (this.next && now < this.next.until && isDark(img)) { const { number, world } = this.next; this.next = null; return { number, world, sure: true }; }
       if (this.next && now >= this.next.until) this.next = null;
       return null;
     }
@@ -183,9 +214,9 @@ export class ChannelWatch {
     this.last = here;
     if (!agree) return null;
     this.next = null;
-    const told = this.open?.here === here;
-    this.open = { here, chosen: chosen ?? here };
-    return told ? null : { number: here, sure: true };
+    const world = gameWorld(grid), told = this.open?.here === here && this.open.world === world;
+    this.open = { here, chosen: chosen ?? here, world };
+    return told ? null : { number: here, world, sure: true };
   }
 }
 

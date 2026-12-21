@@ -54,14 +54,14 @@ export class Panel {
    * last boss here was gone, or null), visits (the rows of the bosses that came
    * since the detector was started, the newest first) }
    */
-  update({ now, running, run, map, channel, known = false, fight, since = null, visits = [] }) {
+  update({ now, running, run, map, channel, world = "", known = false, fight, since = null, visits = [] }) {
     const live = fight && fight.here(now);
     const tone = live ? "boss" : running ? "on" : "off";
     if (this.root.dataset.tone !== tone) this.root.dataset.tone = tone;
     this.set("state", this.state, live ? t("הבוס כאן!") : fight ? (fight.over ? t("הבוס כבר לא כאן") : t("הבוס לא נראה כרגע")) : running ? t("שומר על המפה") : t("הגלאי לא פועל"));
     this.set("time", this.time, fight ? clock(fight.age(now)) : running ? clock(run) : "--:--");
     this.set("name", this.name, fight ? fight.boss.name : "");
-    this.set("ch", this.chText, `Ch.${channel || "#"}`);
+    this.set("ch", this.chText, `${world && channel ? `${world} ` : ""}Ch.${channel || "#"}`);
     const asks = known ? "known" : running && known !== null ? "ask" : "off"; // null: the demo screen has no channels
     if (this.ch.dataset.state !== asks) this.ch.dataset.state = asks;
     this.set("tip", this.tip, asks !== "ask" ? "" : channel ? t("הערוץ מהפעם הקודמת. פתח במשחק את חלון הערוצים כדי לאמת אותו.") : t("פתח במשחק את חלון הערוצים, והמספר ייקרא לבד."));

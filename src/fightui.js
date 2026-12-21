@@ -30,6 +30,7 @@ export class BossDesk {
     this.log = new BossLog(page.kept);
     this.demoLog = new BossLog(); // what the demo screen shows is not kept
     this.channel = String(page.kept.get("channel") ?? "");
+    this.world = String(page.kept.get("world") ?? "");
     const onChannel = (text) => this.setChannel(text);
     this.panel = new Panel(document, { onChannel });
     $("livePanel").replaceChildren(this.panel.root);
@@ -67,7 +68,12 @@ export class BossDesk {
     this.draw(Date.now(), true);
   }
 
-  setChannel(text) {
+  /** Where the watch is, as friends read it: "Windia Ch.20", or "" when the channel is not known. */
+  where() { return this.channel ? `${this.world ? `${this.world} ` : ""}Ch.${this.channel}` : ""; }
+
+  /** `world`: the world's name when it was read from the game's window; typed by hand, the world stays. */
+  setChannel(text, world = this.world) {
+    if (world !== this.world) { this.world = world; this.page.kept.set("world", world); }
     const number = Math.floor(Number(text));
     const channel = number >= 1 && number <= 99 ? String(number) : "";
     const stale = !this.known && !this.moving; // what stood here was of another time, not of a watch on that channel
@@ -92,7 +98,7 @@ export class BossDesk {
     let told = null;
     try { told = this.channels.push(this.page.engine.picture(), now); } catch (err) { console.error(err); }
     if (!told) return;
-    if (told.sure) this.setChannel(told.number);
+    if (told.sure) this.setChannel(told.number, told.world);
     else { Object.assign(this, { known: false, moving: true }); this.draw(now, true); } // another one was chosen: moved, or cancelled?
   }
 
@@ -212,7 +218,7 @@ export class BossDesk {
     const fight = this.fight && (!this.fight.over || now - this.fight.last < SHOWN) ? this.fight : null;
     const last = running && !fight ? this.book.before(now, this.mapName, this.channel) : null;
     const visits = this.since === null ? [] : this.book.rows.filter((r) => r.kind === "boss" && r.at >= this.since);
-    return { now, running, run: this.watch.run(now), map: this.mapName, channel: this.channel, known: this.demo ? null : this.known, visits, fight, since: last ? now - last.at - last.stay : null };
+    return { now, running, run: this.watch.run(now), map: this.mapName, channel: this.channel, world: this.world, known: this.demo ? null : this.known, visits, fight, since: last ? now - last.at - last.stay : null };
   }
 
   draw(now, always = false) {
