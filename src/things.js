@@ -8,7 +8,7 @@
 // this screen, and it says where to look closely. No DOM.
 import { dilate, findBlobs, findSprite, shrink, toGray } from "./vision.js";
 import { kindsOf } from "./boss.js";
-import { TagWatch } from "./players.js";
+import { TagWatch, nameTags } from "./players.js";
 
 const clock = globalThis.performance ?? Date;
 const SMALL = 460; // the copy on which movement is seen is at most this many pixels wide: faster, less noise
@@ -79,6 +79,9 @@ export function within(things, area) {
  */
 export function findPlayers(img, at, things, motion, unit, memory, now) {
   const tags = (memory.tags ??= new TagWatch());
+  // A tag is told by its dark box too, under somebody who stands still or while the screen moves.
+  const boxed = nameTags(img, { x: 0, y: 0, w: img.width, h: img.height }, unit);
+  if (motion.state !== "still") return boxed.map((tag) => ({ ...tag, things: [standing(tag, at, unit)] }));
   // A name hangs a few pixels under the feet and, on a dark map, only its letters stand out, so it is often a thing of its own: look below too.
   const room = things.map((b) => {
     const side = 6 * unit;
@@ -96,8 +99,27 @@ export function findPlayers(img, at, things, motion, unit, memory, now) {
   tags.learn(img, (x, y) => !motion.beside(x + at.x, y + at.y)); // the letters of the still background, where nothing is in front of it
   const isMob = (b) => memory.mobs.some((m) => m.time === now && b.w <= m.w * 1.35 && b.h <= m.h * 1.35
     && Math.min(m.x + m.w, b.x + b.w) - Math.max(m.x, b.x) >= b.w * 0.6 && Math.min(m.y + m.h, b.y + b.h) - Math.max(m.y, b.y) >= b.h * 0.6);
-  return found.map((tag) => ({ ...tag, things: tag.boxes.map((i) => things[i]).filter((b) => !isMob(b)) })).filter((tag) => tag.things.length);
+  // The names found by their box come first; a line under something that moves is somebody else only away from them
+  // (it may be a guild's line, or a part of a name that the box test did not take).
+  const players = boxed.map((tag) => {
+    const mid = at.x + tag.x + tag.w / 2, feet = at.y + tag.y;
+    // Whatever moves and reaches down to the name from above it: the name may move with it as one thing.
+    const body = things.filter((b) => b.x <= mid && b.x + b.w >= mid && b.y <= feet - 4 * unit && b.y + b.h >= feet - 30 * unit && !isMob(b));
+    return { ...tag, things: body.length ? body : [standing(tag, at, unit)] };
+  });
+  // Its guild under it, or a hat or a shirt with white stripes up to a body above it.
+  const near = (a, b) => Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x) - 8 * unit && b.y - a.y >= -72 * unit && b.y - a.y <= 26 * unit;
+  for (const tag of found) {
+    const body = tag.boxes.map((i) => things[i]).filter((b) => !isMob(b));
+    const one = players.find((p, i) => i < boxed.length && near(p, tag));
+    if (one) { for (const b of body) if (!one.things.includes(b)) one.things = [...one.things.filter((t) => things.includes(t)), b]; continue; }
+    if (body.length) players.push({ ...tag, things: body });
+  }
+  return players;
 }
+
+/** Where somebody whose name is at `tag` stands, when nothing there moves: about the size of a character, on the name. */
+const standing = (tag, at, unit) => ({ x: Math.round(at.x + tag.x + tag.w / 2 - 18 * unit), y: Math.round(at.y + tag.y - 62 * unit), w: Math.round(36 * unit), h: Math.round(60 * unit) });
 
 /** Two frames around the same monster: their middles are less than half a monster apart. */
 const sameOne = (a, b) => Math.abs(a.x + a.w / 2 - b.x - b.w / 2) < Math.min(a.w, b.w) * 0.5 && Math.abs(a.y + a.h / 2 - b.y - b.h / 2) < Math.min(a.h, b.h) * 0.5;

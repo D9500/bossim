@@ -3,6 +3,7 @@
 // only as long as the page is open.
 import { Roster } from "./players.js";
 import { readName } from "./ocr.js";
+import { readTagFont } from "./namefont.js";
 import { clock } from "./fight.js";
 import { locale, t } from "./i18n.js";
 
@@ -37,6 +38,13 @@ export class PlayersDesk {
 
   async read(roster, now, unit) {
     if (this.reading || now < this.free) return;
+    if (Math.abs(unit - 1) <= 0.05) { // the game at its own size: its letters are read off the pixels, every check, one player each time
+      const one = roster.unread(now, Infinity);
+      if (!one) return;
+      const got = readTagFont(this.engine.picture(), one.tag, unit);
+      if (got) { if (roster.heard(one, got.text, got.sure, true)) this.draw(true); } else one.reads += 1;
+      return;
+    }
     const one = roster.unread(now);
     if (!one) return;
     this.reading = true;

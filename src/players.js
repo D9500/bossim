@@ -85,6 +85,68 @@ export function goesOn(img, line, unit) {
   });
 }
 
+const BOXED = 0.7; // of a row just above or under the letters, how much is the dark of a name's box
+const SHADE = 130; // the box is a half-clear black sheet over the picture: darker than this even over a white cloud
+
+/** How bright rows `ys` are from x0 to x1, on average (the brightest channel). */
+function brightness(img, ys, x0, x1) {
+  const { width: W, height: H, data } = img;
+  let sum = 0, all = 0;
+  for (const y of ys) {
+    if (y < 0 || y >= H) continue;
+    for (let x = Math.max(0, Math.round(x0)); x < Math.min(W, Math.round(x1)); x++) { const p = (y * W + x) * 4; sum += Math.max(data[p], data[p + 1], data[p + 2]); all += 1; }
+  }
+  return all ? sum / all : NaN;
+}
+
+/**
+ * Whether a line of letters is written on one of the game's own windows (the
+ * status bar, the chat): a grey bar that goes on past the letters. A name's box
+ * is a half-clear sheet that ends there, and the picture beyond it is about
+ * twice as bright. On a dark map both are dark, and this cannot tell.
+ */
+export function onBar(img, l, unit = 1) {
+  const ys = [l.y - 2, l.y - 1, l.y + l.h, l.y + l.h + 1], inside = brightness(img, ys, l.x, l.x + l.w);
+  const outside = [brightness(img, ys, l.x - 16 * unit, l.x - 7 * unit), brightness(img, ys, l.x + l.w + 7 * unit, l.x + l.w + 16 * unit)].filter((v) => !Number.isNaN(v));
+  return inside >= 40 && outside.length > 0 && outside.reduce((a, b) => a + b) / outside.length < inside * 1.2;
+}
+
+/** Of the pixels of row y from x0 to x1, how many are dark. */
+function darkRow(img, y, x0, x1) {
+  const { width: W, height: H, data } = img;
+  if (y < 0 || y >= H) return 0;
+  let all = 0, dark = 0;
+  for (let x = Math.max(0, Math.round(x0)); x < Math.min(W, Math.round(x1)); x++) {
+    const p = (y * W + x) * 4;
+    all += 1;
+    if (data[p] <= SHADE && data[p + 1] <= SHADE && data[p + 2] <= SHADE) dark += 1;
+  }
+  return all ? dark / all : 0;
+}
+
+/**
+ * The name tags in `area` of `img`, found by their look alone, whether the
+ * player moves or not: a line of white letters on a dark box, which shows as
+ * dark rows just above and under the letters. A guild's line hangs under the
+ * name in a box of its own: the two are one player, and the name is the line
+ * on top: [{ x, y, w, h }]. The leaves of a map may stand in front of a part of it.
+ * Seen first live on 2026-12-21: two players who stood still by Mano were
+ * never in the log, because a name was looked for under moving things only.
+ */
+export function nameTags(img, area, unit = 1) {
+  const band = (l, from, to) => Math.max(...Array.from({ length: to - from + 1 }, (_, k) => darkRow(img, from + k, l.x, l.x + l.w)));
+  const lines = textLines(img, area, unit).filter((l) => {
+    if (l.h < 4.5 * unit || l.w < 14 * unit || l.w > LONGEST * unit) return false;
+    const up = band(l, l.y - Math.round(4 * unit), l.y - 1), down = band(l, l.y + l.h, l.y + l.h + Math.round(4 * unit));
+    if (Math.max(up, down) < BOXED + 0.1 || Math.min(up, down) < BOXED - 0.25) return false; // somebody may stand in front of one side
+    return !onBar(img, l, unit);
+  });
+  const guild = (l) => lines.some((o) => o !== l && l.y - o.y >= 12 * unit && l.y - o.y <= 26 * unit && Math.min(o.x + o.w, l.x + l.w) - Math.max(o.x, l.x) >= 0.4 * Math.min(o.w, l.w));
+  // A black hat band with white stripes looks like a name too (BlackJack7's, 2026-12-21): it is on the body, a name under it.
+  const worn = (l) => lines.some((o) => o.y - l.y >= 36 * unit && o.y - l.y <= 72 * unit && Math.abs(o.x + o.w / 2 - l.x - l.w / 2) <= 34 * unit);
+  return lines.filter((l) => !guild(l) && !worn(l));
+}
+
 const isWhite = (data, p) => data[p] >= WHITE && data[p + 1] >= WHITE && data[p + 2] >= WHITE && Math.max(data[p], data[p + 1], data[p + 2]) - Math.min(data[p], data[p + 1], data[p + 2]) <= TINT;
 const covers = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
@@ -145,6 +207,7 @@ export class TagWatch {
           continue;
         }
         if (line.w < 14 * unit || line.x <= 3 * unit || line.x + line.w >= img.width - 3 * unit) continue; // cut off by the edge of the area: not a whole name
+        if (onBar(img, line, unit)) continue; // a new line of the chat comes in like a thing that moved
         if (lines.some((l) => line.y - l.y >= 8 * unit && line.y - l.y < 24 * unit && Math.min(l.x + l.w, line.x + line.w) > Math.max(l.x, line.x))) continue; // the guild, under the name
         if (chat.some((l) => (Math.abs(l.x - line.x) <= 4 * unit && Math.abs(l.y - line.y) <= 100 * unit) || (Math.abs(l.y - line.y) <= 3 * unit && line.x + line.w / 2 >= l.x - 12 * unit && line.x + line.w / 2 <= l.x + l.w + 12 * unit))) continue;
         if (this.old(img, line) >= 0.5) continue;
@@ -159,7 +222,7 @@ export class TagWatch {
 }
 
 const STAY = 5; // checks in a row before somebody is said to have come: a passing overlap is nobody
-const GONE = 5000; // milliseconds out of sight before they are said to have left: names cover each other all the time
+const GONE = 8000; // milliseconds out of sight before they are said to have left: names cover each other, a jump goes off the screen, leaves hide them
 const BACK = 60000; // the same name again within this time: the same visit
 const READS = 8; // how many times a name is tried
 
@@ -169,6 +232,9 @@ export function asName(text) {
   const name = words.join("");
   return words.length <= 2 && name.length >= 4 && name.length <= 12 ? name : "";
 }
+
+/** A name to compare: "I" and "l" are one line in the game's font. */
+const plain = (name) => name.toLowerCase().replace(/l/g, "i");
 
 /** Who is on the screen. `update` takes the tags of one check and tells who came and who left. */
 export class Roster {
@@ -180,7 +246,8 @@ export class Roster {
     const pairs = this.people.flatMap((one) => tags.map((tag) => {
       const dx = Math.abs(tag.x + tag.w / 2 - one.tag.x - one.tag.w / 2), dy = Math.abs(tag.y - one.tag.y);
       const reach = (40 + Math.min(80, (now - one.last) / 10)) * unit; // a step or a jump since the last check
-      return { one, tag, off: Math.hypot(dx, dy) + Math.abs(tag.w - one.tag.w) * 2, near: Math.hypot(dx, dy) <= reach && Math.abs(tag.w - one.tag.w) <= 12 * unit }; // a name keeps its length: two who pass each other do not swap
+      // A name keeps its length, so two who pass each other do not swap; but leaves in front of it may hide a part.
+      return { one, tag, off: Math.hypot(dx, dy) + Math.abs(tag.w - one.tag.w) * 2, near: Math.hypot(dx, dy) <= reach && Math.abs(tag.w - one.tag.w) <= Math.max(12 * unit, 0.7 * Math.max(tag.w, one.tag.w)) };
     })).filter((p) => p.near).sort((a, b) => a.off - b.off);
     const met = new Set();
     for (const { one, tag } of pairs) {
@@ -193,9 +260,13 @@ export class Roster {
     for (const one of this.people) {
       if (met.has(one)) {
         if (!one.visit && one.seen >= STAY) {
-          one.visit = { id: (this.serial += 1), name: one.name ?? "", at: one.first, last: now, gone: null };
-          this.visits.unshift(one.visit);
-          came.push(one.visit);
+          const old = one.name && this.again(one.name, one.first);
+          if (old) Object.assign(one, { visit: Object.assign(old, { gone: null, last: now }) }); // the name was read first: back within a minute, the same visit
+          else {
+            one.visit = { id: (this.serial += 1), name: one.name ?? "", at: one.first, last: now, gone: null };
+            this.visits.unshift(one.visit);
+            came.push(one.visit);
+          }
         }
         if (one.visit) one.visit.last = now;
       } else if (!one.visit) one.last = Math.min(one.last, now - 1);
@@ -209,26 +280,41 @@ export class Roster {
     return { came, left };
   }
 
-  get here() { return this.people.filter((one) => one.visit).length; }
-
-  /** Somebody in sight whose name is still to be read, the least tried first. */
-  unread(now) {
-    return this.people.filter((one) => !one.name && one.last === now && one.seen >= 2 && one.reads < READS).sort((a, b) => a.reads - b.reads)[0] ?? null;
+  /** A visit of somebody called `name` that ended less than a minute before `at`. */
+  again(name, at, not = null) {
+    const same = (v) => v.name && (plain(v.name) === plain(name) || (Math.min(v.name.length, name.length) >= 4 && (plain(v.name).includes(plain(name)) || plain(name).includes(plain(v.name)))));
+    return this.visits.find((v) => v !== not && same(v) && v.gone !== null && at - v.gone < BACK) ?? null;
   }
 
-  /** What was read under somebody. Two readings that agree make the name; when none do, the surest one does. Returns whether the name is known now. */
-  heard(one, text, sure = 0) {
+  get here() { return this.people.filter((one) => one.visit).length; }
+
+  /** Somebody in sight whose name is still to be read, the least tried first. `most`: how many tries each. */
+  unread(now, most = READS) {
+    // Read again when the name shows clearly wider than when it was read: a part of it was behind something.
+    return this.people.filter((one) => one.last === now && one.seen >= 2 && (one.name ? one.tag.w > one.namedW + 8 && one.reads < most * 2 : one.reads < most)).sort((a, b) => a.reads - b.reads)[0] ?? null;
+  }
+
+  /**
+   * What was read under somebody. Two readings that agree make the name; when none do, the surest one does.
+   * `exact`: read letter by letter in the game's own font, so it is the name at once. Returns whether the name is known now.
+   */
+  heard(one, text, sure = 0, exact = false) {
     one.reads += 1;
-    if (one.name) return false;
     const read = asName(text);
+    if (one.name) { // a longer reading that holds the name: the part that was hidden
+      if (read.length <= one.name.length || !plain(read).includes(plain(one.name))) return false;
+      Object.assign(one, { name: read, namedW: one.tag.w });
+      if (one.visit) one.visit.name = read;
+      return true;
+    }
     if (read) {
       const old = one.votes.get(read) ?? { n: 0, sure: 0 };
       one.votes.set(read, { n: old.n + 1, sure: Math.max(old.sure, sure) });
     }
-    const [name, best] = [...one.votes].sort((a, b) => b[1].n - a[1].n || b[1].sure - a[1].sure)[0] ?? [];
+    const [name, best] = exact && read ? [read, { n: 2 }] : [...one.votes].sort((a, b) => b[1].n - a[1].n || b[1].sure - a[1].sure)[0] ?? [];
     if (!name || (best.n < 2 && (one.reads < READS || best.sure < 80))) return false;
-    one.name = name;
-    const old = this.visits.find((v) => v !== one.visit && v.name === name && v.gone !== null && one.last - v.gone < BACK);
+    Object.assign(one, { name, namedW: one.tag.w });
+    const old = this.again(name, one.last, one.visit);
     if (old && one.visit) { // out of sight for a moment: the same visit goes on
       this.visits.splice(this.visits.indexOf(one.visit), 1);
       Object.assign(old, { gone: null, last: one.last });

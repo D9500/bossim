@@ -696,9 +696,12 @@ await test("the letters of the chat do not make a player of a monster that walks
       rect(img, x, 110, 60, 56, [170, 120, 90]);
       if (player) rect(img, 330 - i * 3, 40, 30, 60, [200, 150, 90]), nameTag(img, 320 - i * 3, 101);
       if (chat) {
-        nameTag(img, 60, 150, 40); // a tab of the chat window, right under the monsters
-        if (!late || i > 40) nameTag(img, 20, 164, 260); // a line of the chat
-        if (late && i > 50) nameTag(img, 20, 178, 60); // a short one, a little later
+        // The chat window: its letters are written straight on a grey bar the width of the game.
+        rect(img, 0, 146, 400, 54, [96, 96, 96]);
+        const write = (x, y, w) => { for (let lx = x + 4; lx < x + w - 4; lx += 4) rect(img, lx, y + 2, 2, 7, [255, 255, 255]); };
+        write(60, 150, 40); // a tab of the chat window, right under the monsters
+        if (!late || i > 40) write(20, 164, 260); // a line of the chat
+        if (late && i > 50) write(20, 178, 60); // a short one, a little later
       }
       seen.push(TYPES.outlier.run(det, img, mem, 1000 + i * 200).players ?? 0);
     }
@@ -709,6 +712,67 @@ await test("the letters of the chat do not make a player of a monster that walks
   const both = run({ player: true });
   assert.ok(both.slice(5).filter((n) => n === 1).length >= 60, `the real player is still seen: ${both.join("")}`);
   assert.ok(both.every((n) => n <= 1));
+});
+
+await test("a player who stands still is found by the dark box of the name, and the game's own bars and a hat are not players", async () => {
+  const { nameTags } = await import("../src/players.js");
+  const img = image(500, 260, [120, 160, 210]); // a sky
+  rect(img, 60, 40, 30, 60, [200, 150, 90]); // somebody who stands still
+  const shade = (x, y, w, h) => { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) { const p = (yy * 500 + xx) * 4; for (let c = 0; c < 3; c++) img.data[p + c] = Math.round(img.data[p + c] * 0.45); } };
+  const tag = (x, y, w) => { shade(x, y, w, 15); for (let lx = x + 4; lx < x + w - 4; lx += 4) rect(img, lx, y + 4, 2, 7, [255, 255, 255]); };
+  tag(48, 101, 54); // the name
+  tag(44, 119, 62); // the guild under it
+  rect(img, 220, 40, 30, 24, [20, 20, 20]); // a black hat band with white stripes, its owner's name under it
+  for (let x = 222; x < 248; x += 4) rect(img, x, 48, 2, 7, [255, 255, 255]);
+  rect(img, 220, 64, 30, 36, [200, 150, 90]);
+  tag(208, 101, 54);
+  rect(img, 0, 220, 500, 40, [84, 84, 84]); // the status bar
+  for (let x = 300; x < 380; x += 4) rect(img, x, 236, 2, 7, [255, 255, 255]);
+  const found = nameTags(img, { x: 0, y: 0, w: 500, h: 260 }).map(({ x, y }) => [Math.round(x / 10) * 10, y]);
+  assert.deepEqual(found, [[50, 105], [210, 105]], `the two names, not the guild, the hat or the bar: ${JSON.stringify(found)}`);
+});
+
+await test("a name read in part behind leaves is read again when more of it shows", () => {
+  const roster = new Roster();
+  const at = (w, now) => roster.update([{ x: 100, y: 100, w, h: 7 }], now);
+  for (let i = 0; i < 6; i++) at(33, 1000 + i * 200);
+  const one = roster.people[0];
+  assert.equal(roster.unread(2000), one);
+  roster.heard(one, "kJack7"); roster.heard(one, "kJack7");
+  assert.equal(one.name, "kJack7");
+  assert.equal(roster.unread(2000), null, "the same part: nothing new to read");
+  at(59, 2200);
+  assert.equal(roster.unread(2200), one, "wider now");
+  roster.heard(one, "BlackJack7");
+  assert.equal(one.visit.name, "BlackJack7");
+  roster.heard(one, "Jack");
+  assert.equal(one.name, "BlackJack7", "a shorter reading changes nothing");
+});
+
+await test("a name is read letter by letter in the game's own font, and not when a part is hidden", async () => {
+  const { readTagFont } = await import("../src/namefont.js");
+  const { GLYPHS } = await import("../src/namefont-data.js");
+  /** A name tag drawn the way the game draws it: the letters of the font on a dark box, baseline at y. */
+  const draw = (img, text, x, y) => {
+    rect(img, x - 3, y - 12, 80, 16, [30, 30, 30]);
+    let pen = x;
+    for (const ch of text) {
+      const [advance, left, top, width, rows] = GLYPHS[ch];
+      rows.forEach((bits, r) => { for (let c = 0; c < width; c++) if (bits & (1 << c)) rect(img, pen + left + c, y + top + r, 1, 1, [255, 255, 255]); });
+      pen += advance;
+    }
+    return pen - x;
+  };
+  const img = image(200, 60, [90, 140, 200]);
+  const w = draw(img, "YoungPotato", 20, 30);
+  const tag = { x: 20, y: 23, w: w - 1, h: 7 }; // the line of the small letters, as nameTags finds it
+  assert.deepEqual(readTagFont(img, tag), { text: "YoungPotato", sure: 100 });
+  assert.equal(readTagFont(img, tag, 1.5), null, "the game drawn bigger: not this font");
+  rect(img, 52, 18, 9, 14, [120, 90, 40]); // a leaf in front of the middle
+  assert.equal(readTagFont(img, tag), null, "a part hidden: better no name than a wrong one");
+  const img2 = image(200, 60, [90, 140, 200]);
+  const w2 = draw(img2, "Ilona", 20, 30);
+  assert.equal(readTagFont(img2, { x: 20, y: 23, w: w2 - 1, h: 7 })?.text, "Ilona", "a capital I at the start, the same line as l");
 });
 
 /** A window like the game's "change channel": a grid of pale cells, the current channel grey and the chosen one blue. */
@@ -826,7 +890,7 @@ await test("who came, who left and what they are called", () => {
   assert.equal(roster.heard(one, " DivineBlow\n", 60), true, "twice the same");
   assert.equal(roster.visits.filter((v) => v.name === "DivineBlow").length, 1);
   assert.notEqual(roster.unread(now), one, "the other one is next");
-  assert.equal(step(() => [], 20).left.length, 0, "names cover each other for a while");
+  assert.equal(step(() => [], 35).left.length, 0, "names cover each other, or a jump goes off the screen, for a while");
   const { left } = step(() => [], 10);
   assert.equal(left.length, 2);
   assert.ok(left.every((v) => v.gone !== null && v.gone >= v.at));

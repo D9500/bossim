@@ -142,7 +142,7 @@ TYPES.outlier = {
     timed("follow", () => followMobs(frame, world, memory, now));
     memory.mobs = memory.mobs.filter((m) => !sure.some((b) => overlap(b, { x: m.x + m.w / 2, y: m.y + m.h / 2, w: 0, h: 0 }))); // nothing regular inside a boss
     const things = within(motion.things, { x: at.x, y: at.y, w: img.width, h: img.height });
-    const players = det.ignorePlayers === false || motion.state !== "still" ? [] : timed("players", () => findPlayers(img, at, things, motion, made, memory, now));
+    const players = det.ignorePlayers === false || (motion.state !== "still" && motion.state !== "moved") ? [] : timed("players", () => findPlayers(img, at, things, motion, made, memory, now));
     const taken = new Set(players.flatMap((tag) => tag.things));
     const rest = things.filter((b) => !taken.has(b) && !sure.some((boss) => overlap(b, boss)));
     const { fresh, missed } = timed("ask", () => askThings(frame, rest, motion.f, world, memory, now));
