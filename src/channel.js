@@ -1,4 +1,4 @@
-// The channel number. The game shows it only in its "change channel" window,
+// The channel number. The game shows it on its login page (see loginGrid below) and in its "change channel" window,
 // a grid of small cells: pale ones, a grey one (the channel you are on) and a
 // blue one (the one that is chosen in the window). In Classic World the cells
 // are neutral grey (177) with white labels, the one you are on dark grey (106)
@@ -165,6 +165,76 @@ export function isDark(img) {
   return n > 0 && dark / n >= 0.985;
 }
 
+// ---------- The world and channel chosen on the way in ----------
+// Before the game, Classic World shows its "Select a world/channel" page: a
+// scroll with the world's name over a grid of orange cells, "CH.1" to "CH.40",
+// eight a row. The cell under the mouse turns light, and the one that is
+// clicked gets a dark red ring for a moment before the game connects
+// (recorded 2026-12-21: cells 240,183,112, light 255,215,133, ring 166,52,19,
+// a darker border and a light line between the cells).
+
+const ORANGE = (r, g, b) => Math.abs(r - 240) <= 12 && Math.abs(g - 183) <= 13 && Math.abs(b - 112) <= 15;
+const LIT = (r, g, b) => r >= 246 && Math.abs(g - 214) <= 9 && Math.abs(b - 134) <= 10;
+const RING = (r, g, b) => r >= 90 && r - g >= 70 && r - b >= 70 && g <= 110;
+
+/**
+ * The login page's channel grid: { world, count, lit, chosen } or null.
+ * lit: the number of the light cell (under the mouse), chosen: the one with
+ * the red ring (clicked), each null when there is none.
+ */
+export function loginGrid(img) {
+  const { width: W, height: H, data } = img;
+  let n = 0, x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (let y = 0; y < H; y += 4) for (let x = 0; x < W; x += 4) { // a quick look first
+    const p = (y * W + x) * 4;
+    if (ORANGE(data[p], data[p + 1], data[p + 2]) || LIT(data[p], data[p + 1], data[p + 2])) { n += 1; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  }
+  if (n < 200) return null;
+  x0 = Math.max(0, x0 - 4); y0 = Math.max(0, y0 - 4); x1 = Math.min(W - 1, x1 + 4); y1 = Math.min(H - 1, y1 + 4);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, mask = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = ((y + y0) * W + x + x0) * 4;
+    if (ORANGE(data[p], data[p + 1], data[p + 2])) mask[y * w + x] = 1; // not the light colour: shrunk, the light line between the cells turns it
+  }
+  const blobs = findBlobs(mask, w, h, 120).filter((b) => b.w >= 24 && b.w <= 240 && b.w / b.h >= 1.6 && b.w / b.h <= 4 && b.area >= b.w * b.h * 0.4);
+  if (blobs.length < 8) return null;
+  const mid = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
+  const cw = mid(blobs.map((b) => b.w)), ch = mid(blobs.map((b) => b.h));
+  const cells = blobs.filter((b) => Math.abs(b.w - cw) <= cw * 0.15 && Math.abs(b.h - ch) <= ch * 0.25);
+  if (cells.length < 8) return null;
+  // Rows by height, columns by the step between neighbours.
+  const rows = [];
+  for (const c of [...cells].sort((a, b) => a.y - b.y)) {
+    const row = rows.find((r) => Math.abs(r[0].y - c.y) <= ch * 0.5);
+    if (row) row.push(c); else rows.push([c]);
+  }
+  const steps = rows.flatMap((r) => r.sort((a, b) => a.x - b.x).slice(1).map((c, i) => c.x - r[i].x)).filter((d) => d <= cw * 1.4);
+  if (!steps.length) return null;
+  const step = mid(steps), left = Math.min(...cells.map((c) => c.x)), top = mid(rows[0].map((c) => c.y)), rowStep = rows.length > 1 ? (rows.at(-1)[0].y - top) / (rows.length - 1) : ch * 1.1;
+  if (step < cw || step > cw * 1.3 || rowStep < ch || rowStep > ch * 1.5) return null;
+  const placed = cells.map((c) => ({ ...c, col: Math.round((c.x - left) / step), row: Math.round((c.y - top) / rowStep) }));
+  const cols = Math.max(...placed.map((c) => c.col)) + 1;
+  if (cols !== 8 || placed.some((c) => Math.abs(c.x - left - c.col * step) > step * 0.2)) return null;
+  const number = (c) => c.row * cols + c.col + 1;
+  const count = Math.max(...placed.map(number));
+  // The light cell, and the ringed one.
+  const share = (c, test, padX = 0, padY = 0) => {
+    let hit = 0;
+    for (let y = Math.max(0, c.y + y0 - padY); y < Math.min(H, c.y + y0 + c.h + padY); y++) for (let x = Math.max(0, c.x + x0 - padX); x < Math.min(W, c.x + x0 + c.w + padX); x++) {
+      const p = (y * W + x) * 4;
+      if (test(data[p], data[p + 1], data[p + 2])) hit += 1;
+    }
+    return hit / (c.w * c.h);
+  };
+  // Every place of the grid, also a cell that the mouse covers (and so was not found above).
+  const all = [];
+  for (let k = 0; k < count; k++) all.push({ x: Math.round(left + (k % cols) * step), y: Math.round(top + Math.floor(k / cols) * rowStep), w: cw, h: ch, number: k + 1 });
+  const lit = all.map((c) => ({ c, lit: share(c, LIT), plain: share(c, ORANGE) })).filter((o) => o.lit > o.plain).sort((a, b) => b.lit - a.lit)[0]?.c;
+  const rings = all.map((c) => ({ c, ring: share(c, RING, Math.round(c.w * 0.2), Math.round(c.h * 0.4)) })).sort((a, b) => b.ring - a.ring);
+  const chosen = rings[0].ring >= 0.08 ? rings[0].c : null;
+  return { world: gameWorld({ cols, cells: placed }), count, lit: lit?.number ?? null, chosen: chosen?.number ?? null };
+}
+
 /**
  * Follows the channel window: push(img, now) returns { number, sure } when
  * something was learned, or null. When another channel was chosen and the
@@ -173,7 +243,7 @@ export function isDark(img) {
  * known is no longer sure: { number: null, sure: false }.
  */
 export class ChannelWatch {
-  constructor() { Object.assign(this, { labels: null, open: null, next: null, last: null, missing: 0 }); }
+  constructor() { Object.assign(this, { labels: null, open: null, next: null, last: null, missing: 0, ringed: null }); }
 
   /** The number of a cell: its place in the grid, corrected by what the labels around say (the list may be scrolled, or begin elsewhere). */
   number(img, grid, cell) {
@@ -195,6 +265,15 @@ export class ChannelWatch {
 
   push(img, now) {
     const grid = channelGrid(img);
+    const login = grid ? null : loginGrid(img);
+    if (login) { // the way in: the clicked cell is the channel, and the grid's size tells the world
+      if (!login.chosen) return null;
+      const key = `${login.world} ${login.chosen}`, again = this.ringed?.key === key && now - this.ringed.at < 30000;
+      this.ringed = { key, at: now };
+      if (again) return null; // the ring of the same click, seen once more
+      Object.assign(this, { open: null, next: null, last: null });
+      return { number: login.chosen, world: login.world, sure: true };
+    }
     if (!grid) {
       if (this.open && (this.missing += 1) >= 2) { // it was closed
         const { here, chosen, world } = this.open;

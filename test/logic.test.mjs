@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { changeRatio, colorBox, colorRatio, dilate, findBlobs, findMatches, findSprite, flipImage, makeSprite, mapLabelShown, resizeImage, ruledRows, shrink, toGray } from "../src/vision.js";
 import { Roster, asName, textLines } from "../src/players.js";
-import { ChannelWatch, channelGrid, makeLabels, gameWorld } from "../src/channel.js";
+import { ChannelWatch, channelGrid, makeLabels, gameWorld, loginGrid } from "../src/channel.js";
 import { FIGURES } from "../src/scene.js";
 import { TYPES, Tracker, newDetector } from "../src/detectors.js";
 import { withoutKin } from "../src/boss.js";
@@ -726,6 +726,41 @@ function classicWindow(img, { x = 60, y = 40, count = 40, here = 20, chosen = he
   }
   return img;
 }
+
+/** The login page's channel grid as Classic World draws it: orange cells, eight a row, one light (under the mouse) and one ringed (clicked). */
+function loginPage(count, { lit = null, ring = null } = {}) {
+  const img = image(1000, 600, [90, 140, 200]);
+  rect(img, 140, 160, 600, 330, [252, 217, 163]); // the scroll
+  for (let k = 0; k < count; k++) {
+    const x = 160 + (k % 8) * 69, y = 200 + Math.floor(k / 8) * 33;
+    rect(img, x - 2, y - 2, 68, 32, [220, 165, 98]); // the border
+    rect(img, x, y, 64, 28, k + 1 === lit || k + 1 === ring ? [255, 215, 133] : [240, 183, 112]);
+    rect(img, x + 3, y + 3, 22, 9, [70, 50, 30]); // "CH.n"
+    rect(img, x + 3, y + 16, 58, 8, [90, 200, 40]); // the bar
+  }
+  if (ring) {
+    const cx = 160 + ((ring - 1) % 8) * 69 + 32, cy = 200 + Math.floor((ring - 1) / 8) * 33 + 14;
+    for (let a = 0; a < 360; a += 0.5) for (let t = 0; t < 3; t++) {
+      const x = Math.round(cx + (38 + t) * Math.cos(a * Math.PI / 180)), y = Math.round(cy + (19 + t) * Math.sin(a * Math.PI / 180));
+      img.data.set([166, 52, 19, 255], (y * img.width + x) * 4);
+    }
+  }
+  return img;
+}
+
+await test("on the way in, the clicked channel and the world are read off the login page", () => {
+  assert.deepEqual(loginGrid(loginPage(40, { lit: 12 })), { world: "Windia", count: 40, lit: 12, chosen: null }, "the mouse over a cell is not a choice");
+  assert.deepEqual(loginGrid(loginPage(40, { lit: 5, ring: 5 })), { world: "Windia", count: 40, lit: 5, chosen: 5 });
+  assert.equal(loginGrid(loginPage(10, { ring: 9 }))?.world, "Zenith", "ten cells: Zenith");
+  assert.equal(loginGrid(loginPage(10, { ring: 9 }))?.chosen, 9);
+  assert.equal(loginGrid(image(1000, 600, [240, 183, 112])), null, "a wall of the same orange is no grid");
+  assert.equal(loginGrid(cave(640, 360)), null);
+  const watch = new ChannelWatch();
+  assert.equal(watch.push(loginPage(40, { lit: 5 }), 1000), null, "hovering tells nothing");
+  assert.deepEqual(watch.push(loginPage(40, { lit: 5, ring: 5 }), 1350), { number: 5, world: "Windia", sure: true });
+  assert.equal(watch.push(loginPage(40, { lit: 5, ring: 5 }), 1700), null, "the same click is told once");
+  assert.deepEqual(watch.push(loginPage(10, { ring: 3 }), 60000), { number: 3, world: "Zenith", sure: true }, "another way in, another world");
+});
 
 await test("Classic World's channel window is read too, and its size tells the world", () => {
   const scene = (options) => classicWindow(image(700, 260, [40, 35, 20]), options);

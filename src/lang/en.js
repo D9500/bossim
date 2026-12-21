@@ -624,8 +624,8 @@ export const SCRIPT = {
     "The recording did not start: {0}",
   "הערוץ מהפעם הקודמת. פתח במשחק את חלון הערוצים כדי לאמת אותו.":
     "The channel from last time. Open the game's channel window to confirm it.",
-  "פתח במשחק את חלון הערוצים, והמספר ייקרא לבד.":
-    "Open the game's channel window and the number is read by itself.",
+  "בחר ערוץ במסך הכניסה למשחק, או פתח במשחק את חלון הערוצים, והמספר ייקרא לבד.":
+    "Pick a channel on the game's login screen, or open the game's channel window, and the number is read by itself.",
   "הופעה של הבוס מאז שהופעל הגלאי":
     "boss appearance since the detector was started",
   "הופעות של הבוס מאז שהופעל הגלאי":

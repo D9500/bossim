@@ -64,7 +64,7 @@ export class Panel {
     this.set("ch", this.chText, `${world && channel ? `${world} ` : ""}Ch.${channel || "#"}`);
     const asks = known ? "known" : running && known !== null ? "ask" : "off"; // null: the demo screen has no channels
     if (this.ch.dataset.state !== asks) this.ch.dataset.state = asks;
-    this.set("tip", this.tip, asks !== "ask" ? "" : channel ? t("הערוץ מהפעם הקודמת. פתח במשחק את חלון הערוצים כדי לאמת אותו.") : t("פתח במשחק את חלון הערוצים, והמספר ייקרא לבד."));
+    this.set("tip", this.tip, asks !== "ask" ? "" : channel ? t("הערוץ מהפעם הקודמת. פתח במשחק את חלון הערוצים כדי לאמת אותו.") : t("בחר ערוץ במסך הכניסה למשחק, או פתח במשחק את חלון הערוצים, והמספר ייקרא לבד."));
     this.set("times", this.times, String(visits.length));
     this.set("timesText", this.timesText, visits.length === 1 ? t("הופעה של הבוס מאז שהופעל הגלאי") : t("הופעות של הבוס מאז שהופעל הגלאי"));
     const key = visits.map((v) => `${v.at}/${v.channel}`).join();

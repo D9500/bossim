@@ -44,7 +44,7 @@ The game data lists every map's monsters, and which of them is a boss. The tool 
 
 ### What happens when a boss appears?
 
-The song you chose plays (a YouTube link or an audio file), an alert shows at the top of the page, the floating window over the game turns red and starts a timer, a message goes to Discord if you set that up, and screenshots are saved: one at once, then one every 5 seconds for 20 seconds by default. Everything is written to the event log, and the boss to the boss log, with its map, channel and waiting time. The tool reads the channel number and the world from the game's channel window when you open it, and you can also type the channel number.
+The song you chose plays (a YouTube link or an audio file), an alert shows at the top of the page, the floating window over the game turns red and starts a timer, a message goes to Discord if you set that up, and screenshots are saved: one at once, then one every 5 seconds for 20 seconds by default. Everything is written to the event log, and the boss to the boss log, with its map, channel and waiting time. The tool reads the channel number and the world when you pick a channel on the game's login screen, or from the game's channel window when you open it, and you can also type the channel number.
 
 ### How is the damage to the boss worked out?
 
