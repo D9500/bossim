@@ -175,15 +175,18 @@ export function colorBox(img, [r, g, b], tolerance = 24, minShare = 0.004) {
   // Text sits on the panel and cuts it into pieces: grow the mask twice so they join.
   const blob = findBlobs(dilate(dilate(mask, w, h), w, h), w, h, w * h * minShare)[0];
   if (!blob) return null;
-  // The patch may have thin arms of the same colour (a frame around a picture
-  // below the panel). Keep only the tallest run of rows with a real share of this colour (letters on the panel hide part of it).
-  let best = null, run = null;
+  // The patch may go on below the panel in the same colour (the frame around the minimap). Keep the
+  // first run of rows from the top with a real share of this colour (letters on the panel hide part of it).
+  // Not the tallest: by Mano the minimap is narrow, its frame wide, and that run was taller (2026-12-21).
+  const runs = [];
+  let run = null;
   for (let y = blob.y; y <= blob.y + blob.h; y++) {
     let hits = 0;
     if (y < blob.y + blob.h) for (let x = blob.x; x < blob.x + blob.w; x++) hits += mask[y * w + x];
     if (hits >= blob.w * 0.15) run = run ? { y: run.y, h: run.h + 1 } : { y, h: 1 };
-    else { if (run && (!best || run.h > best.h)) best = run; run = null; }
+    else { if (run) runs.push(run); run = null; }
   }
+  const best = runs.find((r) => r.h >= 12) ?? runs.reduce((a, b) => (!a || b.h > a.h ? b : a), null);
   return best ? { x: blob.x, y: best.y, w: blob.w, h: best.h } : null;
 }
 

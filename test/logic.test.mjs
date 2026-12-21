@@ -497,6 +497,9 @@ await test("text read from the screen finds the right map", () => {
   assert.equal(matchMap(["Victoria Road", "Henesys Hunting Ground I"], maps).map.id, 2);
   assert.equal(matchMap(["Victoria Road", "Henesys Hunting Ground II"], maps).map.id, 3);
   assert.equal(matchMap(["Vlctoria Road", "Henesys Huntlng Ground l", "@ 123 ##"], maps).map.id, 2, "small reading mistakes");
+  // The minimap folded up: street and map on one line, the window's buttons read as junk after the number.
+  assert.equal(matchMap(["@ MapleStory", "Victoria Road : Henesys Hunting Ground Ill OB EE 3)"], [...maps, ...indexMaps([{ id: 9, name: "Victoria Road", streetName: "Yellow Mushroom House" }, { id: 7, name: "Henesys Hunting Ground III", streetName: "Victoria Road" }])]).map.id, 7);
+  assert.equal(matchMap(["Victoria Road : Henesys Hunting Ground II WORLD"], maps).map.id, 3);
   assert.equal(matchMap(["Victoria Road - Henesys Hunting Ground II [x]"], maps).map.id, 3, "name inside a longer line; the longer name wins");
   assert.equal(matchMap(["Henesys"], maps).map.id, 1);
   const golem = matchMap(["Sleepywood", "The Forest of Golem"], maps);
@@ -655,6 +658,14 @@ await test("the map label box is found by its colour, text on it included", () =
   const box = colorBox(img, [164, 187, 203]);
   assert.ok(Math.abs(box.x - 6) <= 2 && Math.abs(box.y - 30) <= 2 && Math.abs(box.w - 140) <= 4 && Math.abs(box.h - 28) <= 4, JSON.stringify(box));
   assert.equal(colorBox(image(100, 50, [10, 10, 10]), [164, 187, 203]), null);
+  // By Mano the minimap is narrow: wide margins of the same colour beside it, taller than the label.
+  const mano = image(300, 200, [100, 85, 30]);
+  rect(mano, 6, 30, 210, 44, [164, 187, 203]);
+  for (let x = 40; x < 200; x += 6) rect(mano, x, 36, 3, 16, [255, 255, 255]);
+  rect(mano, 6, 76, 210, 90, [164, 187, 203]); // the minimap window, right under it
+  rect(mano, 60, 78, 100, 86, [20, 30, 70]); // the minimap's picture
+  const label = colorBox(mano, [164, 187, 203]);
+  assert.ok(Math.abs(label.y - 30) <= 2 && Math.abs(label.h - 44) <= 4, `the label, not the minimap's frame: ${JSON.stringify(label)}`);
 });
 
 await test("a YouTube video id is read out of any kind of link", () => {

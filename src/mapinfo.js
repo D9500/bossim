@@ -62,8 +62,25 @@ export function indexMaps(list) {
  * Returns { map, score, same } or null. `same` = how many maps share that name.
  * A line must match the map name closely; the street name only breaks ties.
  */
+/**
+ * More ways to read one line of the map's label: the street and the map on their own (the game writes
+ * "Street : Map" on one line when the minimap is folded up), and without the junk that the window's own
+ * buttons leave at its end ("... Beach Ill OB EE 3)": the -, + and WORLD buttons, 2026-12-21). Only
+ * words that no map name has are dropped: all capitals but a Roman number, one letter, no letters.
+ */
+export function readings(line) {
+  const out = new Set([line]);
+  for (const part of [line, ...line.split(/\s*[:：]\s+|\s+[:：]\s*/)]) {
+    out.add(part.trim());
+    const tokens = part.trim().split(/\s+/);
+    while (tokens.length > 1 && /^(?:[^A-Za-z]*|(?![IVX]+$)[A-Z]{2,}[^a-z]*|[A-Za-z][^A-Za-z]*)$/.test(tokens.at(-1))) tokens.pop();
+    out.add(tokens.join(" "));
+  }
+  return [...out].filter(Boolean);
+}
+
 export function matchMap(lines, maps, minScore = 0.82) {
-  const read = lines.map(readNumeral);
+  const read = lines.flatMap(readings).map(readNumeral);
   const texts = read.map(norm).filter((t) => t.length >= 3);
   if (!texts.length) return null;
   const spaced = read.map((line) => ` ${words(line).join(" ")} `);
