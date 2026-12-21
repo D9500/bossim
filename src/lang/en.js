@@ -18,6 +18,12 @@ export const SCRIPT = {
     "Could not start: {0}",
   "הדפדפן הזה לא תומך בשיתוף מסך. פתח את הדף ב-Chrome במחשב.":
     "This browser cannot share a screen. Open the page in Chrome on a computer.",
+  "כאן אין שיתוף מסך. Bossim עובד ב-Chrome או ב-Edge במחשב: שלח לעצמך את הקישור, או נסה כאן את מסך ההדגמה.":
+    "This browser cannot share a screen. Bossim works in Chrome or Edge on a computer: send yourself the link, or try the demo screen here.",
+  "הקישור הועתק. אפשר להדביק אותו לחברים.":
+    "Link copied. You can paste it to your friends.",
+  "הקישור לדף: \u2066{0}\u2069":
+    "The link to this page: \u2066{0}\u2069",
   "הקריאה נעצרה":
     "Reading stopped",
   "הקריאה נעצרה. המונים והיומן נשמרו עד שתאפס אותם.":
@@ -664,6 +670,10 @@ export const PAGE = {
     "Demo screen",
   "עצור":
     "Stop",
+  "שלח את הקישור לחבר":
+    "Send the link to a friend",
+  "שלח לעצמי את הקישור":
+    "Send myself the link",
   "הצג או הסתר את מדריך השלבים":
     "Show or hide the step guide",
   "מדריך השלבים":

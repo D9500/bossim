@@ -255,6 +255,15 @@ computer (File System Access), or to the browser's Downloads folder otherwise.
   `release` in `pages/content.mjs`: raise it with every change (a fix between
   releases gets a point number, such as 11.1) and build the pages.
 
+## Passing the page on (release 12.8)
+
+- The link button in the header copies the page's address (its canonical one,
+  in the page's language) so it can be pasted to friends.
+- A browser that cannot share a screen, as on a phone, says so at once in the
+  empty picture, in place of offering "Share screen" there: the tool needs
+  Chrome or Edge on a computer. The button beside the demo opens the phone's
+  own share sheet with the link, so it can be sent on to a computer.
+
 ## Game data atlas and the update routine
 
 - `data/atlas.json` is this site's own snapshot of what it needs from the game

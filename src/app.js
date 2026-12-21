@@ -158,6 +158,28 @@ const runDemo = () => {
   start(async () => (demo = await startDemo({ art: viewSettings.art !== false, numbers: desk.digits() })).stream); // with the monsters' pictures, unless they are switched off
 };
 $("share").onclick = $("emptyShare").onclick = shareScreen;
+
+// ---------- Passing the page on ----------
+
+// A phone's browser cannot share a game's screen. Whoever opens the link there is told so at once, and can send the link on to a computer.
+const canShareScreen = Boolean(navigator.mediaDevices?.getDisplayMedia);
+if (!canShareScreen) {
+  $("empty").querySelector("span").textContent = t("כאן אין שיתוף מסך. Bossim עובד ב-Chrome או ב-Edge במחשב: שלח לעצמך את הקישור, או נסה כאן את מסך ההדגמה.");
+  $("emptyShare").hidden = true;
+  $("emptyInvite").hidden = false;
+}
+/** Hands over the page's address: the phone's own share sheet where there is one, the clipboard otherwise. */
+async function invite() {
+  const url = document.querySelector('link[rel="canonical"]')?.href ?? `${location.origin}${location.pathname}`;
+  try {
+    if (!canShareScreen && navigator.share) return await navigator.share({ title: PAGE_TITLE, url });
+    await navigator.clipboard.writeText(url);
+    hint(t("הקישור הועתק. אפשר להדביק אותו לחברים."));
+  } catch (err) {
+    if (err.name !== "AbortError") hint(t`הקישור לדף: \u2066${url}\u2069`); // the share sheet was closed: nothing to say; no clipboard: the address itself
+  }
+}
+$("invite").onclick = $("emptyInvite").onclick = invite;
 $("demo").onclick = $("emptyDemo").onclick = runDemo;
 $("stop").onclick = () => engine.stop();
 
