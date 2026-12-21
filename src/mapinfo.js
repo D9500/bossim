@@ -20,6 +20,18 @@ export const FALLBACK_VERSION = "1.1.0.0-20261217"; // used when the list of dum
 export const CREDIT = { name: "maplestory-wz-dumps", url: `https://github.com/${REPO}` };
 
 const norm = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+const words = (text) => text.toLowerCase().split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, "")).filter(Boolean);
+
+/**
+ * A Roman number at the end of a line as the reader sees it: "III" often
+ * comes out as "Ill", "lll", "Il|" or "IIl" (2026-12-21, Thicket Around the
+ * Beach III was taken for "I"). A last word of only such strokes becomes as
+ * many I's. Plain digits ("1", "11") stay: some names end in a number.
+ */
+export function readNumeral(line) {
+  return line.replace(/(\s)([Il1|!i]{1,4})[\s.,:;'"`]*$/, (all, space, strokes) => (/^\d+$/.test(strokes) ? all : space + "I".repeat(strokes.length)));
+}
+const NUMERAL = /\s(I{1,3}|IV|V|VI{1,3}|IX|X)$/; // the number at the end of a map's name
 
 /** How alike two short texts are, 0..1 (1 = same letters). */
 export function similarity(a, b) {
@@ -41,7 +53,7 @@ export function similarity(a, b) {
 export function indexMaps(list) {
   return list
     .filter((m) => m.name)
-    .map((m) => ({ id: m.id, name: m.name, street: m.streetName ?? "", n: norm(m.name), s: norm(m.streetName ?? ""), ...(m.mark ? { mark: m.mark } : {}) }))
+    .map((m) => ({ id: m.id, name: m.name, street: m.streetName ?? "", n: norm(m.name), w: words(m.name).join(" "), base: norm(m.name.replace(NUMERAL, "")), s: norm(m.streetName ?? ""), sw: words(m.streetName ?? "").join(" "), ...(m.mark ? { mark: m.mark } : {}) }))
     .filter((m) => m.n.length >= 3);
 }
 
@@ -51,30 +63,39 @@ export function indexMaps(list) {
  * A line must match the map name closely; the street name only breaks ties.
  */
 export function matchMap(lines, maps, minScore = 0.82) {
-  const texts = lines.map(norm).filter((t) => t.length >= 3);
+  const read = lines.map(readNumeral);
+  const texts = read.map(norm).filter((t) => t.length >= 3);
   if (!texts.length) return null;
-  const best = (target) => {
+  const spaced = read.map((line) => ` ${words(line).join(" ")} `);
+  const best = (target, spacedTarget = null) => {
     let top = 0;
     for (const t of texts) {
-      // The whole name inside a longer line also counts (a title bar, "Street - Map").
-      const score = target.length >= 8 && t.includes(target) ? 0.97 : similarity(t, target);
+      const score = similarity(t, target);
       if (score > top) top = score;
     }
+    // The whole name inside a longer line also counts (a title bar, "Street - Map"), but only as whole
+    // words: "Thicket Around the Beach I" is inside "...Beach Ill" letter by letter, not word by word.
+    if (top < 0.97 && spacedTarget && target.length >= 8 && spaced.some((line) => line.includes(` ${spacedTarget} `))) top = 0.97;
     return top;
   };
   const nameScore = new Map();
   const streetScore = new Map();
   let winner = null;
   for (const m of maps) {
-    if (!nameScore.has(m.n)) nameScore.set(m.n, best(m.n));
+    if (!nameScore.has(m.n)) nameScore.set(m.n, best(m.n, m.w));
     const name = nameScore.get(m.n);
     if (name < minScore) continue;
-    if (!streetScore.has(m.s)) streetScore.set(m.s, m.s.length >= 3 ? best(m.s) : 0);
+    if (!streetScore.has(m.s)) streetScore.set(m.s, m.s.length >= 3 ? best(m.s, m.sw) : 0);
     // Longer names win a tie: "Henesys Hunting Ground I" over "Henesys".
     const total = name + 0.15 * streetScore.get(m.s) + m.n.length / 10000;
     if (!winner || total > winner.total) winner = { map: m, score: name, total };
   }
   if (!winner) return null;
+  // "Beach I", "Beach II" and "Beach III" differ only in their number: when none was read, any of them is a guess.
+  if (winner.map.base !== winner.map.n && maps.some((m) => m.base === winner.map.base && m.n !== winner.map.n)) {
+    const numeral = winner.map.name.match(NUMERAL)[1];
+    if (!read.some((line) => words(line).includes(numeral.toLowerCase()))) return null;
+  }
   const same = maps.filter((m) => m.n === winner.map.n).length;
   return { map: winner.map, score: winner.score, same };
 }

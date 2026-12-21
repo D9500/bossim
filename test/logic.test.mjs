@@ -504,6 +504,12 @@ await test("text read from the screen finds the right map", () => {
   assert.equal(golem.same, 2);
   assert.equal(matchMap(["HP 100/100", "Lv. 12", "EXP"], maps), null, "other text on screen is not a map");
   assert.equal(matchMap([], maps), null);
+  const beach = indexMaps(["I", "II", "III"].map((n, i) => ({ id: 10 + i, name: `Thicket Around the Beach ${n}`, streetName: "Victoria Road" })));
+  for (const [tail, id] of [["III", 12], ["Ill", 12], ["lll", 12], ["Il|", 12], ["IIl", 12], ["Ill.", 12], ["Il", 11], ["ll", 11], ["I", 10], ["l", 10]]) {
+    assert.equal(matchMap(["Victoria Road", `Thicket Around the Beach ${tail}`], beach)?.map.id, id, `"${tail}" is read as its number`);
+  }
+  assert.equal(matchMap(["Victoria Road", "Thicket Around the Beach"], beach), null, "no number read: no guess between I, II and III");
+  assert.equal(matchMap(["Victoria Road - Thicket Around the Beach III"], beach)?.map.id, 12, "in one line too");
 });
 
 await test("a map's monsters are loaded from the newest dump, and bosses are not the bar", async () => {
