@@ -16,7 +16,7 @@ export const SITE = {
   repo: "https://github.com/D9500/bossim",
   issues: "https://github.com/D9500/bossim/issues",
   author: { name: "D9500", url: "https://github.com/D9500" },
-  release: 12.7,
+  release: 12.8,
   preview: 0, // 0 for the released version; a preview is served from a folder named next/
   updated: "2026-12-21", // the day these words last changed
   languages: ["he", "en"],
