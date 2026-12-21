@@ -93,7 +93,8 @@ export class BossDesk {
 
   /** The game's channel window, when it is open on the shared picture, tells the channel. */
   lookForChannel(now) {
-    if (now - this.looked < LOOK || !this.watching || this.demo) return;
+    // While anything is shared, not only during a boss watch: the channel is picked on the login screen, before the map is known and the watch begins.
+    if (now - this.looked < LOOK || !this.page.engine.running || this.demo) return;
     this.looked = now;
     let told = null;
     try { told = this.channels.push(this.page.engine.picture(), now); } catch (err) { console.error(err); }
