@@ -962,7 +962,7 @@ function announce(c, boss = "") {
   $("hookHere").onchange = (e) => { s.here = e.target.checked; keep(); };
   $("hookQuiet").onchange = (e) => { s.quiet = Math.max(0, Number(e.target.value) || 0); keep(); };
   $("hookTest").onclick = () => notifier
-    .send({ name: t("בדיקה"), boss: engine.world?.bosses[0]?.name ?? t("בוס לדוגמה"), map: mapName, count: 0, time: new Date().toISOString() }, { force: true })
+    .send({ name: t("בדיקה"), boss: engine.world?.bosses[0]?.name ?? t("בוס לדוגמה"), map: mapName, channel: desk.where(), count: 0, time: new Date().toISOString() }, { force: true })
     .then(notifyStatus);
 }
 
@@ -1076,7 +1076,8 @@ async function takeShot(index) {
   logShot(blob, name, shots.last);
   if (index > 0) banner.fact("shots", "camera", t`צילומי מסך: ${index} עד עכשיו`);
   if (index > 0 && notifier.settings.url && !(demo && !notifier.settings.demo)) { // a picture of an alert series, not the test button; the demo screen tells no one
-    const caption = t`📷 ${mapName || t("מפה לא מזוהה")} · ${taken.toLocaleTimeString(locale)} · צילום ${index}`;
+    const place = [mapName || t("מפה לא מזוהה"), desk.where()].filter(Boolean).join(" · ");
+  const caption = t`📷 ${place} · ${taken.toLocaleTimeString(locale)} · צילום ${index}`;
     notifier.sendShot({ blob, name }, caption).then((result) => { if (result !== "off") notifyStatus(result); });
   }
   shots.saved += 1;
@@ -1160,7 +1161,7 @@ $("guideToggle").onclick = () => {
 function raise(c, seen) {
   const hasSong = c.sound && (yt ? yt.ready : Boolean(song.src));
   const boss = mapInfo?.mobs.find((m) => m.id === seen[0]?.id) ?? null;
-  banner.show({ map: mapInfo?.name ?? "", mark: mapInfo?.mark, time: Date.now(), boss, song: hasSong });
+  banner.show({ map: mapInfo?.name ?? "", mark: mapInfo?.mark, time: Date.now(), boss, song: hasSong, channel: desk.where() });
   const s = plan.settings;
   if (s.on) banner.fact("shots", "camera", t`מצלם כל ${s.every} שנ׳ למשך ${s.duration} שנ׳`);
   refresh();
@@ -1184,7 +1185,8 @@ engine.addEventListener("change", (e) => {
     ? (c.added ? t`הבוס הופיע, מאומת לפי התמונה: ${ltrName(who)}`
       : c.to ? t`על המסך עכשיו: ${c.to}` : t("הבוס כבר לא על המסך"))
     : TYPES[c.type].counts ? t`מ-${c.from} ל-${c.to}` : c.to ? t`עלה מעל הסף (${c.value}${unit})` : t`ירד מתחת לסף (${c.value}${unit})`;
-  addRow($("log"), logRow(c.added ? (watch ? "alert" : "count") : "note", `${c.name}: ${what}${c.added && !who ? t` · נספרו \u2066+${c.added}\u2069` : ""}`, { time: new Date(c.time).getTime() }));
+  const where = c.added && watch ? desk.where() : "";
+  addRow($("log"), logRow(c.added ? (watch ? "alert" : "count") : "note", `${c.name}: ${what}${where ? ` · ${ltrName(where)}` : ""}${c.added && !who ? t` · נספרו \u2066+${c.added}\u2069` : ""}`, { time: new Date(c.time).getTime() }));
   if (c.added && watch) raise(c, seen);
   if (c.added && seen.length) desk.arrived(seen, Date.now());
   if (c.added && c.sound) { playSong(); songUntil = Date.now() + MIN_PLAY * 1000; }

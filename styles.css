@@ -145,6 +145,7 @@ a.brand > span { display: grid; } a.brand b { font-size: 20px; font-weight: 800;
 .banner-text { display: grid; gap: 4px; flex: 1; min-width: 220px; }
 .banner-title { font-size: 19px; font-weight: 800; color: var(--alert); }
 .banner-where { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 13px; }
+.banner-channel { color: var(--text); font-weight: 700; }
 .banner-facts { display: flex; flex-wrap: wrap; gap: 6px; }
 .banner-boss { display: flex; align-items: center; gap: 10px; }
 .banner-boss > span:last-child { display: grid; }

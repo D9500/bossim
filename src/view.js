@@ -81,7 +81,7 @@ export class Banner {
 
   /**
    * Raises the banner, or adds to the one that is up.
-   * alert: { map, mark, time, boss, song }.
+   * alert: { map, mark, time, boss, song, channel }: channel is the world and channel, "Windia Ch.20", or "".
    */
   show(alert) {
     const again = Boolean(this.alert);
@@ -110,7 +110,9 @@ export class Banner {
     if (!this.alert) return;
     const age = Date.now() - this.alert.time;
     if (age > 180000) return this.hide(); // after three minutes it is history: the log has it
-    this.where.replaceChildren(...(this.alert.map ? [emblem(this.alert.mark, 18), el("span", { textContent: this.alert.map, dir: "ltr", lang: "en" }), " · "] : []), ago(age));
+    const { map, mark, channel } = this.alert;
+    this.where.replaceChildren(...(map ? [emblem(mark, 18), el("span", { textContent: map, dir: "ltr", lang: "en" }), " · "] : []),
+      ...(channel ? [el("b", { className: "banner-channel", textContent: channel, dir: "ltr", lang: "en" }), " · "] : []), ago(age));
   }
 
   get fresh() { return Boolean(this.alert) && Date.now() - this.alert.time < 60000; }
