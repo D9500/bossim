@@ -3,7 +3,7 @@
 // To teach the system something new, add a type here: nothing else changes.
 // The boss watch is put together here out of its parts: boss.js finds the
 // boss, size.js how big the game is drawn, things.js what else is there.
-import { changeRatio, colorRatio, findMatches, toGray } from "./vision.js";
+import { changeRatio, colorRatio, findMatches, mapLabelShown, toGray } from "./vision.js";
 import { kindsOf, framesOf, seekBosses } from "./boss.js";
 import { learnSize, newSize, tellBoss } from "./size.js";
 import { askThings, findPlayers, followMobs, overlap, watchMotion, within } from "./things.js";
@@ -118,11 +118,17 @@ TYPES.outlier = {
     const motion = timed("move", () => watchMotion(frame, memory, now));
     const { found, watched } = timed("seek", () => seekBosses(frame, world, memory, now));
     let wantScale = null;
-    const sure = found.filter((b) => b.sure && timed("size", () => {
+    let sure = found.filter((b) => b.sure && timed("size", () => {
       const { boss, want } = tellBoss(frame, b, world, memory.size, now);
       wantScale ??= want;
       return boss;
     }));
+    // The game's map label tells the game from its login and character select screens, whose
+    // drawn mushrooms once made alerts (2026-12-21). Once it was seen in this watch, a boss
+    // counts only on a picture that shows it.
+    memory.checks = (memory.checks ?? 0) + 1;
+    if (!memory.labelled && memory.checks % 25 === 1) memory.labelled = timed("game", () => mapLabelShown(frame));
+    if (sure.length && memory.labelled && !timed("game", () => mapLabelShown(frame))) sure = [];
     const dark = motion.state === "dark" && !found.length;
     if (dark) Object.assign(memory, { lastSeen: -Infinity, boss: {}, mobs: [] });
     const held = () => (now - (memory.lastSeen ?? -Infinity) < det.hold * 1000 ? memory.held : 0);

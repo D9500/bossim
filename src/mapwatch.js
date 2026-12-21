@@ -2,12 +2,12 @@
 // top left) and tells the page when the map changes. Browser only.
 // The text is read by ocr.js, on this computer. Nothing is uploaded.
 import { matchMap } from "./mapinfo.js";
-import { colorBox } from "./vision.js";
+import { colorBox, MAP_LABEL } from "./vision.js";
 import { withReader } from "./ocr.js";
 import { t } from "./i18n.js";
 
-export const AREA = { x: 0, y: 0, w: 0.42, h: 0.3 }; // where the minimap title is, as shares of the frame
-export const LABEL_COLOR = [164, 187, 203]; // the pale blue box behind the street and map name
+export const AREA = MAP_LABEL.area; // where the minimap title is, as shares of the frame
+export const LABEL_COLOR = MAP_LABEL.color; // the pale blue box behind the street and map name
 
 export class MapWatcher extends EventTarget {
   /** engine: the capture engine; data: a MapData. Fires "status" and "map". */

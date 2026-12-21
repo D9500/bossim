@@ -1,7 +1,7 @@
 // Run: node test/logic.test.mjs
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
-import { changeRatio, colorBox, colorRatio, dilate, findBlobs, findMatches, findSprite, flipImage, makeSprite, resizeImage, shrink, toGray } from "../src/vision.js";
+import { changeRatio, colorBox, colorRatio, dilate, findBlobs, findMatches, findSprite, flipImage, makeSprite, mapLabelShown, resizeImage, ruledRows, shrink, toGray } from "../src/vision.js";
 import { Roster, asName, textLines } from "../src/players.js";
 import { ChannelWatch, channelGrid, makeLabels, gameWorld } from "../src/channel.js";
 import { FIGURES } from "../src/scene.js";
@@ -430,6 +430,20 @@ await test("the size the game is drawn at is found out, and a regular monster dr
   assert.ok(Math.abs(big.size - 2) < 0.06, `the pictures are asked for at that size: ${big.size}`);
   const visit = run(1, (frame) => paste(frame, BOSS, 300, 200), 12);
   assert.equal(visit.counted, 1, "a boss that is there from the start is told from its kin at once");
+});
+
+await test("the game is told from its login screens by the map label, and a window of the game by its flat rows", () => {
+  const game = cave(640, 360);
+  rect(game, 6, 30, 180, 26, [164, 187, 203]); // the map label over the minimap
+  rect(game, 20, 36, 90, 5, [255, 255, 255]); // its letters
+  assert.equal(mapLabelShown(game), true);
+  assert.equal(mapLabelShown(cave(640, 360)), false, "the login or character select screen has no map label");
+  const scene = cave(640, 360);
+  for (let y = 0; y < 100; y++) for (let x = 0; x < 120; x++) if ((x - 60) ** 2 / 3600 + (y - 50) ** 2 / 2500 <= 1) scene.data.set([150 + ((x * 7 + y * 3) % 90), 140 + ((x * 5) % 80), 130], ((200 + y) * 640 + 300 + x) * 4);
+  assert.ok(ruledRows(scene, { x: 300, y: 200, w: 120, h: 100 }) < 25, "a monster, shaded as the game draws them, has no long flat rows");
+  rect(scene, 100, 60, 160, 120, [236, 240, 246]); // a window of the game: a pale panel
+  for (let y = 70; y < 170; y += 14) rect(scene, 110, y, 90, 6, [60, 70, 90]); // and lines of text on it
+  assert.ok(ruledRows(scene, { x: 120, y: 60, w: 120, h: 100 }) >= 25, "a window is mostly flat rows");
 });
 
 await test("a boss that players stand on is found by glimpses of it; the same crowd without it, and scenery like it, are not", () => {

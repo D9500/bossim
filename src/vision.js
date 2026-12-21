@@ -127,6 +127,41 @@ export function findBlobs(mask, w, h, minArea = 1) {
   return blobs.sort((a, b) => b.area - a.area);
 }
 
+/** The game's map label: a pale blue box with the street and map name, above the minimap, top left. */
+export const MAP_LABEL = { area: { x: 0, y: 0, w: 0.42, h: 0.3 }, color: [164, 187, 203] };
+
+/**
+ * Whether the game's map label is on the picture: then it is the game itself,
+ * not its login or character select screen, nor a picture torn while the
+ * window was redrawn (where an alert was once raised by mistake, 2026-12-21).
+ */
+export function mapLabelShown(img) {
+  const w = Math.round(img.width * MAP_LABEL.area.w), h = Math.round(img.height * MAP_LABEL.area.h);
+  const part = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+  for (let y = 0; y < h; y++) part.data.set(img.data.subarray(y * img.width * 4, (y * img.width + w) * 4), y * w * 4);
+  const box = colorBox(part, MAP_LABEL.color);
+  return Boolean(box && box.w >= 40 && box.h >= 12);
+}
+
+/**
+ * How many rows of `box` in `img` hold one colour over at least half the box:
+ * the straight edges and flat panels of a window of the game, which no
+ * monster has. 0..h. Rows only: a window is wide, while a player or a pillar
+ * of the scenery may be one colour from top to bottom.
+ */
+export function ruledRows(img, box, tolerance = 6) {
+  const x0 = Math.max(0, Math.round(box.x)), y0 = Math.max(0, Math.round(box.y));
+  const x1 = Math.min(img.width, Math.round(box.x + box.w)), y1 = Math.min(img.height, Math.round(box.y + box.h));
+  const { data, width } = img, same = (p, q) => Math.abs(data[p] - data[q]) <= tolerance && Math.abs(data[p + 1] - data[q + 1]) <= tolerance && Math.abs(data[p + 2] - data[q + 2]) <= tolerance;
+  let lines = 0;
+  for (let y = y0; y < y1; y++) {
+    let run = 0, best = 0;
+    for (let x = x0 + 1; x < x1; x++) { run = same((y * width + x) * 4, (y * width + x - 1) * 4) ? run + 1 : 0; best = Math.max(best, run); }
+    if (best >= (x1 - x0) / 2) lines += 1;
+  }
+  return lines;
+}
+
 /**
  * The biggest patch of one flat colour in an RGBA image: { x, y, w, h } or null.
  * Used to find a panel of the game by its background colour.

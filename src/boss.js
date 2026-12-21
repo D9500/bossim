@@ -10,7 +10,7 @@
 //   crowd   under the players and numbers that cover it: little of it shows,
 //           and never the same part for long, so a few glimpses at one place
 //           have to agree
-import { findAny, findSprite, flipImage, makeSprite } from "./vision.js";
+import { findAny, findSprite, flipImage, makeSprite, ruledRows } from "./vision.js";
 
 const clock = globalThis.performance ?? Date;
 const NEAR = { need: 0.45, quick: 0.45, max: 1 };
@@ -159,7 +159,9 @@ function crowd(frame, world, boss, sprites, state, memory, now) {
   state.round = (state.round ?? 0) + 1;
   let got = first ? findAny(frame, sprites, { area: first, need: bar }) : null;
   if (!got && others.length && state.round % 2) got = findAny(frame, sprites, { area: others[(state.round >> 1) % others.length], need: bar });
-  const plain = got && withoutKin(frame, got.hit, sprites[got.which], world) >= bar;
+  // A window of the game over the cave (the buddy list, 2026-12-21) once gave three glimpses at the bar:
+  // its flat panels gave 60 rows of one colour in 120, the game's bars 38, the boss at most 17 in a fight.
+  const plain = got && withoutKin(frame, got.hit, sprites[got.which], world) >= bar && ruledRows(frame, got.hit) < got.hit.h * 0.25;
   state.rest = clock.now() - began > SLOW && !state.glimpses.length;
   if (!plain) return null;
   const { hit, which } = got;
