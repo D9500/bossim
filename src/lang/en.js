@@ -854,8 +854,8 @@ export const PAGE = {
     "No events yet. Alerts, screenshots and map changes will appear here.",
   "יומן שחקנים":
     "Players log",
-  "שחקן שייכנס לאזור שסימנת יופיע כאן עם השם, שעת ההגעה ושעת העזיבה.":
-    "A player who enters the area you marked appears here with their name, when they came and when they left.",
+  "כל שחקן שמופיע במסך המשחק, גם אתה, יופיע כאן עם השם, שעת ההגעה ושעת העזיבה.":
+    "Every player on the game screen, you included, appears here with their name, when they came and when they left.",
   "השמות נקראים מהמסך במחשב הזה, ונמחקים כשסוגרים את הדף.":
     "Names are read from the screen on this computer, and are deleted when you close the page.",
   "מחק את מי שעזב":

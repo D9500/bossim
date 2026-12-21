@@ -128,7 +128,7 @@ export function findBlobs(mask, w, h, minArea = 1) {
 }
 
 /** The game's map label: a pale blue box with the street and map name, above the minimap, top left. */
-export const MAP_LABEL = { area: { x: 0, y: 0, w: 0.42, h: 0.3 }, color: [164, 187, 203] };
+export const MAP_LABEL = { area: { x: 0, y: 0, w: 0.42, h: 0.3 }, color: [164, 187, 203], folded: [221, 221, 221] };
 
 /**
  * Whether the game's map label is on the picture: then it is the game itself,
@@ -140,7 +140,10 @@ export function mapLabelShown(img) {
   const part = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
   for (let y = 0; y < h; y++) part.data.set(img.data.subarray(y * img.width * 4, (y * img.width + w) * 4), y * w * 4);
   const box = colorBox(part, MAP_LABEL.color);
-  return Boolean(box && box.w >= 40 && box.h >= 12);
+  if (box && box.w >= 40 && box.h >= 12) return true;
+  // The minimap folded up: one flat grey bar, "Street : Map" on it (2026-12-21, by Mano).
+  const bar = colorBox(part, MAP_LABEL.folded, 6);
+  return Boolean(bar && bar.w >= 120 && bar.h >= 10 && bar.h <= 30);
 }
 
 /**

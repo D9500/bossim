@@ -438,6 +438,10 @@ await test("the game is told from its login screens by the map label, and a wind
   rect(game, 20, 36, 90, 5, [255, 255, 255]); // its letters
   assert.equal(mapLabelShown(game), true);
   assert.equal(mapLabelShown(cave(640, 360)), false, "the login or character select screen has no map label");
+  const folded = cave(640, 360);
+  rect(folded, 3, 30, 160, 18, [221, 221, 221]); // the minimap folded up: one grey bar, "Street : Map" on it
+  for (let x = 10; x < 140; x += 5) rect(folded, x, 34, 3, 9, [30, 30, 30]);
+  assert.equal(mapLabelShown(folded), true, "the label of a folded minimap");
   const scene = cave(640, 360);
   for (let y = 0; y < 100; y++) for (let x = 0; x < 120; x++) if ((x - 60) ** 2 / 3600 + (y - 50) ** 2 / 2500 <= 1) scene.data.set([150 + ((x * 7 + y * 3) % 90), 140 + ((x * 5) % 80), 130], ((200 + y) * 640 + 300 + x) * 4);
   assert.ok(ruledRows(scene, { x: 300, y: 200, w: 120, h: 100 }) < 25, "a monster, shaded as the game draws them, has no long flat rows");
