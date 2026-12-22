@@ -202,7 +202,7 @@ a.brand > span { display: grid; } a.brand b { font-size: 20px; font-weight: 800;
   /* --fit: what is left of the window under the header. Before the watch is on, a little less: the top of what is set below shows, to say it is there. */
   .app { --fit: calc(100dvh - var(--top-h, 64px) - var(--lead-h, 0px) - 72px); }
   [data-view="watch"] .app { --fit: calc(100dvh - var(--top-h, 64px) - var(--lead-h, 0px) - 28px); }
-  .stage { max-block-size: var(--fit); position: sticky; inset-block-start: calc(var(--top-h, 64px) + 16px); } /* stays in sight while a longer side column is scrolled */
+  .stage { max-block-size: var(--fit); } /* it goes up with the page: a part kept in place here would stay while the cards below it pass over it (Chrome keeps such a part inside the whole grid, not inside its own rows) */
   .stage > * { flex: none; }
   .stage > .canvas-wrap { flex: 0 1 auto; min-block-size: 140px; } /* the picture is what gives way */
   .key { min-block-size: 20px; } /* a line's room, kept also while there is nothing in it: a word said there does not resize the picture */
