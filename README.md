@@ -264,6 +264,73 @@ computer (File System Access), or to the browser's Downloads folder otherwise.
   Chrome or Edge on a computer. The button beside the demo opens the phone's
   own share sheet with the link, so it can be sent on to a computer.
 
+## The watch layout (release 13)
+
+Release 13 is a preview for now. It is served from `next/`, at
+https://d9500.github.io/bossim/next/, beside the live page, which stays
+release 12.10 until the preview takes its place. This section describes the
+preview, and the files it names are the copy's (`next/src/app.js`,
+`next/styles.css`).
+
+The page was rearranged around one question: what has to be in sight together
+while the game is mirrored. How the screen is read did not change.
+
+- Four parts, in the order they are read: the picture (`.stage`); what the
+  watch is about and how it stands (`.side`: the map card and the watch's own
+  card); what happened and who is around (`.feeds`: the event log and the
+  players log); and what is set once (`.setup`: the detectors, what an alert
+  does, the boss log).
+- While a watch is on, the picture is fitted into the window's height, so the
+  picture, the map and its boss, the live panel (timer, HP, damage,
+  appearances) and the two logs are in sight without scrolling. The map card
+  keeps to the map's name and its boss; its details fold under one line.
+- The logs take one of two places, by the window's shape: a strip under the
+  picture; or, in a window much wider than the picture (most maximised browser
+  windows), the event log in a column of its own and the players log under
+  the picture. The numbers were chosen so that the second never makes the
+  picture smaller than the first would.
+- The alert banner lies over the header instead of pushing the page down, so
+  nothing moves when an alert goes off. It covers the name and the status
+  line and stops before the header's buttons, so "Stop" stays in reach; a
+  narrow banner drops the boss's picture to keep to the header's height. When
+  the header takes two rows, and on a small screen, the banner keeps under it.
+  The page measures both for the stylesheet: `data-top` on `<html>` (row,
+  rows) and `--cover-end`, the room the buttons take.
+- What the page has to say (what to do now, what just happened) is said in
+  the row under the picture, where the key to the frames and the numbers of
+  the reading stand; they give way meanwhile. Nothing is put over the picture,
+  and nothing that is said moves it or changes its size. A word of
+  confirmation leaves after 12 seconds, and a warning said during a watch
+  after 15, so the key comes back.
+- Before a watch, and after Stop, the picture has the room and the logs follow
+  it at their own height; the top of the settings shows at the bottom of the
+  screen, to say they are there. While no area is marked the logs step aside.
+- The header offers what can be done now: "Demo screen" before a screen is
+  shared, "Stop" while one is. The status line is cut short before the buttons
+  drop to a second row.
+- Motion: the parts glide from one arrangement to the next (View Transitions;
+  none while an area is being dragged, in a background tab, or when the system
+  asks for less motion), the banner slides in and out, log rows and dialogs
+  fade in, buttons press in. Only `transform` and `opacity` move, on the two
+  curves `--ease-out` and `--ease-in-out`.
+- In a glide each part is named (the list ends `styles.css`). The picture is
+  shown live all the way, never as a still of what it was, and its frame
+  travels with it. Parts that move pass over parts that arrive, and the two
+  logs arrive a beat after the rest. At Stop the logs do not cross the page:
+  under the picture they carry other names than beside it, so they leave in
+  one place and arrive in the other. The banner is a part of its own, above
+  the header, so a glide never draws the header over it.
+- The reading of the screen rests while the parts glide (`Engine.rest`, called
+  from `morph()` in `src/app.js`): a check holds the main thread for a tenth
+  of a second and more, and a glide that shares it loses most of its frames.
+  A rest ends with the glide, lasts 0.8 seconds at most, and is not given
+  again within 2 seconds of the last one. No glide begins when an alert goes
+  off, so no alert waits for one.
+- `body` carries three attributes that the stylesheet reads: `data-view`
+  (idle, setup, watch), `data-feeds` (off, under, on) and `data-compact` (on
+  while the map card is folded). They are set in one place, `layout()` in
+  `src/app.js`.
+
 ## Game data atlas and the update routine
 
 - `data/atlas.json` is this site's own snapshot of what it needs from the game
@@ -344,5 +411,5 @@ folder named `next/` (`pages/`, `src/`, `tools/`, `test/`, `styles.css` and the
 pictures), set `preview` to a number in the copy's `pages/content.mjs`, and
 build it with `node next/tools/build-pages.mjs`. The copy is then served at
 https://d9500.github.io/bossim/next/, says `noindex`, reads the game
-data from the folder above, and shares the live page's saved settings. Its test
-file reads `data/atlas.json` one folder further up.
+data from the folder above, and shares the live page's saved settings. Its tests
+read `data/atlas.json` one folder further up.

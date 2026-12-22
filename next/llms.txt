@@ -1,0 +1,63 @@
+# Bossim
+
+> Free browser tool for MapleStory Classic World: share the game window, get a song, a Discord ping and screenshots when a boss appears. Nothing is uploaded.
+
+Bossim is a free tool that runs in the browser, for players of MapleStory Classic World. You share the game window with it, and it works out which map you are on, looks for that map's boss on the screen by the boss's own picture, and alerts you with a song, a Discord message and screenshots the moment the boss appears. Regular monsters are recognised and do not set off an alert. The picture is analysed on your own computer and is never sent to a server.
+
+## Pages
+
+- [Bossim: התראת בוס ל-MapleStory](https://d9500.github.io/bossim/next/): the tool, how it works, the boss table, questions and answers (עברית)
+- [Bossim: boss alert for MapleStory Classic World](https://d9500.github.io/bossim/next/en/): the tool, how it works, the boss table, questions and answers (English)
+- [Privacy](https://d9500.github.io/bossim/next/en/privacy.html): Bossim collects no personal data: no account, no tracking, and your screen is analysed on your own computer. What the browser keeps, and who it contacts.
+- [Terms of use](https://d9500.github.io/bossim/next/en/terms.html): Bossim is a free, unofficial fan tool for MapleStory Classic World. You use it at your own risk; it is provided as is, with no warranty.
+- [Accessibility statement](https://d9500.github.io/bossim/next/en/accessibility.html): The accessibility statement of Bossim: what was done to meet WCAG 2.1 level AA, the known limits, and how to report a problem.
+- [Source code](https://github.com/D9500/bossim)
+
+## Key facts
+
+- Price: Free. No account, no installation, no ads.
+- Game: MapleStory Classic World.
+- Browser: Chrome or Edge on a computer. Not on a phone.
+- Privacy: The screen picture is analysed on your computer and is not sent anywhere.
+- Game data: 410 maps and 108 monsters, current as of 17 December 2026.
+- Source code: Open to read on GitHub.
+- Author: D9500 (https://github.com/D9500)
+- Updated: 2026-12-22
+
+## Questions and answers
+
+### Is my screen picture sent anywhere?
+
+No. The picture is analysed inside the browser, on your computer, and is not sent to any server. Only if you yourself set a Discord webhook address are the alert text, the map's name, the game world and channel, and the alert's screenshots sent to the channel you chose.
+
+### Does the tool touch the game, and is it a bot?
+
+No. The tool only looks at the picture you share, like a viewer of a stream. It does not read the game's memory, change its files or send key presses or clicks. It is still an unofficial fan tool, and using it is your responsibility, under the game's terms of service.
+
+### Which browsers and devices does it work on?
+
+The tool is built for and tested on Chrome and Edge on a computer. Other desktop browsers that can share a screen may work but are untested, and saving screenshots to a folder needs Chrome or Edge. It does not work on a phone, because a phone's browser cannot share the screen of another game.
+
+### How does the tool know a boss has appeared?
+
+The game data lists every map's monsters, and which of them is a boss. The tool loads the boss's pictures (standing, walking, jumping, being hit and attacking, facing both ways) and looks for them on the shared screen several times a second. Only when a picture of the boss is found twice in a row does the alert go off. Size alone does not set off an alert: a few regular monsters close together, with damage numbers over them, are as big as a boss. The regular monsters are recognised by their pictures too and get a frame, with no alert, which shows that recognition works on your screen. A boss that has no picture cannot raise an alert, and the page says so. On the map card you can switch off the alert for a particular boss. Other players are not counted: they are recognised by the name tag under them, and are written to a separate players log with their name and when they came.
+
+### What happens when a boss appears?
+
+The song you chose plays (a YouTube link or an audio file), an alert shows at the top of the page, the floating window over the game turns red and starts a timer, a message goes to Discord if you set that up, and screenshots are saved: one at once, then one every 5 seconds for 20 seconds by default. Everything is written to the event log, and the boss to the boss log, with its map, channel and waiting time. The tool reads the channel number and the world when you pick a channel on the game's login screen, or from the game's channel window when you open it, and you can also type the channel number.
+
+### How is the damage to the boss worked out?
+
+Every boss's full HP is known from the game's files (66,640 for Zombie Mushmom, for example). The tool reads the damage numbers that jump up above the boss off the screen, and the small HP bar over its head when the game shows one. Your own share is an estimate: numbers that come up right after your MP went down count as yours, and the rest as others'. In a crowded fight some numbers are hidden, so this is an estimate, not an exact measurement.
+
+### Does it cost money or need an account?
+
+No. The tool is free, with no account, no installation, no ads and no tracking. Your settings are kept in your own browser only.
+
+### Where does the map and monster data come from, and how current is it?
+
+From the game's own files, through a public repository called maplestory-wz-dumps. An automatic check is scheduled every hour, and when the game is updated the data is rebuilt. The data belongs to NEXON.
+
+### Is this an official NEXON tool?
+
+No. It is an independent, free fan tool that is not affiliated with or endorsed by NEXON. MapleStory and its data belong to NEXON.

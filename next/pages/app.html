@@ -1,0 +1,283 @@
+<!doctype html>
+<!--
+  The source of the tool's page, written in Hebrew. tools/build-pages.mjs makes
+  index.html (Hebrew) and en/index.html (English) from it: the words in double
+  curly brackets are filled in per language, and every Hebrew text here is looked
+  up in src/lang/en.js for the English page. Change this file, never the pages
+  made from it, then run: node tools/build-pages.mjs
+  A line marked "source only" stays out of the pages that are made.
+-->
+<html lang="{{lang}}" dir="{{dir}}" data-theme="dark" data-atlas="{{atlas}}">
+<head>
+  <meta name="robots" content="noindex"><!-- source only: this file is served too, and it is not a page -->
+{{head}}
+</head>
+<body>
+{{top}}
+  <div class="sky" aria-hidden="true">
+    <svg width="0" height="0"><symbol id="cloud" viewBox="0 0 200 90"><path d="M34 88a26 26 0 0 1-4-51.700A38 38 0 0 1 100 22a30 30 0 0 1 50 16 25.500 25.500 0 0 1 16 50z" fill="currentColor"/></symbol></svg>
+    <svg class="cloud s1"><use href="#cloud"/></svg><svg class="cloud s2"><use href="#cloud"/></svg><svg class="cloud s3"><use href="#cloud"/></svg><svg class="cloud s4"><use href="#cloud"/></svg>
+  </div>
+  <header class="top">
+    <div class="brand">
+      <span id="owl" class="brand-owl"></span>
+      <div>
+        <h1>Bossim</h1>
+        <small id="version" title="מספר הגרסה שנטענה בדפדפן">{{version}}</small>
+      </div>
+    </div>
+    <div id="status" class="status" data-tone="idle">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="status-mark"></span>
+      <span class="status-text" role="status" aria-atomic="true">המסך לא משותף</span>
+    </div>
+    <div class="actions">
+      <button id="demo" class="quiet" data-icon="play" title="מסך משחק מדומה, לנסות בלי משחק">מסך הדגמה</button>
+      <button id="stop" disabled hidden data-icon="stop">עצור</button>
+      <button id="floatTop" class="icon" aria-label="חלון צף מעל המשחק" title="חלון צף מעל המשחק" data-icon="float" hidden></button>
+      <button id="share" class="primary" data-icon="screen">שתף מסך</button>
+      <button id="invite" class="icon" aria-label="שלח את הקישור לחבר" title="שלח את הקישור לחבר" data-icon="link"></button>
+      <button id="guideToggle" class="icon" aria-label="הצג או הסתר את מדריך השלבים" title="מדריך השלבים" aria-pressed="false" data-icon="help"></button>
+      <button id="viewOpen" class="icon" aria-label="הגדרות תצוגה" title="הגדרות תצוגה" data-icon="sliders"></button>
+{{switch}}
+    </div>
+  </header>
+
+  <div id="banner" class="banner" role="alert" hidden></div>
+
+  <main id="main" tabindex="-1">
+  <div class="app">
+    <section class="stage" aria-label="המסך המשותף">
+      <!-- The guide as it stands before anything is shared, so the page does not jump when the script draws it. guide.js draws the same and takes over. -->
+      <ol id="guide" class="guide" aria-label="שלבי ההפעלה">
+        <li class="step now" data-step="share" aria-current="step"><span class="step-badge" data-icon="screen" data-icon-size="16"></span><div class="step-text"><b>שתף את חלון המשחק</b><span>התמונה נקראת במחשב הזה בלבד, דבר לא נשלח.</span></div><button type="button" class="primary small" data-icon="screen" data-icon-size="15">שתף מסך</button></li>
+        <li class="step todo" data-step="map" aria-current="false"><span class="step-badge" data-icon="pin" data-icon-size="16"></span><div class="step-text"><b>זיהוי המפה</b><span>שם המפה נקרא מהמסך.</span></div></li>
+        <li class="step todo" data-step="mark" aria-current="false"><span class="step-badge" data-icon="ruler" data-icon-size="16"></span><div class="step-text"><b>סימון אזור הציד</b><span>מלבן סביב המקום שבו המפלצות מופיעות.</span></div></li>
+        <li class="step todo" data-step="watch" aria-current="false"><span class="step-badge" data-icon="eye" data-icon-size="16"></span><div class="step-text"><b>שמירה על המפה</b><span>הבוס מזוהה לפי התמונה שלו. מפלצות רגילות לא מפעילות התראה.</span></div></li>
+      </ol>
+      <div class="canvas-wrap">
+        <canvas id="view" width="960" height="540" role="img" aria-label="תמונת המסך המשותף, עם מסגרות סביב מה שזוהה"></canvas>
+        <div id="empty" class="empty">
+          <b>עוד אין תמונה</b>
+          <span>שתף את חלון המשחק, והדף יתריע כשהבוס של המפה מופיע.</span>
+          <div class="add">
+            <button id="emptyShare" class="primary" data-icon="screen">שתף מסך</button>
+            <button id="emptyDemo" data-icon="play">נסה במסך הדגמה</button>
+            <button id="emptyInvite" class="primary" data-icon="link" hidden>שלח לעצמי את הקישור</button>
+          </div>
+          <div id="scene" class="scene" dir="ltr">
+            <svg class="scene-sky" viewBox="0 0 960 540" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+              <g fill="#fff"><circle cx="90" cy="70" r="1.6"/><circle cx="210" cy="150" r="1.2"/><circle cx="300" cy="48" r="1.8"/><circle cx="420" cy="96" r="1.1"/><circle cx="585" cy="40" r="1.5"/><circle cx="690" cy="120" r="1.2"/><circle cx="880" cy="200" r="1.6"/><circle cx="60" cy="250" r="1.3"/><circle cx="905" cy="52" r="1.2"/><circle cx="160" cy="310" r="1.1"/></g>
+              <circle cx="800" cy="92" r="38" fill="#fdf3cf"/><circle cx="814" cy="84" r="33" fill="#191743"/>
+              <g class="isle"><path d="M70 236h150c10 0 10 12 2 16-22 10-30 34-58 46-8 4-14 14-22 14s-12-12-20-16c-26-12-34-34-56-44-8-4-6-16 4-16z" fill="#4b3a78"/><path d="M66 232c24-12 134-12 160 0 8 6 4 16-6 16H72c-10 0-14-10-6-16z" fill="#3f9a6b"/><path d="M112 228v-22M112 212l-10-8M112 216l11-9" stroke="#2c2454" stroke-width="5" stroke-linecap="round"/><circle cx="112" cy="192" r="17" fill="#57b582"/><circle cx="99" cy="202" r="10" fill="#57b582"/><circle cx="126" cy="202" r="11" fill="#4aa574"/></g>
+              <g class="isle late"><path d="M770 290h104c8 0 8 9 2 12-16 8-20 26-40 34-8 4-12 12-18 12s-10-10-16-14c-18-9-22-24-36-32-6-4-4-12 4-12z" fill="#4b3a78"/><path d="M766 287c18-9 94-9 112 0 6 5 3 12-4 12H770c-7 0-10-7-4-12z" fill="#3f9a6b"/><path d="M824 284v-34l24 9-24 9" fill="#e0527d" stroke="#2c2454" stroke-width="3.500" stroke-linejoin="round"/></g>
+              <path d="M0 470c120-34 260-30 400-12s330 20 560-14v96H0z" fill="#2c5f5a"/><path d="M0 486c150-22 300-18 450-6s330 10 510-10v70H0z" fill="#3f9a6b"/><path d="M0 506c160-14 320-10 470-2s320 6 490-6v42H0z" fill="#4b3a78"/>
+            </svg>
+            <svg class="cloud c1" aria-hidden="true"><use href="#cloud"/></svg><svg class="cloud c2" aria-hidden="true"><use href="#cloud"/></svg><svg class="cloud c3" aria-hidden="true"><use href="#cloud"/></svg>
+            <button type="button" class="foe f1" aria-label="תן מכה ל-Kettlor" title="Kettlor">{{kettlor}}</button>
+            <button type="button" class="foe f2" aria-label="תן מכה ל-Sockula" title="Sockula">{{sockula}}</button>
+            <button type="button" class="foe f3" aria-label="תן מכה ל-Baron Toast" title="Baron Toast">{{toast}}</button>
+            <button type="button" class="scene-pause icon" aria-label="עצור את התנועה בציור" title="עצור את התנועה בציור" data-icon="pause" data-icon-size="15"></button>
+          </div>
+        </div>
+      </div>
+      <div class="under">
+        <p id="hint" class="hint" role="status"></p>
+        <div class="key">
+          <ul id="legend" class="legend" hidden aria-label="מקרא המסגרות על התמונה">
+            <li><i class="lg thing"></i>דבר שזז, לא מזוהה</li>
+            <li><i class="lg regular"></i>מפלצת רגילה, מזוהה לפי תמונה</li>
+            <li><i class="lg counted"></i>בוס מאומת: מפעיל התראה</li>
+            <li><i class="lg player"></i>שחקן, לא נספר</li>
+          </ul>
+          <p id="stats" class="stats"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- What the watch is about, and how it stands: next to the picture in a wide window, right under it in a narrow one. -->
+    <div class="side">
+      <section class="card map" aria-labelledby="mapTitle">
+        <div class="card-head">
+          <h2 id="mapTitle" data-icon="pin">המפה הנוכחית</h2>
+        </div>
+        <div id="mapHead"><div class="map-head unknown"><svg class="emblem" width="44" height="44" viewBox="0 0 32 32" aria-hidden="true"></svg><div><b>עוד לא זוהתה מפה</b><span>השם נקרא מהמסך המשותף</span></div></div></div>
+        <div id="mapTags" class="facts"></div>
+        <p id="mapStatus" class="note" role="status">שם המפה ייקרא מהמסך אחרי שתשתף אותו.</p>
+        <div id="mapBoss"></div>
+        <!-- Open until the watch is on; while it is on, the card keeps to the map's name and its boss. -->
+        <details id="mapMore" class="fold" open>
+          <summary>פרטי המפה ובחירה ידנית</summary>
+          <div class="fold-body">
+            <div id="mapChart"></div>
+            <details id="mobsFold" class="fold" open hidden>
+              <summary>המפלצות במפה <span id="mobCount" class="count"></span></summary>
+              <ul id="mobs" class="roster"></ul>
+            </details>
+            <label class="switch" title="לקרוא את שם המפה מהמסך המשותף"><input id="mapAuto" type="checkbox" checked><span>זיהוי אוטומטי</span></label>
+            <form id="mapPick" class="line-form">
+              <input id="mapName" type="text" list="mapList" placeholder="בחירה ידנית: שם מפה באנגלית" aria-label="שם מפה לבחירה ידנית" dir="ltr" autocomplete="off">
+              <datalist id="mapList"></datalist>
+              <button class="small">בחר</button>
+            </form>
+            <!-- These two wait for the game data. Their room is kept meanwhile, so the cards below do not move when it arrives. -->
+            <button id="bossOpen" type="button" class="small waiting" data-icon="crown" data-icon-size="15">מפות הבוסים</button>
+            <div id="dataLine" class="data-line waiting"></div>
+          </div>
+        </details>
+      </section>
+
+      <section class="card live" aria-labelledby="liveTitle">
+        <div class="card-head">
+          <h2 id="liveTitle" data-icon="clock">מצב השמירה</h2>
+          <button id="floatOpen" type="button" class="small" title="חלון צף מעל המשחק" data-icon="float" data-icon-size="15" hidden>פתח חלון צף</button>
+        </div>
+        <div id="livePanel"></div>
+        <p id="floatNote" class="note"></p>
+      </section>
+    </div>
+
+    <!-- What happened, and who is around. Hidden until there is something to log; the script shows it. -->
+    <div id="feeds" class="feeds" hidden>
+      <section class="card log-card" aria-labelledby="logTitle">
+        <div class="card-head">
+          <h2 id="logTitle" data-icon="bell">יומן אירועים</h2>
+          <button id="reset" class="small" title="אפס מונים" data-icon="reset" data-icon-size="15"><span>אפס מונים</span></button>
+          <button id="export" class="small" title="ייצוא JSON" data-icon="download" data-icon-size="15"><span>ייצוא JSON</span></button>
+        </div>
+        <ol id="log" data-empty="עוד לא נרשמו אירועים. התראות, צילומים ומעברי מפה יופיעו כאן."></ol>
+      </section>
+
+      <details id="playersCard" class="card players-log" open>
+        <summary><h2 data-icon="user">יומן שחקנים</h2><span id="playersNow" class="note"></span></summary>
+        <div class="feed-body">
+          <ol id="playerRows" data-empty="כל שחקן שמופיע במסך המשחק, גם אתה, יופיע כאן עם השם, שעת ההגעה ושעת העזיבה."></ol>
+          <p class="note">השמות נקראים מהמסך במחשב הזה, ונמחקים כשסוגרים את הדף.</p>
+          <button id="playersClear" type="button" class="small" data-icon="trash" data-icon-size="15">מחק את מי שעזב</button>
+        </div>
+      </details>
+    </div>
+
+    <!-- What is set once: the detectors, what an alert does, and the record of the bosses that came. -->
+    <div class="setup">
+      <section class="card" aria-labelledby="detTitle">
+        <div class="card-head"><h2 id="detTitle" data-icon="eye">גלאים</h2></div>
+        <div id="add" class="add"><button type="button" class="primary" data-icon="plus" data-icon-size="16">התראת בוס</button></div>
+        <details class="fold more">
+          <summary>גלאים נוספים</summary>
+          <div id="addMore" class="add"></div>
+        </details>
+      </section>
+      <div id="detectors"></div>
+
+      <section class="card alerts" aria-labelledby="alertsTitle">
+        <div class="card-head"><h2 id="alertsTitle" data-icon="bell">מה קורה בהתראה</h2></div>
+        <div class="act">
+          <span class="tile song" data-icon="music"></span>
+          <div class="act-main"><b>שיר</b><p id="songName" class="note">עוד לא נבחר שיר.</p></div>
+          <div class="add">
+            <button id="songTest" class="icon" disabled aria-label="נגן את השיר לבדיקה" title="נגן לבדיקה" data-icon="play"></button>
+            <button id="songStop" class="icon" disabled aria-label="השהה את השיר" title="השהה" data-icon="pause"></button>
+          </div>
+        </div>
+        <form id="songLink" class="line-form">
+          <input id="songUrl" type="text" placeholder="קישור לשיר ביוטיוב" aria-label="קישור לשיר ביוטיוב" dir="ltr">
+          <button class="small">חבר</button>
+          <label class="file small" data-icon="folder" data-icon-size="15">קובץ<input id="songFile" class="sr" type="file" accept="audio/*" aria-label="קובץ שמע לשיר ההתראה"></label>
+        </form>
+        <div id="ytWrap" hidden><div id="ytPlayer"></div></div>
+        <div class="act">
+          <span class="tile shot" data-icon="camera"></span>
+          <div class="act-main"><b>צילומי מסך</b><p id="shotSummary" class="note"></p></div>
+          <button id="shotOpen" class="small">הגדרות</button>
+        </div>
+        <div class="act">
+          <span class="tile hook" data-icon="chat"></span>
+          <div class="act-main"><b>הודעה ב-Discord</b><p id="hookSummary" class="note"></p></div>
+          <button id="hookOpen" class="small">הגדרות</button>
+        </div>
+        <audio id="song" preload="auto"></audio>
+      </section>
+
+      <section class="card boss-log" aria-labelledby="bossLogTitle">
+        <div class="card-head">
+          <h2 id="bossLogTitle" data-icon="crown">יומן בוסים</h2>
+          <button id="bossCsv" class="small" data-icon="download" data-icon-size="15">ייצוא לטבלה</button>
+          <button id="bossClear" class="icon small" aria-label="מחק את יומן הבוסים" title="מחק את היומן" data-icon="trash" data-icon-size="15"></button>
+        </div>
+        <ol id="bossRows" data-empty="עוד לא נרשמו בוסים. כל בוס שיופיע יירשם כאן עם המפה, הערוץ וזמן ההמתנה."></ol>
+        <label class="check"><input id="recOn" type="checkbox">להקליט את הקרב לקובץ וידאו (נשאר במחשב הזה)</label>
+        <p id="recLink" class="note" role="status"></p>
+      </section>
+    </div>
+  </div>
+{{about}}
+  </main>
+
+{{footer}}
+
+  <dialog id="shotDialog" aria-labelledby="shotTitle">
+    <div class="dialog-head"><h2 id="shotTitle" data-icon="camera">צילומי מסך בזמן התראה</h2><button class="icon quiet" data-close aria-label="סגור" data-icon="close"></button></div>
+    <p class="note">ברגע שמופעלת התראה נשמר צילום של המסך המשותף, ואחריו צילום נוסף בכל מרווח, עד סוף זמן הפעולה.</p>
+    <label class="check"><input id="shotOn" type="checkbox">לצלם בהתראה</label>
+    <label class="field">צילום כל<input id="shotEvery" type="number" min="1" max="600" step="1"><span>שניות</span></label>
+    <label class="field">למשך<input id="shotDuration" type="number" min="0" max="3600" step="5"><span>שניות</span></label>
+    <label class="field">סוג הקובץ<select id="shotFormat"><option value="jpeg">JPEG (קטן)</option><option value="png">PNG (חד)</option></select><span></span></label>
+    <h3>היכן לשמור</h3>
+    <p id="shotWhere" class="note"></p>
+    <label class="check"><input type="radio" name="shotWhereOpt" value="log">ביומן האירועים בלבד (זמני: נמחק כשסוגרים או מרעננים את הדף)</label>
+    <label class="check"><input type="radio" name="shotWhereOpt" value="folder">בתיקייה במחשב שאבחר (קבוע)</label>
+    <label class="check"><input type="radio" name="shotWhereOpt" value="downloads">בתיקיית ההורדות של הדפדפן (קבוע)</label>
+    <div class="add">
+      <button id="shotPick" data-icon="folder">בחר תיקייה במחשב</button>
+      <button id="shotGrant" hidden>אשר שוב גישה לתיקייה</button>
+    </div>
+    <div class="dialog-foot">
+      <button id="shotNow" data-icon="camera">צלם עכשיו לבדיקה</button>
+      <p id="shotStatus" class="note" role="status"></p>
+    </div>
+  </dialog>
+
+  <dialog id="hookDialog" class="notify" aria-labelledby="hookTitle">
+    <div class="dialog-head"><h2 id="hookTitle" data-icon="chat">הודעה לחברים ב-Discord</h2><button class="icon quiet" data-close aria-label="סגור" data-icon="close"></button></div>
+    <p class="note">כשמופעלת התראה, תישלח הודעה לערוץ. צור webhook בהגדרות הערוץ (Integrations) והדבק כאן את הכתובת. היא נשמרת רק בדפדפן הזה.</p>
+    <label class="stack">כתובת ה-webhook<input id="hookUrl" type="password" placeholder="https://discord.com/api/webhooks/…" dir="ltr" autocomplete="off"></label>
+    <label class="stack">נוסח ההודעה<input id="hookText" type="text" title="אפשר להשתמש ב-{boss}, {map}, {channel}, {name}, {count}, {time}"><small>אפשר לשלב: {boss} (שם הבוס), {map}, {channel} (שרת וערוץ), {name}, {count}, {time}</small></label>
+    <label class="check"><input id="hookOn" type="checkbox">לשלוח הודעה בהתראה</label>
+    <label class="check"><input id="hookHere" type="checkbox">לתייג את מי שמחובר (@here)</label>
+    <label class="check"><input id="hookShots" type="checkbox">לצרף כל צילום מסך כהודעה (לפי מרווחי הצילום)</label>
+    <label class="check"><input id="hookDemo" type="checkbox">לשלוח גם כשרץ מסך ההדגמה (לבדיקות בלבד; כבוי: ההדגמה לא מטרידה את החברים)</label>
+    <label class="field">שקט בין הודעות<input id="hookQuiet" type="number" min="0" max="3600" step="5"><span>שניות</span></label>
+    <div class="dialog-foot">
+      <button id="hookTest" data-icon="chat">שלח הודעת בדיקה</button>
+      <p id="notifyStatus" class="note" role="status"></p>
+    </div>
+  </dialog>
+
+  <dialog id="viewDialog" aria-labelledby="viewTitle">
+    <div class="dialog-head"><h2 id="viewTitle" data-icon="sliders">הגדרות תצוגה</h2><button class="icon quiet" data-close aria-label="סגור" data-icon="close"></button></div>
+    <label class="field">ערכת צבעים<select id="theme"><option value="auto">לפי המחשב</option><option value="dark">כהה</option><option value="light">בהירה</option></select><span></span></label>
+    <label class="field">בדיקות בשנייה<select id="fps"><option>2</option><option selected>5</option><option>10</option><option>15</option></select><span></span></label>
+    <label class="check"><input id="artOn" type="checkbox">תמונות המפלצות: להציג אותן ולזהות לפיהן את הבוס (נטענות מ-maplestory.io)</label>
+    <label class="check"><input id="moodOn" type="checkbox" checked>אווירת משחק: שמיים, עננים ובוסים מצוירים</label>
+    <label class="field">מדריך השלבים<select id="guideMode"><option value="auto">עד שהשמירה מתחילה</option><option value="on">מוצג תמיד</option><option value="off">מוסתר</option></select><span></span></label>
+    <details class="fold">
+      <summary>סמלי הערים</summary>
+      <ul id="townList" class="town-grid"></ul>
+    </details>
+  </dialog>
+
+  <dialog id="bossDialog" class="wide" aria-labelledby="bossTitle">
+    <div class="dialog-head"><h2 id="bossTitle" data-icon="crown">מפות הבוסים</h2><button class="icon quiet" data-close aria-label="סגור" data-icon="close"></button></div>
+    <p class="note">הבוסים של המשחק לפי נתוני המשחק העדכניים. לחיצה על בוס בוחרת את המפה שלו, כמו בחירה ידנית.</p>
+    <ul id="bossList" class="boss-grid"></ul>
+  </dialog>
+
+  <dialog id="newsDialog" aria-labelledby="newsTitle">
+    <div class="dialog-head"><h2 id="newsTitle" data-icon="spark">מה חדש במשחק</h2><button class="icon quiet" data-close aria-label="סגור" data-icon="close"></button></div>
+    <div id="newsBody" class="news"></div>
+  </dialog>
+
+{{scripts}}
+</body>
+</html>
